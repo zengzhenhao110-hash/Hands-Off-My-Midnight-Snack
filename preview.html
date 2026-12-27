@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>别动我的夜宵 - 阶段二试玩预览</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at top, #3b2416 0%, #1c110a 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .debug-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+      gap: 6px; padding: 8px 12px; max-width: 96vw;
+      background: rgba(28, 17, 10, 0.92); border: 1px solid #f59e0b; border-radius: 12px;
+      margin-bottom: 8px; color: #fef3c7; font-size: 12px; z-index: 10;
+    }
+    .debug-bar button {
+      background: #f59e0b; color: #29170b; border: none; border-radius: 8px;
+      padding: 4px 9px; font-weight: bold; cursor: pointer; font-size: 12px;
+    }
+    .debug-bar button:hover { background: #fbbf24; }
+    .debug-bar input {
+      width: 52px; border-radius: 6px; padding: 3px 6px; font-size: 12px;
+      background: #fffbeb; color: #4a2c1d; font-weight: bold; border: 1px solid #d97706;
+    }
+    .phone-frame {
+      position: relative; height: calc(100vh - 82px); max-height: 850px;
+      aspect-ratio: 750 / 1334; max-width: 98vw; border-radius: 22px; overflow: hidden;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65), 0 0 0 4px #4a2c1d; background: #fffbeb;
+    }
+    #gameCanvas { width: 100%; height: 100%; display: block; touch-action: none; }
+    @media (max-width: 540px) {
+      .debug-bar { display: none; }
+      .phone-frame { height: 100vh; width: 100vw; max-height: none; max-width: none; border-radius: 0; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="debug-bar" id="debugBar">
+    <span>章节场景:</span>
+    <button onclick="NightSnackDebug.switchChapter(1)">1章冰箱</button>
+    <button onclick="NightSnackDebug.switchChapter(2)">2章灶台</button>
+    <button onclick="NightSnackDebug.switchChapter(3)">3章餐桌</button>
+    <button onclick="NightSnackDebug.switchChapter(4)">4章外卖柜</button>
+    <button onclick="NightSnackDebug.switchChapter(5)">5章食堂</button>
+    <span>关(1~50):</span>
+    <input id="jumpLvInput" type="number" min="1" max="50" value="10" />
+    <button onclick="NightSnackDebug.jumpLevel(Number(document.getElementById('jumpLvInput').value))">跳关</button>
+    <button onclick="NightSnackDebug.startEndless()">无尽守夜</button>
+    <button onclick="NightSnackDebug.unlockAllCodex()">解锁全部图鉴&50关</button>
+    <button onclick="NightSnackDebug.triggerOffline()">模拟离线收益</button>
+    <button onclick="NightSnackDebug.addGold(500)">+500金币</button>
+    <button onclick="NightSnackDebug.triggerWokHei()">满锅气</button>
+    <button onclick="NightSnackDebug.toggleCapsule()">模拟真机胶囊</button>
+    <button onclick="NightSnackDebug.resetSave()">清档</button>
+    <button onclick="document.getElementById('debugBar').style.display='none'">隐藏</button>
+  </div>
+
+  <div class="phone-frame">
+    <canvas id="gameCanvas"></canvas>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/platform.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/assets.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/ad_ids.js"></script>
+  <script src="js/ad.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/render_art.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/main.js"></script>
+  <script>
+    (function bootNightSnack() {
+      function start() {
+        if (window.__NIGHT_SNACK_BOOTED__) return;
+        window.__NIGHT_SNACK_BOOTED__ = true;
+        NightSnack.App.bootstrap(document.getElementById('gameCanvas'));
+      }
+      if (document.readyState === 'loading') {
+        window.addEventListener('DOMContentLoaded', start);
+      } else {
+        start();
+      }
+    })();
+  </script>
+</body>
+</html>

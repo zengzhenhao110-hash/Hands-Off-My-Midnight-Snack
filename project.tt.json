@@ -1,0 +1,17 @@
+{
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "minified": true
+  },
+  "appid": "tt0000000000000000",
+  "projectname": "biedongwoxiaoye",
+  "packOptions": {
+    "ignore": [
+      { "type": "file", "value": "preview.html" },
+      { "type": "file", "value": "preview_server.js" },
+      { "type": "file", "value": "start_preview.bat" },
+      { "type": "folder", "value": "tests" }
+    ]
+  }
+}

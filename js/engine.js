@@ -1,0 +1,1796 @@
+(function (root, factory) {
+  var ns = (root.NightSnack = root.NightSnack || {});
+  var exported = factory(ns, root);
+  ns.Engine = exported;
+  if (typeof module === 'object' && module.exports) {
+    module.exports = exported;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function (NS) {
+  'use strict';
+
+  var Config = NS.Config;
+
+  function clamp(v, min, max) {
+    return Math.max(min, Math.min(max, v));
+  }
+
+  function getCellCenter(row, col) {
+    var g = Config.GRID;
+    return {
+      x: g.START_X + col * (g.CELL_W + g.GAP_X) + g.CELL_W * 0.5,
+      y: g.START_Y + row * (g.CELL_H + g.GAP_Y) + g.CELL_H * 0.5
+    };
+  }
+
+  function getCellRect(row, col) {
+    var g = Config.GRID;
+    return {
+      x: g.START_X + col * (g.CELL_W + g.GAP_X),
+      y: g.START_Y + row * (g.CELL_H + g.GAP_Y),
+      w: g.CELL_W,
+      h: g.CELL_H
+    };
+  }
+
+  function BattleEngine(levelId, options) {
+    this.options = options || {};
+    this.rng = this.options.rng || Math.random;
+    this.callbacks = this.options.callbacks || {};
+    this.mode = this.options.mode || 'campaign'; // 'campaign' | 'endless' | 'daily'
+    this.initLevel(levelId || 1);
+  }
+
+  BattleEngine.prototype.emit = function (name, payload) {
+    if (this.callbacks && typeof this.callbacks[name] === 'function') {
+      this.callbacks[name](payload);
+    }
+  };
+
+  BattleEngine.prototype.initLevel = function (levelId) {
+    var levelCfg;
+    if (this.mode === 'daily') {
+      levelCfg = this.options.dailyCfg || Config.getDailyChallengeConfig();
+    } else if (this.mode === 'endless') {
+      levelCfg = {
+        id: 999,
+        chapter: 5,
+        name: '无尽守夜模式',
+        hint: '波次无限递增，守住你的夜宵！',
+        openSlots: 12,
+        hpScale: 1.2,
+        hasBoss: false,
+        roguelikeThreshold: 22,
+        winText: '无尽守夜记录刷新！',
+        failAdvice: '多利用套餐羁绊和5级合成突破更高波次！',
+        waves: []
+      };
+    } else {
+      levelCfg = Config.getLevelConfig(levelId);
+    }
+
+    this.levelCfg = levelCfg;
+    this.levelId = levelCfg.id;
+    this.chapter = levelCfg.chapter || 1;
+    this.phase = 'PLAYING';
+    this.paused = false;
+    this.elapsed = 0;
+    this.passiveGoldTimer = 0;
+
+    this.decorAtkBonus = typeof this.options.decorAtkBonus === 'number'
+      ? this.options.decorAtkBonus
+      : (NS.Storage ? NS.Storage.getGlobalDecorAtkBonus() : 0);
+
+    var storeFoods = NS.Storage ? NS.Storage.get().unlockedFoods : null;
+    this.summonPool = (this.options.unlockedFoods || storeFoods || Config.STARTER_POOL).slice();
+    if (this.summonPool.length === 0) this.summonPool = Config.STARTER_POOL.slice();
+
+    this.gold = this.mode === 'endless' ? 140 : 100;
+    this.totalGoldEarned = 0;
+    this.kills = 0;
+    this.bossKills = 0;
+    this.mergeCount = 0;
+    this.wokHeiCount = 0;
+    this.maxLevelReached = 1;
+    this.reviveCount = 0;
+    this.trialUsed = false;
+
+    this.wokHei = 0;
+    this.wokHeiTimer = 0;
+    this.spatulaMaxCd = 60;
+    this.spatulaCd = 0;
+    this.spatulaAnim = 0;
+    this.shakeTimer = 0;
+    this.shakeIntensity = 0;
+
+    this.combo = 0;
+    this.comboTimer = 0;
+    this.comboBounce = 0;
+    this.maxCombo = 0;
+    this.bossWarning = null;
+    this.waveGuideTimer = 0;
+    this.speechBubbles = [];
+    this.skillSpeechCooldown = 0;
+
+    this.noMatchStreak = 0;
+    this.nextRoguelikeKills = levelCfg.roguelikeThreshold || 25;
+    this.bossRoguelikeTriggered = false;
+    this.roguelikeChoices = null;
+    this.roguelikeRefreshes = 0;
+    this.roguelikeTakeAllUsed = false;
+    this.pickedCards = [];
+    this.attackBuffStacks = 0;
+
+    this.buffs = {
+      teamAtkBonus: 0,
+      teamAspdBonus: 0,
+      critChanceBonus: 0,
+      critDmgBonus: 0,
+      bossDmgBonus: 0,
+      teamBurnDps: 0,
+      burnBonusPct: 0,
+      burnDurationBonus: 0,
+      slowBonusPct: 0,
+      slowDurationBonus: 0,
+      freezeChanceBonus: 0,
+      summonDiscount: 0,
+      goldGainBonus: 0,
+      mergeRefund: 0,
+      spatulaCdReduce: 0,
+      flameWidthBonus: 0,
+      flameDurBonus: 0,
+      extraMinions: 0,
+      milkteaLaser: false,
+      pizzaSizeBonus: 0,
+      pizzaBounceBonus: 0
+    };
+    this.teamHasteTimer = 0;
+
+    this.cells = [];
+    var totalCells = Config.GRID.COLS * Config.GRID.ROWS;
+    var openSlots = levelCfg.openSlots || 8;
+    for (var idx = 0; idx < totalCells; idx++) {
+      var r = Math.floor(idx / Config.GRID.COLS);
+      var c = idx % Config.GRID.COLS;
+      this.cells.push({
+        index: idx,
+        row: r,
+        col: c,
+        unlocked: idx < openSlots,
+        unit: null
+      });
+    }
+
+    var snackNames = ['汉堡拼盘', '寿司碟', '薯条盒', '奶茶杯', '饺子碗'];
+    this.snacks = [];
+    for (var s = 0; s < 5; s++) {
+      this.snacks.push({
+        index: s,
+        name: snackNames[s],
+        state: 'intact',
+        x: 155 + s * 110,
+        y: Config.LAYOUT.SNACK_LINE_Y + 34,
+        returnFromX: 0,
+        returnFromY: 0,
+        returnT: 0
+      });
+    }
+
+    this.enemies = [];
+    this.minions = [];
+    this.flameBeams = [];
+    this.laserBeams = [];
+    this.projectiles = [];
+    this.effects = [];
+    this.particles = [];
+    this.floatingTexts = [];
+    this.fleeingEnemies = [];
+    this.banners = [];
+    this.nextUid = 1;
+
+    this.activeSynergies = [];
+    this.synergyLinks = [];
+    this.announcedSynergies = {};
+
+    this.waveIndex = 0;
+    this.waveTimer = 0;
+    this.waveQueue = [];
+    this.allWavesSpawned = false;
+    this._setupWave(0);
+
+    if (levelCfg.presetBoard && levelCfg.presetBoard.length) {
+      for (var p = 0; p < levelCfg.presetBoard.length; p++) {
+        var item = levelCfg.presetBoard[p];
+        var cellIdx = item.row * Config.GRID.COLS + item.col;
+        this._placeUnit(cellIdx, item.id, item.level || 1, false);
+      }
+    } else {
+      this._placeUnit(0, 'food_04', 1, false);
+      this._placeUnit(1, 'food_01', 1, false);
+      this._placeUnit(6, 'food_02', 1, false);
+      this._placeUnit(7, 'food_03', 1, false);
+    }
+    this.recomputeSynergies(true);
+
+    this.tutorial = {
+      active: this.mode === 'campaign' && levelCfg.id <= 3,
+      mode: levelCfg.tutorialMode || null,
+      step: levelCfg.id === 1 ? 'wait_summon' : (levelCfg.id === 2 ? 'wait_merge' : (levelCfg.id === 3 ? 'wait_roguelike' : null)),
+      done: false
+    };
+
+    if (this.mode === 'endless') {
+      this.pushBanner('无尽守夜开始！坚持更多波次！', '#8B5CF6', 2.4);
+    } else if (this.mode === 'daily') {
+      this.pushBanner(levelCfg.name + ' 开始！', '#EC4899', 2.4);
+    } else if (levelCfg.id === 1) {
+      this.pushBanner('冰箱保卫战开始！先守住这一波', '#F59E0B', 2.2);
+    } else if (levelCfg.id === 2) {
+      this.pushBanner('发现同款美食，快试试合成！', '#F59E0B', 2.2);
+    } else if (levelCfg.hasBoss) {
+      this.pushBanner('警报：章节首领正在靠近！', '#EF4444', 2.4);
+    }
+  };
+
+  BattleEngine.prototype._placeUnit = function (cellIdx, foodId, level, withAnim) {
+    var cell = this.cells[cellIdx];
+    if (!cell || !cell.unlocked) return null;
+    var cfg = Config.FOODS[foodId] || Config.FOODS.food_01;
+    var unit = {
+      uid: this.nextUid++,
+      id: foodId,
+      level: level || 1,
+      hp: cfg.hp * (level || 1),
+      maxHp: cfg.hp * (level || 1),
+      atkTimer: 0.25,
+      skillTimer: cfg.skillCd * 0.5,
+      rapidFireTimer: 0,
+      idlePhase: this.rng() * Math.PI * 2,
+      spawnAnim: withAnim ? 0.45 : 0,
+      mergeAnim: 0,
+      attackAnim: 0,
+      muzzleFlash: 0,
+      stunTimer: 0,
+      webTimer: 0,
+      cakeAtkBonus: 0,
+      cakeAspdBonus: 0,
+      synergyAspdBonus: 0,
+      synergyCritChance: 0,
+      synergyCritDmg: 0,
+      synergyMeltRatio: 0,
+      synergyPierceBonus: 0,
+      synergyRegenPct: 0,
+      synergyKillGold: 0
+    };
+    cell.unit = unit;
+    if (unit.level > this.maxLevelReached) this.maxLevelReached = unit.level;
+    return unit;
+  };
+
+  BattleEngine.prototype._generateEndlessWave = function (idx) {
+    var pool = ['rat', 'ant', 'cockroach', 'fly', 'cat', 'spider', 'beetle', 'bat', 'hedgehog', 'crow', 'snail', 'mosquito'];
+    var bosses = Config.BOSS_CODEX_KEYS;
+    var isBoss = (idx + 1) % 5 === 0;
+    var spawns = [
+      { type: pool[idx % pool.length], count: 6 + Math.min(12, idx), interval: Math.max(0.4, 0.9 - idx * 0.02) },
+      { type: pool[(idx + 3) % pool.length], count: 4 + Math.min(10, Math.floor(idx * 0.7)), interval: 0.75 }
+    ];
+    if (isBoss) {
+      var bId = bosses[Math.floor(idx / 5) % bosses.length];
+      spawns.unshift({ type: bId, count: 1, cols: [1] });
+    }
+    return { delay: idx === 0 ? 1.0 : 2.5, isBossWave: isBoss, spawns: spawns };
+  };
+
+  BattleEngine.prototype._setupWave = function (idx) {
+    var w;
+    if (this.mode === 'endless') {
+      this.waveIndex = idx;
+      w = this._generateEndlessWave(idx);
+    } else {
+      var waves = this.levelCfg.waves;
+      if (idx >= waves.length) {
+        this.allWavesSpawned = true;
+        return;
+      }
+      this.waveIndex = idx;
+      w = waves[idx];
+    }
+
+    this.waveTimer = w.delay || 1.0;
+    this.waveQueue = [];
+    var tAcc = 0;
+    for (var i = 0; i < w.spawns.length; i++) {
+      var grp = w.spawns[i];
+      var interval = grp.interval || 1.0;
+      for (var c = 0; c < grp.count; c++) {
+        var col = grp.cols && grp.cols.length
+          ? grp.cols[Math.floor(this.rng() * grp.cols.length)]
+          : Math.floor(this.rng() * Config.GRID.COLS);
+        this.waveQueue.push({ time: tAcc, type: grp.type, col: col });
+        tAcc += interval;
+      }
+    }
+    this.waveQueue.sort(function (a, b) { return a.time - b.time; });
+    this.waveSpawnElapsed = 0;
+    this.waveGuideTimer = 2.0;
+
+    if (w.isBossWave) {
+      if (this.mode === 'campaign' && !this.bossRoguelikeTriggered) {
+        this.bossRoguelikeTriggered = true;
+        this.triggerRoguelike();
+      }
+      var bossType = null;
+      for (var bi = 0; bi < w.spawns.length; bi++) {
+        var bCand = Config.ENEMIES[w.spawns[bi].type];
+        if (bCand && bCand.isBoss) { bossType = bCand; break; }
+      }
+      this.bossWarning = {
+        active: true,
+        timer: 1.2,
+        maxTimer: 1.2,
+        bossId: bossType ? bossType.id : 'boss_rat',
+        bossName: bossType ? bossType.name : '章节首领'
+      };
+      this.waveTimer = Math.max(this.waveTimer, 1.2);
+      this.emit('bossWarn');
+    }
+  };
+
+  BattleEngine.prototype.getBoardUnits = function () {
+    var list = [];
+    for (var i = 0; i < this.cells.length; i++) {
+      if (this.cells[i].unit) list.push({ cell: this.cells[i], unit: this.cells[i].unit });
+    }
+    return list;
+  };
+
+  BattleEngine.prototype.getUnlockedEmptyCells = function () {
+    var list = [];
+    for (var i = 0; i < this.cells.length; i++) {
+      if (this.cells[i].unlocked && !this.cells[i].unit) list.push(this.cells[i]);
+    }
+    return list;
+  };
+
+  BattleEngine.prototype.getSummonCost = function () {
+    var count = this.getBoardUnits().length;
+    var base = Math.min(150, 50 + count * 10);
+    return Math.max(10, Math.round(base * (1 - this.buffs.summonDiscount)));
+  };
+
+  BattleEngine.prototype.canSummon = function () {
+    return this.phase === 'PLAYING' && this.getUnlockedEmptyCells().length > 0 && this.gold >= this.getSummonCost();
+  };
+
+  BattleEngine.prototype.summon = function (forcedFoodId) {
+    if (this.phase !== 'PLAYING') return { ok: false, reason: 'NOT_PLAYING' };
+    var empties = this.getUnlockedEmptyCells();
+    if (empties.length === 0) {
+      this.addFloatingText(375, 690, '阵地已满，先合成腾位置！', '#F59E0B', 26);
+      return { ok: false, reason: 'FULL' };
+    }
+    var cost = this.getSummonCost();
+    if (this.gold < cost) return { ok: false, reason: 'NO_GOLD', need: cost - this.gold };
+
+    var pool = this.summonPool;
+    var chosenId = forcedFoodId || null;
+
+    if (!chosenId) {
+      var boardUnits = this.getBoardUnits();
+      var lv1Ids = [];
+      var mergeableIds = [];
+      for (var i = 0; i < boardUnits.length; i++) {
+        var u = boardUnits[i].unit;
+        if (u.level < 5) {
+          if (mergeableIds.indexOf(u.id) === -1) mergeableIds.push(u.id);
+          if (u.level === 1 && lv1Ids.indexOf(u.id) === -1) lv1Ids.push(u.id);
+        }
+      }
+      if (this.noMatchStreak >= 3 && (lv1Ids.length > 0 || mergeableIds.length > 0)) {
+        var pityPool = lv1Ids.length > 0 ? lv1Ids : mergeableIds;
+        chosenId = pityPool[Math.floor(this.rng() * pityPool.length)];
+      } else {
+        chosenId = pool[Math.floor(this.rng() * pool.length)];
+      }
+    }
+
+    var hasLv1Match = false;
+    var currentUnits = this.getBoardUnits();
+    for (var j = 0; j < currentUnits.length; j++) {
+      if (currentUnits[j].unit.id === chosenId && currentUnits[j].unit.level === 1) {
+        hasLv1Match = true;
+        break;
+      }
+    }
+    this.noMatchStreak = hasLv1Match ? 0 : (this.noMatchStreak + 1);
+
+    this.gold -= cost;
+    var targetCell = empties[Math.floor(this.rng() * empties.length)];
+    var newUnit = this._placeUnit(targetCell.index, chosenId, 1, true);
+    var pos = getCellCenter(targetCell.row, targetCell.col);
+    this.effects.push({ type: 'dust_ring', x: pos.x, y: pos.y + 24, timer: 0.35, maxTimer: 0.35 });
+    this._spawnParticles(pos.x, pos.y + 24, '#F1F5F9', 8, 110, false);
+    this.addFloatingText(pos.x, pos.y - 34, '+' + Config.FOODS[chosenId].shortName, '#FEF08A', 26);
+
+    if (this.tutorial.active && this.tutorial.step === 'wait_summon') {
+      this.tutorial.done = true;
+      this.tutorial.step = null;
+      this.emit('tutorialComplete', 'lv1');
+    }
+
+    this.recomputeSynergies(false);
+    this.emit('summon', { foodId: chosenId, cellIndex: targetCell.index });
+    return { ok: true, unit: newUnit, cellIndex: targetCell.index, cost: cost, guaranteed: this.noMatchStreak === 0 && hasLv1Match };
+  };
+
+  BattleEngine.prototype.getMergeablePairs = function () {
+    var byKey = {};
+    for (var i = 0; i < this.cells.length; i++) {
+      var u = this.cells[i].unit;
+      if (!u || u.level >= 5) continue;
+      var k = u.id + '_' + u.level;
+      if (!byKey[k]) byKey[k] = [];
+      byKey[k].push(i);
+    }
+    var pairs = [];
+    Object.keys(byKey).forEach(function (k) {
+      var arr = byKey[k];
+      for (var p = 0; p + 1 < arr.length; p += 2) {
+        pairs.push({ from: arr[p + 1], to: arr[p], level: parseInt(k.split('_')[1], 10) });
+      }
+    });
+    pairs.sort(function (a, b) { return b.level - a.level; });
+    return pairs;
+  };
+
+  BattleEngine.prototype.isCellMergeable = function (cellIdx) {
+    var unit = this.cells[cellIdx] && this.cells[cellIdx].unit;
+    if (!unit || unit.level >= 5) return false;
+    for (var i = 0; i < this.cells.length; i++) {
+      if (i === cellIdx) continue;
+      var other = this.cells[i].unit;
+      if (other && other.id === unit.id && other.level === unit.level) return true;
+    }
+    return false;
+  };
+
+  BattleEngine.prototype._executeMerge = function (fromIdx, toIdx) {
+    var fromCell = this.cells[fromIdx];
+    var toCell = this.cells[toIdx];
+    if (!fromCell || !toCell || !fromCell.unit || !toCell.unit) return false;
+    var a = fromCell.unit;
+    var b = toCell.unit;
+    if (a.id !== b.id || a.level !== b.level || b.level >= 5) return false;
+
+    b.level += 1;
+    b.hp = Config.FOODS[b.id].hp * b.level;
+    b.maxHp = b.hp;
+    b.mergeAnim = 0.50;
+    fromCell.unit = null;
+
+    this.mergeCount += 1;
+    if (b.level > this.maxLevelReached) this.maxLevelReached = b.level;
+
+    var pos = getCellCenter(toCell.row, toCell.col);
+    var cfg = Config.FOODS[b.id] || Config.FOODS.food_01;
+    this.addFloatingText(pos.x, pos.y - 45, '合成Lv.' + b.level + ' 火力×2!', '#FFE047', 32);
+    this.effects.push({
+      type: 'merge_burst', x: pos.x, y: pos.y, timer: 0.50, maxTimer: 0.50,
+      color: b.level >= 5 ? '#F59E0B' : '#FDE047'
+    });
+    this._spawnParticles(pos.x, pos.y, '#FACC15', b.level >= 5 ? 24 : 12, b.level >= 5 ? 210 : 150, true);
+
+    if (cfg.lines && cfg.lines.length > 0) {
+      this.addSpeechBubble(pos.x, pos.y - 48, cfg.lines[Math.floor(this.rng() * cfg.lines.length)], 1.5);
+    }
+
+    if (b.level >= 5) {
+      var formName = (cfg.forms && cfg.forms[4]) || cfg.name;
+      this.pushBanner('✨ 满级诞生！' + formName + '降临 ✨', '#FACC15', 2.5);
+      this._spawnParticles(375, 420, '#FDE047', 26, 220);
+      this.emit('lv5Merge', { foodId: b.id, formName: formName });
+    }
+
+    if (this.buffs.mergeRefund > 0) {
+      this.gold += this.buffs.mergeRefund;
+      this.totalGoldEarned += this.buffs.mergeRefund;
+      this.addFloatingText(pos.x, pos.y - 78, '+' + this.buffs.mergeRefund + '金币', '#34D399', 24);
+    }
+
+    this.addWokHei(15);
+    if (this.tutorial.active && this.tutorial.step === 'wait_merge') {
+      this.tutorial.done = true;
+      this.tutorial.step = null;
+      this.emit('tutorialComplete', 'lv2');
+    }
+
+    this.emit('merge', { foodId: b.id, level: b.level, cellIndex: toIdx });
+    return true;
+  };
+
+  BattleEngine.prototype.mergeAll = function () {
+    if (this.phase !== 'PLAYING') return 0;
+    var count = 0;
+    var guard = 0;
+    while (guard++ < 20) {
+      var pairs = this.getMergeablePairs();
+      if (pairs.length === 0) break;
+      if (this._executeMerge(pairs[0].from, pairs[0].to)) count++;
+      else break;
+    }
+    if (count > 0) this.recomputeSynergies(false);
+    return count;
+  };
+
+  BattleEngine.prototype.tryDropUnit = function (fromIdx, toIdx) {
+    if (this.phase !== 'PLAYING') return { ok: false, action: 'bounce' };
+    if (fromIdx === toIdx) return { ok: false, action: 'none' };
+    var fromCell = this.cells[fromIdx];
+    var toCell = this.cells[toIdx];
+    if (!fromCell || !fromCell.unit || !toCell || !toCell.unlocked) return { ok: false, action: 'bounce' };
+
+    if (toCell.unit && toCell.unit.id === fromCell.unit.id && toCell.unit.level === fromCell.unit.level && toCell.unit.level < 5) {
+      this._executeMerge(fromIdx, toIdx);
+      this.recomputeSynergies(false);
+      return { ok: true, action: 'merge', level: toCell.unit.level };
+    }
+
+    var temp = toCell.unit;
+    toCell.unit = fromCell.unit;
+    fromCell.unit = temp;
+    toCell.unit.spawnAnim = 0.22;
+    if (fromCell.unit) fromCell.unit.spawnAnim = 0.22;
+    this.recomputeSynergies(false);
+    this.emit('swap', { from: fromIdx, to: toIdx });
+    return { ok: true, action: 'swap' };
+  };
+
+  BattleEngine.prototype.recomputeSynergies = function (silent) {
+    var cols = Config.GRID.COLS;
+    var cells = this.cells;
+    for (var i = 0; i < cells.length; i++) {
+      var u = cells[i].unit;
+      if (u) {
+        u.cakeAtkBonus = 0;
+        u.cakeAspdBonus = 0;
+        u.synergyAspdBonus = 0;
+        u.synergyCritChance = 0;
+        u.synergyCritDmg = 0;
+        u.synergyMeltRatio = 0;
+        u.synergyPierceBonus = 0;
+        u.synergyRegenPct = 0;
+        u.synergyKillGold = 0;
+      }
+    }
+
+    function areAdjacent(idxA, idxB) {
+      var r1 = Math.floor(idxA / cols), c1 = idxA % cols;
+      var r2 = Math.floor(idxB / cols), c2 = idxB % cols;
+      return Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1;
+    }
+
+    // Cake Princess aura (+15% atk/aspd to orthogonal neighbors)
+    for (var k = 0; k < cells.length; k++) {
+      if (cells[k].unit && cells[k].unit.id === 'food_11') {
+        var bonus = 0.15 + (cells[k].unit.level - 1) * 0.03;
+        for (var n = 0; n < cells.length; n++) {
+          if (n !== k && cells[n].unit && areAdjacent(k, n)) {
+            cells[n].unit.cakeAtkBonus += bonus;
+            cells[n].unit.cakeAspdBonus += bonus;
+          }
+        }
+      }
+    }
+
+    this.activeSynergies = [];
+    this.synergyLinks = [];
+
+    for (var s = 0; s < Config.SYNERGIES.length; s++) {
+      var syn = Config.SYNERGIES[s];
+      var matchingCells = [];
+      for (var c = 0; c < cells.length; c++) {
+        if (cells[c].unit && syn.requires.indexOf(cells[c].unit.id) !== -1) matchingCells.push(cells[c]);
+      }
+      if (matchingCells.length < syn.requires.length) continue;
+
+      var visited = {};
+      for (var startIdx = 0; startIdx < matchingCells.length; startIdx++) {
+        if (visited[matchingCells[startIdx].index]) continue;
+        var queue = [matchingCells[startIdx]];
+        var comp = [];
+        visited[matchingCells[startIdx].index] = true;
+        while (queue.length > 0) {
+          var cur = queue.shift();
+          comp.push(cur);
+          for (var nextIdx = 0; nextIdx < matchingCells.length; nextIdx++) {
+            var cand = matchingCells[nextIdx];
+            if (!visited[cand.index] && areAdjacent(cur.index, cand.index)) {
+              visited[cand.index] = true;
+              queue.push(cand);
+            }
+          }
+        }
+
+        var hasAll = true;
+        for (var r = 0; r < syn.requires.length; r++) {
+          var found = false;
+          for (var m = 0; m < comp.length; m++) {
+            if (comp[m].unit.id === syn.requires[r]) { found = true; break; }
+          }
+          if (!found) { hasAll = false; break; }
+        }
+
+        if (hasAll) {
+          this.activeSynergies.push(syn);
+          for (var x = 0; x < comp.length; x++) {
+            var unit = comp[x].unit;
+            if (syn.effects.aspdBonus) unit.synergyAspdBonus += syn.effects.aspdBonus;
+            if (syn.effects.killGoldBonus) unit.synergyKillGold += syn.effects.killGoldBonus;
+            if (syn.effects.meltTrueDmgRatio) unit.synergyMeltRatio += syn.effects.meltTrueDmgRatio;
+            if (syn.effects.tankRegenPct) unit.synergyRegenPct += syn.effects.tankRegenPct;
+            if (syn.effects.pierceBonus) unit.synergyPierceBonus += syn.effects.pierceBonus;
+            if (syn.effects.critChanceBonus) unit.synergyCritChance += syn.effects.critChanceBonus;
+            if (syn.effects.critDmgBonus) unit.synergyCritDmg += syn.effects.critDmgBonus;
+            for (var y = x + 1; y < comp.length; y++) {
+              if (areAdjacent(comp[x].index, comp[y].index)) {
+                this.synergyLinks.push({ from: comp[x].index, to: comp[y].index, color: syn.color, name: syn.name });
+              }
+            }
+          }
+          if (!silent && !this.announcedSynergies[syn.id]) {
+            this.announcedSynergies[syn.id] = true;
+            this.pushBanner('套餐羁绊【' + syn.name + '】激活！', syn.color, 2.3);
+          }
+          break;
+        }
+      }
+    }
+  };
+
+  BattleEngine.prototype.triggerShake = function (duration, intensity) {
+    if (NS.Storage) {
+      var st = NS.Storage.get().settings;
+      if (!st.vibration || st.quality === 'low') return;
+    }
+    this.shakeTimer = Math.max(this.shakeTimer, duration || 0.25);
+    this.shakeIntensity = Math.max(this.shakeIntensity, intensity || 6);
+  };
+
+  BattleEngine.prototype.addSpeechBubble = function (x, y, text, duration) {
+    if (!text) return;
+    if (this.speechBubbles.length >= 2) this.speechBubbles.shift();
+    this.speechBubbles.push({
+      x: clamp(x, 110, 640),
+      y: clamp(y, 190, 920),
+      text: text,
+      timer: duration || 1.5,
+      maxTimer: duration || 1.5
+    });
+  };
+
+  BattleEngine.prototype.addWokHei = function (amount) {
+    if (this.wokHeiTimer > 0) return;
+    this.wokHei = Math.min(100, this.wokHei + amount);
+    if (this.wokHei >= 100) {
+      this.wokHei = 0;
+      this.wokHeiTimer = 10.0;
+      this.wokHeiCount += 1;
+      this.triggerShake(0.30, 7);
+      this.pushBanner('🔥 锅气暴走 · 深夜放毒！攻速+80%', '#F97316', 2.4);
+      this.emit('wokHei');
+    }
+  };
+
+  BattleEngine.prototype.getSpatulaMaxCd = function () {
+    return Math.max(15, this.spatulaMaxCd * (1 - this.buffs.spatulaCdReduce));
+  };
+
+  BattleEngine.prototype.triggerSpatula = function () {
+    if (this.phase !== 'PLAYING' || this.spatulaCd > 0) return false;
+    this.spatulaCd = this.getSpatulaMaxCd();
+    this.spatulaAnim = 0.75;
+    this.triggerShake(0.35, 9);
+    for (var i = 0; i < this.enemies.length; i++) {
+      var e = this.enemies[i];
+      e.y = Math.max(Config.LAYOUT.ESCAPE_Y + 8, e.y - 160);
+      e.stunTimer = Math.max(e.stunTimer, 2.0);
+      e.hitFlash = 0.14;
+    }
+    this.pushBanner('🍳 大厨锅铲！全屏击退眩晕2秒', '#FBBF24', 2.0);
+    this.emit('spatula');
+    return true;
+  };
+
+  BattleEngine.prototype.spawnTrialDurian = function () {
+    if (this.trialUsed) return false;
+    var empties = this.getUnlockedEmptyCells();
+    if (empties.length === 0) return false;
+    this.trialUsed = true;
+    var cell = empties[Math.floor(this.rng() * empties.length)];
+    this._placeUnit(cell.index, 'food_12', 3, true);
+    this.pushBanner('榴莲大炮 Lv.3 空降助战！', '#84CC16', 2.2);
+    this.recomputeSynergies(true);
+    return true;
+  };
+
+  BattleEngine.prototype.reviveWithChef = function () {
+    if (this.reviveCount >= 2) return false;
+    this.reviveCount += 1;
+    this.phase = 'PLAYING';
+    var restored = 0;
+    for (var i = 0; i < this.snacks.length && restored < 3; i++) {
+      if (this.snacks[i].state === 'lost' || this.snacks[i].state === 'carried') {
+        this.snacks[i].state = 'intact';
+        restored++;
+      }
+    }
+    this.spatulaAnim = 0.75;
+    this.shakeTimer = 0.35;
+    for (var j = 0; j < this.enemies.length; j++) {
+      var e = this.enemies[j];
+      e.carryingSnackIdx = -1;
+      e.y = Math.max(Config.LAYOUT.ESCAPE_Y + 20, e.y - 240);
+      e.stunTimer = 2.5;
+    }
+    this.wokHeiTimer = Math.max(this.wokHeiTimer, 10.0);
+    this.pushBanner('👨‍🍳 大厨救场！恢复3份夜宵+10秒狂暴', '#10B981', 2.4);
+    this.emit('revive');
+    return true;
+  };
+
+  BattleEngine.prototype._drawRoguelikeCards = function () {
+    var pool = Config.ROGUELIKE_POOL.slice();
+    var picked = [];
+    while (picked.length < 3 && pool.length > 0) {
+      var idx = Math.floor(this.rng() * pool.length);
+      picked.push(pool.splice(idx, 1)[0]);
+    }
+    return picked;
+  };
+
+  BattleEngine.prototype.triggerRoguelike = function () {
+    if (this.phase !== 'PLAYING') return false;
+    this.phase = 'ROGUELIKE';
+    this.roguelikeChoices = this._drawRoguelikeCards();
+    return true;
+  };
+
+  BattleEngine.prototype.refreshRoguelike = function () {
+    if (this.phase !== 'ROGUELIKE' || this.roguelikeRefreshes >= 2) return false;
+    this.roguelikeRefreshes += 1;
+    this.roguelikeChoices = this._drawRoguelikeCards();
+    return true;
+  };
+
+  BattleEngine.prototype._applyRoguelikeCard = function (card) {
+    if (!card) return;
+    var factor = 1;
+    if (card.isAttackBuff) {
+      this.attackBuffStacks += 1;
+      if (this.attackBuffStacks > 3) factor = 0.5;
+    }
+    var eff = card.effect || {};
+    if (eff.teamAtkBonus) this.buffs.teamAtkBonus += eff.teamAtkBonus * factor;
+    if (eff.teamAspdBonus) this.buffs.teamAspdBonus += eff.teamAspdBonus * factor;
+    if (eff.critChanceBonus) this.buffs.critChanceBonus += eff.critChanceBonus * factor;
+    if (eff.critDmgBonus) this.buffs.critDmgBonus += eff.critDmgBonus * factor;
+    if (eff.bossDmgBonus) this.buffs.bossDmgBonus += eff.bossDmgBonus * factor;
+    if (eff.teamBurnDps) this.buffs.teamBurnDps += eff.teamBurnDps * factor;
+    if (eff.burnBonusPct) this.buffs.burnBonusPct += eff.burnBonusPct * factor;
+    if (eff.burnDurationBonus) this.buffs.burnDurationBonus += eff.burnDurationBonus;
+    if (eff.slowBonusPct) this.buffs.slowBonusPct += eff.slowBonusPct;
+    if (eff.slowDurationBonus) this.buffs.slowDurationBonus += eff.slowDurationBonus;
+    if (eff.freezeChanceBonus) this.buffs.freezeChanceBonus += eff.freezeChanceBonus;
+    if (eff.summonDiscount) this.buffs.summonDiscount = Math.min(0.5, this.buffs.summonDiscount + eff.summonDiscount);
+    if (eff.goldGainBonus) this.buffs.goldGainBonus += eff.goldGainBonus;
+    if (eff.mergeRefund) this.buffs.mergeRefund += eff.mergeRefund;
+    if (eff.instantGold) { this.gold += eff.instantGold; this.totalGoldEarned += eff.instantGold; }
+    if (eff.spatulaCdReduce) this.buffs.spatulaCdReduce = Math.min(0.6, this.buffs.spatulaCdReduce + eff.spatulaCdReduce);
+    if (eff.resetSpatula) this.spatulaCd = 0;
+    if (eff.flameWidthBonus) this.buffs.flameWidthBonus += eff.flameWidthBonus;
+    if (eff.flameDurBonus) this.buffs.flameDurBonus += eff.flameDurBonus;
+    if (eff.extraMinions) this.buffs.extraMinions += eff.extraMinions;
+    if (eff.milkteaLaser) this.buffs.milkteaLaser = true;
+    if (eff.pizzaSizeBonus) this.buffs.pizzaSizeBonus += eff.pizzaSizeBonus;
+    if (eff.pizzaBounceBonus) this.buffs.pizzaBounceBonus += eff.pizzaBounceBonus;
+    if (eff.freeUpgradeOne) {
+      var candidates = this.getBoardUnits().filter(function (item) { return item.unit.level < 5; });
+      if (candidates.length > 0) {
+        var pick = candidates[Math.floor(this.rng() * candidates.length)];
+        pick.unit.level += 1;
+        pick.unit.mergeAnim = 0.45;
+        if (pick.unit.level > this.maxLevelReached) this.maxLevelReached = pick.unit.level;
+        var pos = getCellCenter(pick.cell.row, pick.cell.col);
+        this.addFloatingText(pos.x, pos.y - 40, '免费升至Lv.' + pick.unit.level + '!', '#F59E0B', 28);
+      }
+    }
+    this.pickedCards.push({ id: card.id, category: card.category, name: card.name, diminished: factor < 1 });
+  };
+
+  BattleEngine.prototype.pickRoguelike = function (choiceIndex) {
+    if (this.phase !== 'ROGUELIKE' || !this.roguelikeChoices) return false;
+    var card = this.roguelikeChoices[choiceIndex];
+    if (!card) return false;
+    this._applyRoguelikeCard(card);
+    this.roguelikeChoices = null;
+    this.phase = 'PLAYING';
+    this.pushBanner('获得流派：【' + card.name + '】', '#A855F7', 2.0);
+    if (this.tutorial.active && this.tutorial.step === 'wait_roguelike') {
+      this.tutorial.done = true;
+      this.tutorial.step = null;
+      this.pushBanner('已解锁 2倍速 与 大厨锅铲！', '#10B981', 2.5);
+      this.emit('tutorialComplete', 'lv3');
+    }
+    this.emit('roguelikePick', card);
+    return true;
+  };
+
+  BattleEngine.prototype.takeAllRoguelike = function () {
+    if (this.phase !== 'ROGUELIKE' || !this.roguelikeChoices || this.roguelikeTakeAllUsed) return false;
+    this.roguelikeTakeAllUsed = true;
+    for (var i = 0; i < this.roguelikeChoices.length; i++) {
+      this._applyRoguelikeCard(this.roguelikeChoices[i]);
+    }
+    this.roguelikeChoices = null;
+    this.phase = 'PLAYING';
+    this.pushBanner('传说福利：3张强化卡全员都要！', '#F59E0B', 2.4);
+    if (this.tutorial.active && this.tutorial.step === 'wait_roguelike') {
+      this.tutorial.done = true;
+      this.tutorial.step = null;
+      this.emit('tutorialComplete', 'lv3');
+    }
+    return true;
+  };
+
+  BattleEngine.prototype.hasLegendaryChoice = function () {
+    if (!this.roguelikeChoices) return false;
+    for (var i = 0; i < this.roguelikeChoices.length; i++) {
+      if (this.roguelikeChoices[i].rarity === 'legendary') return true;
+    }
+    return false;
+  };
+
+  BattleEngine.prototype._spawnEnemy = function (typeId, col) {
+    var cfg = Config.ENEMIES[typeId] || Config.ENEMIES.rat;
+    var chScale = this.mode === 'endless'
+      ? Math.pow(1.08, this.waveIndex)
+      : (this.levelCfg.hpScale || 1.0);
+    var waveScale = this.mode === 'endless' ? 1 : (1 + this.waveIndex * 0.12);
+    var hp = cfg.isBoss ? Math.round(cfg.hp * (this.mode === 'endless' ? chScale : 1)) : Math.round(cfg.hp * chScale * waveScale);
+    var shield = cfg.shield ? Math.round(cfg.shield * chScale * waveScale) : 0;
+    var x = Config.GRID.COL_CENTERS[clamp(col, 0, 3)];
+
+    if (typeId === 'crow' || typeId === 'boss_raccoon') {
+      var stolen = Math.min(this.gold, typeId === 'boss_raccoon' ? 30 : 15);
+      this.gold -= stolen;
+      if (stolen > 0) this.addFloatingText(x, 220, '-' + stolen + '币被叼!', '#F87171', 24);
+    }
+    if (NS.Storage) NS.Storage.markEnemySeen(cfg.id, cfg.isBoss);
+
+    var terrain = Config.CHAPTER_TERRAIN && Config.CHAPTER_TERRAIN[this.chapter];
+    var wps = (terrain && terrain.lanes && terrain.lanes[clamp(col, 0, 3)]) ? terrain.lanes[clamp(col, 0, 3)] : null;
+
+    var enemy = {
+      uid: this.nextUid++,
+      id: cfg.id,
+      name: cfg.name,
+      col: clamp(col, 0, 3),
+      x: x + (this.rng() * 16 - 8),
+      y: Config.LAYOUT.ENEMY_SPAWN_Y,
+      waypoints: wps,
+      wpIndex: 0,
+      hp: hp,
+      maxHp: hp,
+      shield: shield,
+      maxShield: shield,
+      speed: cfg.speed,
+      gold: cfg.gold,
+      radius: cfg.radius,
+      flying: cfg.flying,
+      isElite: cfg.isElite,
+      isBoss: cfg.isBoss,
+      carryingSnackIdx: -1,
+      slowTimer: 0,
+      slowPct: 0,
+      freezeTimer: 0,
+      stunTimer: 0,
+      burnDps: 0,
+      burnTimer: 0,
+      burnStacks: 0,
+      armorBreakTimer: 0,
+      hitFlash: 0,
+      hitSquash: 0,
+      abilityCd: 6.5,
+      dashCd: 10.5,
+      dashTimer: 0,
+      dustCd: 0.35,
+      walkPhase: this.rng() * Math.PI * 2
+    };
+    if (enemy.isBoss) {
+      this.triggerShake(0.35, 8);
+      this.addSpeechBubble(enemy.x, enemy.y + 42, '本大王来抢夜宵啦！', 1.6);
+    }
+
+    this.enemies.push(enemy);
+    return enemy;
+  };
+
+  BattleEngine.prototype._spawnParticles = function (x, y, color, count, speed, additive) {
+    var isLow = NS.Storage && NS.Storage.get().settings.quality === 'low';
+    var cap = isLow ? 80 : 180;
+    if (this.particles.length >= cap) return;
+    var actualCount = isLow ? Math.max(1, Math.ceil(count * 0.5)) : count;
+    for (var i = 0; i < actualCount && this.particles.length < cap; i++) {
+      var ang = this.rng() * Math.PI * 2;
+      var sp = (0.4 + this.rng() * 0.6) * (speed || 100);
+      this.particles.push({
+        x: x,
+        y: y,
+        vx: Math.cos(ang) * sp,
+        vy: Math.sin(ang) * sp,
+        size: 4 + this.rng() * 5,
+        color: color,
+        additive: Boolean(additive),
+        timer: 0.35 + this.rng() * 0.25,
+        maxTimer: 0.55
+      });
+    }
+  };
+
+  BattleEngine.prototype.addFloatingText = function (x, y, text, color, size, isCrit) {
+    var dir = this.rng() < 0.5 ? -1 : 1;
+    this.floatingTexts.push({
+      x: x,
+      y: Math.min(y, 940),
+      vx: dir * (35 + this.rng() * 55),
+      vy: isCrit ? -(210 + this.rng() * 45) : -(145 + this.rng() * 40),
+      gravity: 480,
+      text: text,
+      color: color || '#FFFFFF',
+      size: size || 26,
+      isCrit: Boolean(isCrit),
+      age: 0,
+      timer: isCrit ? 1.05 : 0.85,
+      maxTimer: isCrit ? 1.05 : 0.85
+    });
+  };
+
+  BattleEngine.prototype.pushBanner = function (text, color, duration) {
+    if (this.banners.length >= 2) this.banners.shift();
+    var dur = Math.max(1.8, duration || 2.1);
+    this.banners.push({ text: text, color: color || '#F59E0B', timer: dur, maxTimer: dur });
+  };
+
+  BattleEngine.prototype._damageEnemy = function (enemy, rawDmg, opts) {
+    opts = opts || {};
+    if (enemy.id === 'bat' && enemy.slowTimer <= 0 && enemy.freezeTimer <= 0 && !opts.isBurn && this.rng() < 0.25) {
+      this.addFloatingText(enemy.x, enemy.y - 22, '闪避!', '#C4B5FD', 22);
+      return;
+    }
+
+    var dmg = rawDmg;
+    if (enemy.id === 'beetle' && !opts.isBurn && !opts.isSplash) dmg *= 0.6;
+    if (enemy.id === 'boss_cockroach' && opts.isBurn) dmg *= 1.5;
+    if ((enemy.id === 'cat' || enemy.id === 'boss_cat') && enemy.freezeTimer > 0) dmg *= 1.4;
+    if ((enemy.isElite || enemy.isBoss) && this.buffs.bossDmgBonus > 0) dmg *= (1 + this.buffs.bossDmgBonus);
+    if (enemy.armorBreakTimer > 0) dmg *= 1.25;
+
+    var isCrit = Boolean(opts.isCrit);
+    if (isCrit) dmg *= (2.0 + this.buffs.critDmgBonus + (opts.extraCritDmg || 0));
+    if (opts.meltRatio && (enemy.slowTimer > 0 || enemy.freezeTimer > 0)) dmg += rawDmg * opts.meltRatio;
+
+    var finalDmg = Math.max(1, Math.round(dmg));
+    enemy.hitFlash = 0.07;
+    enemy.hitSquash = 0.14;
+    if (!opts.isBurn && enemy.carryingSnackIdx < 0) {
+      enemy.y = Math.max(Config.LAYOUT.ESCAPE_Y + 6, enemy.y - (enemy.isBoss ? 2 : 5));
+    }
+
+    if (enemy.shield > 0) {
+      var absorbed = Math.min(enemy.shield, finalDmg);
+      enemy.shield -= absorbed;
+      finalDmg -= absorbed;
+    }
+    enemy.hp -= finalDmg;
+
+    var shown = Math.max(1, Math.round(dmg));
+    if (isCrit) {
+      this.addFloatingText(enemy.x + (this.rng() * 24 - 12), enemy.y - 26, '⚡' + shown + '!', '#FFE047', 42, true);
+      this._spawnParticles(enemy.x, enemy.y, '#FACC15', 5, 110);
+      this.emit('crit');
+    } else if (!opts.silentNumber) {
+      this.addFloatingText(enemy.x + (this.rng() * 20 - 10), enemy.y - 16, String(shown), opts.color || '#FFFBEB', 26, false);
+    }
+
+    if (enemy.hp <= 0) {
+      this._killEnemy(enemy, opts.killGoldBonus || 0);
+    }
+  };
+
+  BattleEngine.prototype._killEnemy = function (enemy, synergyGold) {
+    if (enemy._dead) return;
+    enemy._dead = true;
+    this.kills += 1;
+    if (enemy.isBoss) this.bossKills += 1;
+
+    var goldGain = enemy.gold + (synergyGold || 0);
+    goldGain = Math.round(goldGain * (1 + this.buffs.goldGainBonus));
+    if (this.wokHeiTimer > 0) goldGain *= 2;
+
+    this.gold += goldGain;
+    this.totalGoldEarned += goldGain;
+    this.addWokHei(enemy.isElite || enemy.isBoss ? 5 : 1);
+
+    this.combo += 1;
+    this.comboTimer = 3.5;
+    this.comboBounce = 0.25;
+    if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+    if (this.combo === 20 || this.combo === 50 || this.combo === 100) {
+      var bonusWh = this.combo === 100 ? 30 : (this.combo === 50 ? 20 : 10);
+      this.addWokHei(bonusWh);
+      this.addFloatingText(600, 420, this.combo + '连击! 锅气+' + bonusWh, '#FB923C', 28);
+    }
+
+    this.addFloatingText(enemy.x, enemy.y - 44, '+' + goldGain + '币', '#FBBF24', 24);
+    this._spawnParticles(enemy.x, enemy.y, '#FDE047', enemy.isBoss ? 18 : 6, 130);
+
+    if (enemy.carryingSnackIdx >= 0) {
+      var snack = this.snacks[enemy.carryingSnackIdx];
+      if (snack && snack.state === 'carried') {
+        snack.state = 'returning';
+        snack.returnFromX = enemy.x;
+        snack.returnFromY = enemy.y;
+        snack.returnT = 0;
+        this.pushBanner('成功抢回【' + snack.name + '】！', '#10B981', 2.1);
+        this.emit('recover');
+      }
+    }
+
+    var cfg = Config.ENEMIES[enemy.id] || {};
+    this.fleeingEnemies.push({
+      id: enemy.id,
+      x: enemy.x,
+      y: enemy.y,
+      vx: (this.rng() < 0.5 ? -1 : 1) * (160 + this.rng() * 110),
+      vy: -(210 + this.rng() * 80),
+      angle: 0,
+      rotSpeed: (this.rng() < 0.5 ? -1 : 1) * 11,
+      radius: enemy.radius,
+      isBoss: enemy.isBoss,
+      line: enemy.isBoss ? (cfg.fleeLine || '夜宵我还会回来的！') : '',
+      timer: enemy.isBoss ? 1.8 : 0.95,
+      maxTimer: enemy.isBoss ? 1.8 : 0.95
+    });
+
+    if (this.kills >= this.nextRoguelikeKills && (!this.allWavesSpawned || this.mode === 'endless')) {
+      this.nextRoguelikeKills += 25;
+      this.triggerRoguelike();
+    }
+  };
+
+  BattleEngine.prototype._findTargetForUnit = function (cell, unit) {
+    var col = cell.col;
+    var best = null;
+    var bestScore = -1e9;
+    var isAntiAir = unit.id === 'food_02';
+    var isSplash = unit.id === 'food_12' || unit.id === 'food_07';
+
+    for (var i = 0; i < this.enemies.length; i++) {
+      var e = this.enemies[i];
+      if (e._dead || e.hp <= 0) continue;
+      var sameCol = e.col === col;
+      var colDist = Math.abs(e.col - col);
+      if (!sameCol && !(isSplash && colDist <= 1) && !(isAntiAir && e.flying)) {
+        if (unit.id === 'food_04' || colDist > 1) continue;
+      }
+      var score = e.y;
+      if (sameCol) score += 500;
+      if (isAntiAir && e.flying) score += 700;
+      if (e.carryingSnackIdx >= 0) score += 350;
+      if (score > bestScore) { bestScore = score; best = e; }
+    }
+
+    if (!best && this.enemies.length > 0 && unit.id !== 'food_04') {
+      for (var j = 0; j < this.enemies.length; j++) {
+        var fallback = this.enemies[j];
+        if (!fallback._dead && fallback.y > bestScore) { bestScore = fallback.y; best = fallback; }
+      }
+    }
+    return best;
+  };
+
+  BattleEngine.prototype._fireUnit = function (cell, unit, target) {
+    var pos = getCellCenter(cell.row, cell.col);
+    var cfg = Config.FOODS[unit.id] || Config.FOODS.food_01;
+    var baseAtk = Config.getFoodAtk(unit.id, unit.level) * (1 + this.buffs.teamAtkBonus + this.decorAtkBonus + unit.cakeAtkBonus);
+    var critChance = (unit.id === 'food_08' ? 0.2 : 0.05) + this.buffs.critChanceBonus + unit.synergyCritChance + (this.wokHeiTimer > 0 ? 0.2 : 0);
+    var isCrit = this.rng() < critChance;
+
+    unit.attackAnim = 0.29;
+    unit.muzzleFlash = 0.08;
+    this.emit('shoot', unit.id);
+
+    var shotCount = unit.id === 'food_09' ? (unit.level >= 3 ? 3 : 2) : 1;
+    for (var s = 0; s < shotCount; s++) {
+      var offsetX = shotCount > 1 ? (s - (shotCount - 1) * 0.5) * 16 : 0;
+      this.projectiles.push({
+        x: pos.x + offsetX,
+        y: pos.y - 24,
+        trail: [],
+        angle: 0,
+        targetUid: target.uid,
+        targetX: target.x,
+        targetY: target.y,
+        speed: unit.id === 'food_12' ? 540 : (unit.id === 'food_02' ? 880 : 760),
+        foodId: unit.id,
+        projType: cfg.projType || 'burger',
+        dmg: unit.id === 'food_09' ? baseAtk * 0.55 : baseAtk,
+        isCrit: isCrit,
+        extraCritDmg: unit.synergyCritDmg,
+        meltRatio: unit.synergyMeltRatio,
+        killGoldBonus: unit.synergyKillGold,
+        splashRadius: unit.id === 'food_12' ? 190 : (unit.id === 'food_07' ? 115 : 0),
+        bounceLeft: unit.id === 'food_07' ? (4 + this.buffs.pizzaBounceBonus) : (unit.id === 'food_03' ? 3 : 0),
+        projScale: unit.id === 'food_07' ? (1.35 + this.buffs.pizzaSizeBonus) : 1,
+        hitUids: {},
+        pierceLeft: unit.id === 'food_10' ? (2 + unit.synergyPierceBonus) : 0,
+        burnDps: unit.id === 'food_05' ? (5 * (1 + (unit.level - 1) * 0.2)) : 0,
+        freezeChance: unit.id === 'food_06' ? 0.15 : 0,
+        slowPct: unit.id === 'food_03' ? (0.3 + this.buffs.slowBonusPct) : (unit.id === 'food_06' ? 0.25 : 0),
+        slowDur: 2.0 + this.buffs.slowDurationBonus,
+        stunDur: unit.id === 'food_12' ? 0.45 : 0
+      });
+    }
+  };
+
+  BattleEngine.prototype.update = function (dt) {
+    if (this.paused || this.phase !== 'PLAYING') return;
+    dt = clamp(dt, 0, 0.05);
+    this.elapsed += dt;
+
+    if (this.shakeTimer > 0) {
+      this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+      if (this.shakeTimer === 0) this.shakeIntensity = 0;
+    }
+    if (this.spatulaAnim > 0) this.spatulaAnim = Math.max(0, this.spatulaAnim - dt);
+    if (this.spatulaCd > 0) this.spatulaCd = Math.max(0, this.spatulaCd - dt);
+    if (this.wokHeiTimer > 0) {
+      this.wokHeiTimer = Math.max(0, this.wokHeiTimer - dt);
+      if (this.rng() < 0.45) {
+        this._spawnParticles(40 + this.rng() * 670, 1110, this.rng() < 0.5 ? '#F97316' : '#FACC15', 1, 130, true);
+      }
+    }
+    if (this.teamHasteTimer > 0) this.teamHasteTimer = Math.max(0, this.teamHasteTimer - dt);
+    if (this.skillSpeechCooldown > 0) this.skillSpeechCooldown = Math.max(0, this.skillSpeechCooldown - dt);
+    if (this.comboTimer > 0) {
+      this.comboTimer = Math.max(0, this.comboTimer - dt);
+      if (this.comboTimer === 0) this.combo = 0;
+    }
+    if (this.comboBounce > 0) this.comboBounce = Math.max(0, this.comboBounce - dt);
+    if (this.bossWarning && this.bossWarning.active) {
+      this.bossWarning.timer -= dt;
+      if (this.bossWarning.timer <= 0) this.bossWarning = null;
+    }
+    if (this.waveGuideTimer > 0) {
+      this.waveGuideTimer = Math.max(0, this.waveGuideTimer - dt);
+    }
+
+    this.passiveGoldTimer += dt;
+    if (this.passiveGoldTimer >= 1.0) {
+      this.passiveGoldTimer -= 1.0;
+      this.gold += 2;
+      this.totalGoldEarned += 2;
+    }
+
+    if (!this.allWavesSpawned) {
+      if (this.waveTimer > 0) {
+        this.waveTimer -= dt;
+      } else {
+        this.waveSpawnElapsed += dt;
+        while (this.waveQueue.length > 0 && this.waveQueue[0].time <= this.waveSpawnElapsed) {
+          var nextSpawn = this.waveQueue.shift();
+          this._spawnEnemy(nextSpawn.type, nextSpawn.col);
+        }
+        if (this.waveQueue.length === 0 && this.enemies.length === 0) {
+          var hasMoreWaves = this.mode === 'endless' || (this.waveIndex + 1 < this.levelCfg.waves.length);
+          if (hasMoreWaves && (this.levelId >= 3 || this.mode !== 'campaign')) {
+            var nextIsBoss = this.mode === 'campaign' && this.levelCfg.waves[this.waveIndex + 1] && this.levelCfg.waves[this.waveIndex + 1].isBossWave;
+            if (!nextIsBoss) {
+              this._setupWave(this.waveIndex + 1);
+              this.triggerRoguelike();
+            } else {
+              this._setupWave(this.waveIndex + 1);
+            }
+          } else {
+            this._setupWave(this.waveIndex + 1);
+          }
+        }
+      }
+    }
+
+    // Update food units
+    for (var i = 0; i < this.cells.length; i++) {
+      var cell = this.cells[i];
+      var unit = cell.unit;
+      if (!unit) continue;
+      if (unit.spawnAnim > 0) unit.spawnAnim = Math.max(0, unit.spawnAnim - dt);
+      if (unit.mergeAnim > 0) unit.mergeAnim = Math.max(0, unit.mergeAnim - dt);
+      if (unit.attackAnim > 0) unit.attackAnim = Math.max(0, unit.attackAnim - dt);
+      if (unit.muzzleFlash > 0) unit.muzzleFlash = Math.max(0, unit.muzzleFlash - dt);
+      if (unit.rapidFireTimer > 0) unit.rapidFireTimer = Math.max(0, unit.rapidFireTimer - dt);
+      if (unit.stunTimer > 0) { unit.stunTimer = Math.max(0, unit.stunTimer - dt); continue; }
+      if (unit.webTimer > 0) unit.webTimer = Math.max(0, unit.webTimer - dt);
+
+      if (unit.synergyRegenPct > 0 && unit.hp < unit.maxHp) {
+        unit.hp = Math.min(unit.maxHp, unit.hp + unit.maxHp * unit.synergyRegenPct * dt);
+      }
+
+      unit.skillTimer -= dt;
+      if (unit.skillTimer <= 0 && this.enemies.length > 0) {
+        var cfg = Config.FOODS[unit.id];
+        unit.skillTimer = cfg.skillCd;
+        if (this.skillSpeechCooldown <= 0 && cfg.lines && cfg.lines.length > 0) {
+          this.skillSpeechCooldown = 4.0;
+          var sPos = getCellCenter(cell.row, cell.col);
+          this.addSpeechBubble(sPos.x, sPos.y - 46, cfg.lines[Math.floor(this.rng() * cfg.lines.length)], 1.5);
+        }
+        if (unit.id === 'food_01') {
+          this.teamHasteTimer = 5.0;
+        } else if (unit.id === 'food_02') {
+          unit.rapidFireTimer = 4.0;
+        } else if (unit.id === 'food_03') {
+          var posM = getCellCenter(cell.row, cell.col);
+          if (unit.level >= 2 || this.buffs.milkteaLaser) {
+            this.laserBeams.push({
+              x: posM.x, y: posM.y - 30, col: cell.col,
+              width: this.buffs.milkteaLaser ? 44 : 30,
+              timer: 0.45, maxTimer: 0.45
+            });
+            for (var mlIdx = 0; mlIdx < this.enemies.length; mlIdx++) {
+              var mle = this.enemies[mlIdx];
+              if (Math.abs(mle.x - posM.x) < 95) {
+                this._damageEnemy(mle, Config.getFoodAtk('food_03', unit.level) * (this.buffs.milkteaLaser ? 1.8 : 1.3), {});
+                mle.slowTimer = Math.max(mle.slowTimer, 3.0);
+                mle.slowPct = Math.max(mle.slowPct, 0.35 + this.buffs.slowBonusPct);
+                mle.armorBreakTimer = 3.5;
+              }
+            }
+          } else {
+            for (var eIdx = 0; eIdx < this.enemies.length; eIdx++) {
+              var en = this.enemies[eIdx];
+              en.slowTimer = Math.max(en.slowTimer, 2.5);
+              en.slowPct = Math.max(en.slowPct, 0.3 + this.buffs.slowBonusPct);
+              en.armorBreakTimer = 3.0;
+            }
+          }
+        } else if (unit.id === 'food_04') {
+          var posB = getCellCenter(cell.row, cell.col);
+          unit.hp = Math.min(unit.maxHp, unit.hp + 45 * unit.level);
+          var mCount = 2 + this.buffs.extraMinions;
+          for (var mi = 0; mi < mCount && this.minions.length < 12; mi++) {
+            this.minions.push({
+              x: posB.x + (mi - (mCount - 1) * 0.5) * 34,
+              y: posB.y - 36,
+              hp: 45 + unit.level * 20,
+              maxHp: 45 + unit.level * 20,
+              atk: 6 + unit.level * 4,
+              speed: 78,
+              atkCd: 0,
+              walkPhase: this.rng() * 6
+            });
+          }
+        } else if (unit.id === 'food_05') {
+          // Chili continuous half-screen flame pillar
+          var posF = getCellCenter(cell.row, cell.col);
+          this.flameBeams.push({
+            x: posF.x,
+            y: posF.y - 24,
+            width: 96 * (1 + this.buffs.flameWidthBonus),
+            dps: Config.getFoodAtk('food_05', unit.level) * 2.2,
+            tickCd: 0.25,
+            timer: 2.2 + this.buffs.flameDurBonus,
+            maxTimer: 2.2 + this.buffs.flameDurBonus
+          });
+        } else if (unit.id === 'food_06') {
+          // Ice cream freeze storm
+          for (var ic = 0; ic < this.enemies.length; ic++) {
+            this.enemies[ic].slowTimer = Math.max(this.enemies[ic].slowTimer, 2.5);
+            this.enemies[ic].slowPct = Math.max(this.enemies[ic].slowPct, 0.4);
+            if (!this.enemies[ic].isBoss) this.enemies[ic].freezeTimer = Math.max(this.enemies[ic].freezeTimer, 1.0);
+          }
+          this.emit('freeze');
+        } else if (unit.id === 'food_11') {
+          this.getBoardUnits().forEach(function (bu) { bu.unit.hp = Math.min(bu.unit.maxHp, bu.unit.hp + 30); });
+        }
+      }
+
+      var aspdMult = 1 +
+        this.buffs.teamAspdBonus +
+        unit.synergyAspdBonus +
+        unit.cakeAspdBonus +
+        (this.teamHasteTimer > 0 ? 0.15 : 0) +
+        (this.wokHeiTimer > 0 ? 0.8 : 0) +
+        (unit.rapidFireTimer > 0 ? 1.0 : 0) -
+        (unit.webTimer > 0 ? 0.3 : 0);
+      var effectiveAspd = Config.getFoodAspd(unit.id, unit.level) * Math.max(0.3, aspdMult);
+
+      unit.atkTimer -= dt;
+      if (unit.atkTimer <= 0) {
+        var target = this._findTargetForUnit(cell, unit);
+        if (target) {
+          unit.atkTimer = 1 / Math.max(0.2, effectiveAspd);
+          this._fireUnit(cell, unit, target);
+        } else {
+          unit.atkTimer = 0.1;
+        }
+      }
+    }
+
+    // Update projectiles
+    for (var p = this.projectiles.length - 1; p >= 0; p--) {
+      var proj = this.projectiles[p];
+      proj.trail.push({ x: proj.x, y: proj.y });
+      if (proj.trail.length > 5) proj.trail.shift();
+      proj.angle += dt * 14;
+
+      var tgt = null;
+      for (var k = 0; k < this.enemies.length; k++) {
+        if (this.enemies[k].uid === proj.targetUid && !this.enemies[k]._dead) { tgt = this.enemies[k]; break; }
+      }
+      if (tgt) { proj.targetX = tgt.x; proj.targetY = tgt.y; }
+
+      var dx = proj.targetX - proj.x;
+      var dy = proj.targetY - proj.y;
+      var dist = Math.sqrt(dx * dx + dy * dy);
+      var step = proj.speed * dt;
+
+      if (dist <= step + 14) {
+        if (proj.splashRadius > 0) {
+          this.effects.push({
+            type: proj.foodId === 'food_12' ? 'durian_boom' : 'splash',
+            x: proj.targetX, y: proj.targetY, radius: proj.splashRadius, timer: 0.35, maxTimer: 0.35
+          });
+          if (proj.foodId === 'food_12') this.triggerShake(0.22, 6);
+          this._spawnParticles(proj.targetX, proj.targetY, proj.foodId === 'food_12' ? '#84CC16' : '#FB923C', 10, 140);
+          for (var sIdx = 0; sIdx < this.enemies.length; sIdx++) {
+            var se = this.enemies[sIdx];
+            if (se._dead) continue;
+            var sd = Math.hypot(se.x - proj.targetX, se.y - proj.targetY);
+            if (sd <= proj.splashRadius) {
+              this._damageEnemy(se, proj.dmg * (sd < 45 ? 1 : 0.7), {
+                isCrit: proj.isCrit, extraCritDmg: proj.extraCritDmg, meltRatio: proj.meltRatio,
+                killGoldBonus: proj.killGoldBonus, isSplash: true
+              });
+              if (proj.stunDur > 0) se.stunTimer = Math.max(se.stunTimer, proj.stunDur);
+            }
+          }
+          if (proj.bounceLeft > 0) {
+            proj.hitUids[proj.targetUid] = true;
+            var nextBounce = null;
+            var bestBD = 360;
+            for (var nb = 0; nb < this.enemies.length; nb++) {
+              var bCand = this.enemies[nb];
+              if (!bCand._dead && !proj.hitUids[bCand.uid]) {
+                var bd = Math.hypot(bCand.x - proj.x, bCand.y - proj.y);
+                if (bd < bestBD) { bestBD = bd; nextBounce = bCand; }
+              }
+            }
+            if (nextBounce) {
+              proj.bounceLeft -= 1;
+              proj.targetUid = nextBounce.uid;
+              proj.targetX = nextBounce.x;
+              proj.targetY = nextBounce.y;
+              continue;
+            }
+          }
+        } else if (tgt) {
+          this.effects.push({
+            type: 'impact_ring',
+            x: tgt.x, y: tgt.y,
+            color: proj.projType === 'ice' ? '#38BDF8' : (proj.projType === 'flame' ? '#EF4444' : '#FACC15'),
+            radius: 42, timer: 0.22, maxTimer: 0.22
+          });
+          this._spawnParticles(tgt.x, tgt.y, proj.projType === 'ice' ? '#7DD3FC' : (proj.projType === 'flame' ? '#F97316' : '#FEF08A'), 5, 135, true);
+          this._damageEnemy(tgt, proj.dmg, {
+            isCrit: proj.isCrit, extraCritDmg: proj.extraCritDmg, meltRatio: proj.meltRatio,
+            killGoldBonus: proj.killGoldBonus, isBurn: proj.burnDps > 0
+          });
+          if (proj.projType === 'boba') this._spawnParticles(tgt.x, tgt.y, '#D97706', 5, 90);
+          if (proj.projType === 'flame') this._spawnParticles(tgt.x, tgt.y, '#EF4444', 6, 95);
+          if (proj.projType === 'ice') this._spawnParticles(tgt.x, tgt.y, '#38BDF8', 6, 95);
+
+          if (proj.slowPct > 0) {
+            tgt.slowTimer = Math.max(tgt.slowTimer, proj.slowDur);
+            tgt.slowPct = Math.max(tgt.slowPct, proj.slowPct);
+          }
+          if (proj.burnDps > 0 || this.buffs.teamBurnDps > 0) {
+            tgt.burnStacks = Math.min(3, tgt.burnStacks + 1);
+            tgt.burnDps = Math.max(tgt.burnDps, proj.burnDps + this.buffs.teamBurnDps) * (1 + this.buffs.burnBonusPct);
+            tgt.burnTimer = 3.0 + this.buffs.burnDurationBonus;
+          }
+          var fChance = proj.freezeChance + this.buffs.freezeChanceBonus;
+          if (fChance > 0 && this.rng() < fChance) {
+            tgt.freezeTimer = Math.max(tgt.freezeTimer, 1.0);
+            this.emit('freeze');
+          }
+          // Noodle pierce
+          if (proj.pierceLeft > 0) {
+            for (var np = 0; np < this.enemies.length && proj.pierceLeft > 0; np++) {
+              var ne = this.enemies[np];
+              if (!ne._dead && ne.uid !== tgt.uid && ne.col === tgt.col) {
+                this._damageEnemy(ne, proj.dmg * 0.75, { isCrit: false, killGoldBonus: proj.killGoldBonus });
+                proj.pierceLeft--;
+              }
+            }
+          }
+          if (proj.bounceLeft > 0) {
+            proj.hitUids[proj.targetUid] = true;
+            var nextBoba = null;
+            var bestBB = 260;
+            for (var nbb = 0; nbb < this.enemies.length; nbb++) {
+              var bCandB = this.enemies[nbb];
+              if (!bCandB._dead && !proj.hitUids[bCandB.uid]) {
+                var bdb = Math.hypot(bCandB.x - proj.x, bCandB.y - proj.y);
+                if (bdb < bestBB) { bestBB = bdb; nextBoba = bCandB; }
+              }
+            }
+            if (nextBoba) {
+              proj.bounceLeft -= 1;
+              proj.targetUid = nextBoba.uid;
+              proj.targetX = nextBoba.x;
+              proj.targetY = nextBoba.y;
+              continue;
+            }
+          }
+        }
+        this.projectiles.splice(p, 1);
+      } else {
+        proj.x += (dx / dist) * step;
+        proj.y += (dy / dist) * step;
+      }
+    }
+
+    // Update enemies
+    for (var e = this.enemies.length - 1; e >= 0; e--) {
+      var enemy = this.enemies[e];
+      if (enemy._dead || enemy.hp <= 0) { this.enemies.splice(e, 1); continue; }
+
+      if (enemy.hitFlash > 0) enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
+      if (enemy.hitSquash > 0) enemy.hitSquash = Math.max(0, enemy.hitSquash - dt);
+      if (enemy.slowTimer > 0) enemy.slowTimer = Math.max(0, enemy.slowTimer - dt);
+      if (enemy.freezeTimer > 0) enemy.freezeTimer = Math.max(0, enemy.freezeTimer - dt);
+      if (enemy.stunTimer > 0) enemy.stunTimer = Math.max(0, enemy.stunTimer - dt);
+      if (enemy.armorBreakTimer > 0) enemy.armorBreakTimer = Math.max(0, enemy.armorBreakTimer - dt);
+      if (enemy.dashTimer > 0) enemy.dashTimer = Math.max(0, enemy.dashTimer - dt);
+
+      if (enemy.burnTimer > 0) {
+        enemy.burnTimer -= dt;
+        this._damageEnemy(enemy, enemy.burnDps * enemy.burnStacks * dt, { silentNumber: true, isBurn: true });
+        if (enemy._dead || enemy.hp <= 0) { this.enemies.splice(e, 1); continue; }
+      }
+
+      // Enemy & Boss active skills
+      if (enemy.freezeTimer <= 0 && enemy.stunTimer <= 0) {
+        enemy.abilityCd -= dt;
+        if (enemy.abilityCd <= 0) {
+          if (enemy.id === 'cat' || enemy.id === 'boss_cat') {
+            enemy.abilityCd = enemy.isBoss ? 7.5 : 9.0;
+            var boardU = this.getBoardUnits();
+            if (boardU.length > 0) {
+              boardU.sort(function (a, b) { return b.unit.level - a.unit.level; });
+              boardU[0].unit.stunTimer = Math.max(boardU[0].unit.stunTimer, 2.0);
+              var cPos = getCellCenter(boardU[0].cell.row, boardU[0].cell.col);
+              this.addFloatingText(cPos.x, cPos.y - 36, '被扑晕!', '#FB7185', 22);
+            }
+          } else if (enemy.id === 'spider') {
+            enemy.abilityCd = 8.0;
+            var colUnit = this.cells[enemy.col] && this.cells[enemy.col].unit;
+            if (colUnit) colUnit.webTimer = 3.0;
+          } else if (enemy.id === 'mosquito') {
+            enemy.abilityCd = 4.0;
+            enemy.hp = Math.min(enemy.maxHp, enemy.hp + 6);
+          } else if (enemy.id === 'hedgehog') {
+            enemy.abilityCd = 6.0;
+            enemy.dashTimer = 1.4;
+          } else if (enemy.isBoss) {
+            enemy.abilityCd = 7.5;
+            var minion = enemy.id === 'boss_cockroach' ? 'cockroach' : (enemy.id === 'boss_fly' ? 'fly' : (enemy.id === 'boss_cat' ? 'cat' : 'rat'));
+            this._spawnEnemy(minion, clamp(enemy.col - 1, 0, 3));
+            this._spawnEnemy(minion, clamp(enemy.col + 1, 0, 3));
+            this.addFloatingText(enemy.x, enemy.y - 60, '召唤小弟!', '#EF4444', 26);
+          } else {
+            enemy.abilityCd = 99;
+          }
+        }
+        if (enemy.isBoss) {
+          enemy.dashCd -= dt;
+          if (enemy.dashCd <= 0) {
+            enemy.dashCd = 10.5;
+            enemy.dashTimer = 1.6;
+            this.addFloatingText(enemy.x, enemy.y - 60, '加速冲刺!', '#F97316', 28);
+          }
+        }
+      }
+
+      if (enemy.freezeTimer > 0 || enemy.stunTimer > 0) continue;
+
+      enemy.walkPhase += dt * 7;
+      enemy.dustCd -= dt;
+      if (enemy.dustCd <= 0 && !enemy.flying) {
+        enemy.dustCd = 0.45;
+        this._spawnParticles(enemy.x, enemy.y + enemy.radius * 0.7, 'rgba(226, 232, 240, 0.85)', 1, 35, false);
+      }
+      var moveSpeed = enemy.speed;
+      if (enemy.slowTimer > 0) moveSpeed *= (1 - clamp(enemy.slowPct, 0, 0.7));
+      if (enemy.dashTimer > 0) moveSpeed *= 2.1;
+
+      if (enemy.carryingSnackIdx >= 0) {
+        enemy.y -= moveSpeed * 0.6 * dt;
+        if (enemy.y <= Config.LAYOUT.ESCAPE_Y) {
+          var lostSnack = this.snacks[enemy.carryingSnackIdx];
+          if (lostSnack) lostSnack.state = 'lost';
+          this.enemies.splice(e, 1);
+          this.emit('steal');
+          this._checkLoseCondition();
+          continue;
+        }
+      } else {
+        var blocked = false;
+        if (!enemy.flying) {
+          for (var rIdx = 0; rIdx < 2; rIdx++) {
+            var blockCell = this.cells[rIdx * Config.GRID.COLS + enemy.col];
+            if (blockCell && blockCell.unit && blockCell.unit.id === 'food_04') {
+              var bPos = getCellCenter(blockCell.row, blockCell.col);
+              if (Math.abs(enemy.y - (bPos.y - 44)) <= 16) {
+                blocked = true;
+                blockCell.unit.hp -= 18 * dt;
+                if (blockCell.unit.hp <= 0) { blockCell.unit = null; this.recomputeSynergies(true); }
+                break;
+              }
+            }
+          }
+        }
+        if (!blocked) {
+          if (enemy.waypoints && enemy.wpIndex < enemy.waypoints.length && !enemy.flying) {
+            while (enemy.wpIndex < enemy.waypoints.length && enemy.y > enemy.waypoints[enemy.wpIndex].y + 12) {
+              enemy.wpIndex++;
+            }
+          }
+          if (enemy.waypoints && enemy.wpIndex < enemy.waypoints.length && !enemy.flying) {
+            var wp = enemy.waypoints[enemy.wpIndex];
+            var wdx = wp.x - enemy.x;
+            var wdy = wp.y - enemy.y;
+            var wdist = Math.sqrt(wdx * wdx + wdy * wdy);
+            var stepDist = moveSpeed * dt;
+            if (wdist <= stepDist + 6) {
+              enemy.x = wp.x;
+              enemy.y = wp.y;
+              enemy.wpIndex++;
+            } else {
+              enemy.x += (wdx / wdist) * stepDist;
+              enemy.y += (wdy / wdist) * stepDist;
+            }
+            enemy.col = clamp(Math.floor((enemy.x - 42) / 166), 0, 3);
+          } else {
+            enemy.y += moveSpeed * dt;
+          }
+        }
+
+        if (enemy.y >= Config.LAYOUT.SNACK_LINE_Y) {
+          var grabIdx = -1;
+          for (var sn = 0; sn < this.snacks.length; sn++) {
+            if (this.snacks[sn].state === 'intact') { grabIdx = sn; break; }
+          }
+          if (grabIdx >= 0) {
+            this.snacks[grabIdx].state = 'carried';
+            enemy.carryingSnackIdx = grabIdx;
+            this.addFloatingText(enemy.x, enemy.y - 35, '夜宵被叼走了!', '#EF4444', 28);
+            this.emit('steal');
+          } else {
+            enemy.y = Config.LAYOUT.SNACK_LINE_Y;
+          }
+        }
+      }
+    }
+
+    // Update Baozi mini-bun minions
+    for (var mn = this.minions.length - 1; mn >= 0; mn--) {
+      var m = this.minions[mn];
+      m.walkPhase += dt * 10;
+      if (m.atkCd > 0) m.atkCd -= dt;
+      var blocker = null;
+      for (var me = 0; me < this.enemies.length; me++) {
+        var enM = this.enemies[me];
+        if (!enM._dead && !enM.flying && Math.hypot(enM.x - m.x, enM.y - m.y) < 48) {
+          blocker = enM;
+          break;
+        }
+      }
+      if (blocker) {
+        if (m.atkCd <= 0) {
+          m.atkCd = 0.65;
+          this._damageEnemy(blocker, m.atk, {});
+        }
+        m.hp -= 16 * dt;
+        blocker.y = Math.max(Config.LAYOUT.ESCAPE_Y + 8, blocker.y - 8 * dt);
+      } else {
+        m.y -= m.speed * dt;
+      }
+      if (m.hp <= 0 || m.y < Config.LAYOUT.ESCAPE_Y) {
+        if (m.hp <= 0) {
+          this.effects.push({ type: 'impact_ring', x: m.x, y: m.y, color: '#FDE047', radius: 90, timer: 0.3, maxTimer: 0.3 });
+          this._spawnParticles(m.x, m.y, '#FFFBEB', 8, 140, true);
+          for (var kb = 0; kb < this.enemies.length; kb++) {
+            var kbe = this.enemies[kb];
+            if (!kbe._dead && Math.hypot(kbe.x - m.x, kbe.y - m.y) <= 95) {
+              kbe.y = Math.max(Config.LAYOUT.ESCAPE_Y + 8, kbe.y - 90);
+              kbe.stunTimer = Math.max(kbe.stunTimer, 0.6);
+              this._damageEnemy(kbe, m.atk * 1.5, {});
+            }
+          }
+        }
+        this.minions.splice(mn, 1);
+      }
+    }
+
+    // Update Chili flame beams & Milk-tea laser beams
+    for (var fb = this.flameBeams.length - 1; fb >= 0; fb--) {
+      var beam = this.flameBeams[fb];
+      beam.timer -= dt;
+      beam.tickCd -= dt;
+      if (beam.tickCd <= 0) {
+        beam.tickCd = 0.25;
+        for (var fei = 0; fei < this.enemies.length; fei++) {
+          var fee = this.enemies[fei];
+          if (!fee._dead && Math.abs(fee.x - beam.x) <= beam.width * 0.5 && fee.y <= beam.y && fee.y >= 180) {
+            var wasAlive = fee.hp > 0;
+            this._damageEnemy(fee, beam.dps * 0.25, { isBurn: true });
+            if (wasAlive && (fee._dead || fee.hp <= 0)) {
+              beam.timer = Math.min(beam.maxTimer + 2.0, beam.timer + 0.6);
+            }
+          }
+        }
+      }
+      if (beam.timer <= 0) this.flameBeams.splice(fb, 1);
+    }
+    for (var lb = this.laserBeams.length - 1; lb >= 0; lb--) {
+      this.laserBeams[lb].timer -= dt;
+      if (this.laserBeams[lb].timer <= 0) this.laserBeams.splice(lb, 1);
+    }
+
+    for (var s = 0; s < this.snacks.length; s++) {
+      var snack = this.snacks[s];
+      if (snack.state === 'returning') {
+        snack.returnT += dt * 2.2;
+        if (snack.returnT >= 1) { snack.state = 'intact'; snack.returnT = 0; }
+      }
+    }
+
+    for (var pt = this.particles.length - 1; pt >= 0; pt--) {
+      var part = this.particles[pt];
+      part.timer -= dt;
+      part.x += part.vx * dt;
+      part.y += part.vy * dt;
+      if (part.timer <= 0) this.particles.splice(pt, 1);
+    }
+    for (var f = this.floatingTexts.length - 1; f >= 0; f--) {
+      var ft = this.floatingTexts[f];
+      ft.age += dt;
+      ft.timer -= dt;
+      ft.x += ft.vx * dt;
+      ft.vy += ft.gravity * dt;
+      ft.y = Math.min(960, ft.y + ft.vy * dt);
+      if (ft.timer <= 0) this.floatingTexts.splice(f, 1);
+    }
+    for (var ef = this.effects.length - 1; ef >= 0; ef--) {
+      this.effects[ef].timer -= dt;
+      if (this.effects[ef].timer <= 0) this.effects.splice(ef, 1);
+    }
+    for (var fl = this.fleeingEnemies.length - 1; fl >= 0; fl--) {
+      var fe = this.fleeingEnemies[fl];
+      fe.timer -= dt;
+      fe.x += fe.vx * dt;
+      fe.vy += 420 * dt;
+      fe.y += fe.vy * dt;
+      fe.angle += fe.rotSpeed * dt;
+      if (fe.timer <= 0) this.fleeingEnemies.splice(fl, 1);
+    }
+    for (var bn = this.banners.length - 1; bn >= 0; bn--) {
+      this.banners[bn].timer -= dt;
+      if (this.banners[bn].timer <= 0) this.banners.splice(bn, 1);
+    }
+    for (var sb = this.speechBubbles.length - 1; sb >= 0; sb--) {
+      this.speechBubbles[sb].timer -= dt;
+      if (this.speechBubbles[sb].timer <= 0) this.speechBubbles.splice(sb, 1);
+    }
+
+    if (this.mode !== 'endless' && this.allWavesSpawned && this.enemies.length === 0 && this.phase === 'PLAYING') {
+      this.phase = 'WIN';
+      this.emit('win', this.getSummary());
+    }
+  };
+
+  BattleEngine.prototype._checkLoseCondition = function () {
+    var remaining = 0;
+    for (var i = 0; i < this.snacks.length; i++) {
+      if (this.snacks[i].state !== 'lost') remaining++;
+    }
+    if (remaining === 0 && this.phase === 'PLAYING') {
+      this.phase = 'FAIL';
+      this.emit('fail', this.getSummary());
+    }
+  };
+
+  BattleEngine.prototype.getIntactSnackCount = function () {
+    var cnt = 0;
+    for (var i = 0; i < this.snacks.length; i++) {
+      if (this.snacks[i].state !== 'lost') cnt++;
+    }
+    return cnt;
+  };
+
+  BattleEngine.prototype.getBossEnemy = function () {
+    for (var i = 0; i < this.enemies.length; i++) {
+      if (this.enemies[i].isBoss) return this.enemies[i];
+    }
+    return null;
+  };
+
+  BattleEngine.prototype.getMvpFood = function () {
+    var bestId = 'food_01';
+    var bestLv = 1;
+    var units = this.getBoardUnits();
+    for (var i = 0; i < units.length; i++) {
+      if (units[i].unit.level >= bestLv) {
+        bestLv = units[i].unit.level;
+        bestId = units[i].unit.id;
+      }
+    }
+    return { id: bestId, level: bestLv };
+  };
+
+  BattleEngine.prototype.getSummary = function () {
+    var intact = this.getIntactSnackCount();
+    var stars = 0;
+    if (this.phase === 'WIN') {
+      stars = 1;
+      if (intact >= 3) stars = 2;
+      if ((this.reviveCount === 0 && this.elapsed <= 90) || intact === 5) stars = 3;
+    }
+    var rewardCoins = this.phase === 'WIN'
+      ? (this.mode === 'daily' ? (this.levelCfg.rewardCoins || 220) : (80 + this.levelId * 20 + stars * 20))
+      : Math.max(20, Math.round(this.totalGoldEarned * 0.25));
+    var rewardIngredients = this.phase === 'WIN'
+      ? (this.mode === 'daily' ? (this.levelCfg.rewardIngredients || 15) : (3 + stars * 2))
+      : 1;
+    var mvp = this.getMvpFood();
+    return {
+      mode: this.mode,
+      levelId: this.levelId,
+      win: this.phase === 'WIN',
+      stars: stars,
+      waveReached: this.waveIndex + 1,
+      intactSnacks: intact,
+      elapsed: Math.round(this.elapsed),
+      kills: this.kills,
+      bossKills: this.bossKills,
+      mergeCount: this.mergeCount,
+      wokHeiCount: this.wokHeiCount,
+      maxLevelReached: this.maxLevelReached,
+      maxCombo: this.maxCombo,
+      mvpFoodId: mvp.id,
+      mvpFoodLevel: mvp.level,
+      rewardCoins: rewardCoins,
+      rewardIngredients: rewardIngredients,
+      rewardShards: this.mode === 'daily' && this.phase === 'WIN' ? (this.levelCfg.rewardShards || 4) : 0,
+      pickedCards: this.pickedCards.slice(),
+      message: this.phase === 'WIN' ? this.levelCfg.winText : this.levelCfg.failAdvice
+    };
+  };
+
+  return {
+    BattleEngine: BattleEngine,
+    getCellCenter: getCellCenter,
+    getCellRect: getCellRect
+  };
+});

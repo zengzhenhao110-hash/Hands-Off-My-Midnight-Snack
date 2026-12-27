@@ -1,0 +1,2377 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>《别动我的夜宵》提审图片一键导出工具</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 20px;
+      background: #1c110a; color: #fffbeb;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    header {
+      max-width: 1180px; margin: 0 auto 20px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      background: #2e1b10; border: 2px solid #f59e0b; border-radius: 16px; padding: 14px 20px;
+    }
+    h1 { margin: 0; font-size: 20px; color: #fde047; }
+    button {
+      background: linear-gradient(180deg, #4ade80, #16a34a);
+      color: #fff; border: 2px solid #4a2c1d; border-radius: 10px;
+      padding: 8px 16px; font-weight: bold; cursor: pointer; font-size: 14px;
+    }
+    button:hover { filter: brightness(1.06); }
+    .grid {
+      max-width: 1180px; margin: 0 auto;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px;
+    }
+    .card {
+      background: #2e1b10; border: 2px solid #78350f; border-radius: 16px; padding: 16px;
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+    }
+    .card h2 { margin: 0; font-size: 16px; color: #fed7aa; }
+    canvas {
+      max-width: 100%; height: auto; border-radius: 14px;
+      border: 3px solid #4a2c1d; background: #fffbeb;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>《别动我的夜宵》微信/抖音提审素材一键导出</h1>
+    <button onclick="downloadAll()">一键下载全部 3 张 PNG</button>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <h2>1. 游戏图标 (512 × 512 PNG · 无小字)</h2>
+      <canvas id="cIcon" width="512" height="512"></canvas>
+      <button onclick="downloadCanvas('cIcon', 'icon_512x512.png')">下载游戏图标</button>
+    </div>
+    <div class="card">
+      <h2>2. 好友分享封面图 (500 × 400 PNG)</h2>
+      <canvas id="cShare" width="500" height="400"></canvas>
+      <button onclick="downloadCanvas('cShare', 'share_500x400.png')">下载分享封面</button>
+    </div>
+    <div class="card">
+      <h2>3. 商店竖版宣传图 (750 × 1334 PNG)</h2>
+      <canvas id="cPromo" width="750" height="1334"></canvas>
+      <button onclick="downloadCanvas('cPromo', 'promo_750x1334.png')">下载竖版宣传图</button>
+    </div>
+  </div>
+
+  <!-- INLINE_DEPS_START -->
+  <!-- inline: js/config.js -->
+  <script>
+(function (root, factory) {
+  var ns = (root.NightSnack = root.NightSnack || {});
+  var exported = factory(ns, root);
+  ns.Config = exported;
+  if (typeof module === 'object' && module.exports) {
+    module.exports = exported;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function () {
+  'use strict';
+
+  var CANVAS = {
+    WIDTH: 750,
+    HEIGHT: 1334
+  };
+
+  var GRID = {
+    COLS: 4,
+    ROWS: 3,
+    START_X: 49,
+    START_Y: 726,
+    CELL_W: 154,
+    CELL_H: 92,
+    GAP_X: 12,
+    GAP_Y: 8,
+    COL_CENTERS: [126, 292, 458, 624]
+  };
+
+  var LAYOUT = {
+    TOP_HUD_H: 146,
+    BOSS_BAR_Y: 148,
+    ENEMY_SPAWN_Y: 180,
+    ESCAPE_Y: 185,
+    BATTLE_TOP_Y: 220,
+    SNACK_LINE_Y: 1030,
+    BTN_Y: 1138,
+    BTN_H: 148
+  };
+
+  var MonetizationConfig = {
+    ENABLE_ADS: true,
+    ENABLE_IAP: false,
+    ENABLE_EXTERNAL_ASSETS: true,
+    PLATFORM: 'AUTO',
+    AD_UNIT_IDS: {
+      wechat: {
+        AD_01: 'adunit-wx-revive-placeholder',
+        AD_02: 'adunit-wx-double-placeholder',
+        AD_03: 'adunit-wx-refresh-placeholder',
+        AD_04: 'adunit-wx-takeall-placeholder',
+        AD_05: 'adunit-wx-durian-placeholder',
+        AD_06: 'adunit-wx-offline-placeholder',
+        AD_07: 'adunit-wx-supply-placeholder',
+        AD_08: 'adunit-wx-daily-placeholder'
+      },
+      douyin: {
+        AD_01: 'adunit-tt-revive-placeholder',
+        AD_02: 'adunit-tt-double-placeholder',
+        AD_03: 'adunit-tt-refresh-placeholder',
+        AD_04: 'adunit-tt-takeall-placeholder',
+        AD_05: 'adunit-tt-durian-placeholder',
+        AD_06: 'adunit-tt-offline-placeholder',
+        AD_07: 'adunit-tt-supply-placeholder',
+        AD_08: 'adunit-tt-daily-placeholder'
+      }
+    },
+    AD_LIMITS: {
+      AD_01: 2,
+      AD_02: 99,
+      AD_03: 2,
+      AD_04: 1,
+      AD_05: 1,
+      AD_06: 1,
+      AD_07: 3,
+      AD_08: 1
+    },
+    AD_META: {
+      AD_01: { title: '请大厨紧急救场', desc: '恢复3份夜宵 + 全屏锅铲清怪 + 10秒攻速翻倍' },
+      AD_02: { title: '夜宵战利品翻倍', desc: '本局金币与食材奖励 × 2' },
+      AD_03: { title: '流派菜单刷新', desc: '重新抽取 3 张强化卡' },
+      AD_04: { title: '传说时刻·全员都要', desc: '本轮 3 张强化卡全部带走' },
+      AD_05: { title: '限定助战·榴莲大炮', desc: '本局立刻派出 3 级榴莲大炮助战' },
+      AD_06: { title: '离线厨房收益翻倍', desc: '离线产出金币 × 2' },
+      AD_07: { title: '免费补给箱', desc: '领取 1 张召唤券 + 2 皮肤碎片 + 80 金币' },
+      AD_08: { title: '每日菜单重试', desc: '获得今日菜单额外挑战机会 1 次' }
+    },
+    RESERVED_IAP_SKUS: [
+      { id: 'privilege_adfree', tier: 'monthly', enabled: false },
+      { id: 'starter_pack', tier: 'entry', enabled: false },
+      { id: 'skin_bundle', tier: 'cosmetic', enabled: false },
+      { id: 'growth_fund', tier: 'milestone', enabled: false }
+    ]
+  };
+
+  var AssetManifest = {
+    bg: {
+      ch1_fridge: 'assets/bg/ch1_fridge.jpg',
+      ch2_stove: 'assets/bg/ch2_stove.jpg',
+      ch3_table: 'assets/bg/ch3_table.jpg',
+      ch4_locker: 'assets/bg/ch4_locker.jpg',
+      ch5_izakaya: 'assets/bg/ch5_izakaya.jpg'
+    },
+    foods: {
+      food_01: 'assets/foods/food_01.png',
+      food_02: 'assets/foods/food_02.png',
+      food_03: 'assets/foods/food_03.png',
+      food_04: 'assets/foods/food_04.png',
+      food_05: 'assets/foods/food_05.png',
+      food_06: 'assets/foods/food_06.png',
+      food_07: 'assets/foods/food_07.png',
+      food_08: 'assets/foods/food_08.png',
+      food_09: 'assets/foods/food_09.png',
+      food_10: 'assets/foods/food_10.png',
+      food_11: 'assets/foods/food_11.png',
+      food_12: 'assets/foods/food_12.png'
+    },
+    enemies: {
+      rat: 'assets/enemies/rat.png',
+      ant: 'assets/enemies/ant.png',
+      elite_rat: 'assets/enemies/elite_rat.png',
+      cockroach: 'assets/enemies/cockroach.png',
+      fly: 'assets/enemies/fly.png',
+      cat: 'assets/enemies/cat.png',
+      snail: 'assets/enemies/snail.png',
+      spider: 'assets/enemies/spider.png',
+      mosquito: 'assets/enemies/mosquito.png',
+      beetle: 'assets/enemies/beetle.png',
+      bat: 'assets/enemies/bat.png',
+      hedgehog: 'assets/enemies/hedgehog.png',
+      crow: 'assets/enemies/crow.png',
+      boss_rat: 'assets/enemies/boss_rat.png',
+      boss_cockroach: 'assets/enemies/boss_cockroach.png',
+      boss_cat: 'assets/enemies/boss_cat.png',
+      boss_fly: 'assets/enemies/boss_fly.png',
+      boss_raccoon: 'assets/enemies/boss_raccoon.png'
+    }
+  };
+
+  var AvailableExternalAssets = {};
+
+  var CHAPTER_TERRAIN = {
+    1: {
+      name: '牛奶盒弯道',
+      obstacles: [
+        { type: 'milk', x: 165, y: 380, w: 112, h: 96 },
+        { type: 'egg_tray', x: 545, y: 530, w: 136, h: 78 }
+      ],
+      lanes: [
+        [{ x: 126, y: 260 }, { x: 292, y: 380 }, { x: 126, y: 520 }, { x: 126, y: 700 }],
+        [{ x: 292, y: 260 }, { x: 292, y: 460 }, { x: 292, y: 700 }],
+        [{ x: 458, y: 260 }, { x: 458, y: 430 }, { x: 375, y: 540 }, { x: 458, y: 700 }],
+        [{ x: 624, y: 260 }, { x: 458, y: 420 }, { x: 624, y: 590 }, { x: 624, y: 700 }]
+      ]
+    },
+    2: {
+      name: '灶台双岔口',
+      obstacles: [
+        { type: 'pot', x: 375, y: 420, w: 148, h: 102 }
+      ],
+      lanes: [
+        [{ x: 126, y: 280 }, { x: 190, y: 440 }, { x: 126, y: 700 }],
+        [{ x: 292, y: 280 }, { x: 220, y: 430 }, { x: 292, y: 700 }],
+        [{ x: 458, y: 280 }, { x: 530, y: 430 }, { x: 458, y: 700 }],
+        [{ x: 624, y: 280 }, { x: 560, y: 440 }, { x: 624, y: 700 }]
+      ]
+    },
+    3: {
+      name: '餐桌窄口阻击',
+      obstacles: [
+        { type: 'bowl', x: 105, y: 450, w: 104, h: 80 },
+        { type: 'bowl', x: 645, y: 450, w: 104, h: 80 }
+      ],
+      lanes: [
+        [{ x: 126, y: 280 }, { x: 265, y: 450 }, { x: 126, y: 700 }],
+        [{ x: 292, y: 280 }, { x: 325, y: 450 }, { x: 292, y: 700 }],
+        [{ x: 458, y: 280 }, { x: 425, y: 450 }, { x: 458, y: 700 }],
+        [{ x: 624, y: 280 }, { x: 485, y: 450 }, { x: 624, y: 700 }]
+      ]
+    },
+    4: {
+      name: '外卖柜窄道',
+      obstacles: [
+        { type: 'locker_post', x: 105, y: 440, w: 108, h: 88 },
+        { type: 'locker_post', x: 645, y: 440, w: 108, h: 88 }
+      ],
+      lanes: [
+        [{ x: 126, y: 280 }, { x: 270, y: 440 }, { x: 126, y: 700 }],
+        [{ x: 292, y: 280 }, { x: 320, y: 440 }, { x: 292, y: 700 }],
+        [{ x: 458, y: 280 }, { x: 430, y: 440 }, { x: 458, y: 700 }],
+        [{ x: 624, y: 280 }, { x: 480, y: 440 }, { x: 624, y: 700 }]
+      ]
+    },
+    5: {
+      name: '食堂吧台防线',
+      obstacles: [
+        { type: 'barrel', x: 110, y: 450, w: 98, h: 94 },
+        { type: 'barrel', x: 640, y: 450, w: 98, h: 94 }
+      ],
+      lanes: [
+        [{ x: 126, y: 280 }, { x: 275, y: 450 }, { x: 126, y: 700 }],
+        [{ x: 292, y: 280 }, { x: 325, y: 450 }, { x: 292, y: 700 }],
+        [{ x: 458, y: 280 }, { x: 425, y: 450 }, { x: 458, y: 700 }],
+        [{ x: 624, y: 280 }, { x: 475, y: 450 }, { x: 624, y: 700 }]
+      ]
+    }
+  };
+
+  var STAR_CHESTS = [
+    { id: 'star_5', stars: 5, label: '5★礼盒', coins: 200, ingredients: 10, shards: 3 },
+    { id: 'star_15', stars: 15, label: '15★礼盒', coins: 500, ingredients: 25, shards: 6 },
+    { id: 'star_30', stars: 30, label: '30★礼盒', coins: 1000, ingredients: 50, shards: 12 }
+  ];
+
+  var CHAPTERS = [
+    { id: 1, name: '第1章 冰箱保卫战', shortName: '冰箱', bgKey: 'ch1_fridge', openSlots: 8, hpScale: 1.0, bossId: 'boss_rat', themeColor: '#38BDF8' },
+    { id: 2, name: '第2章 灶台攻防战', shortName: '灶台', bgKey: 'ch2_stove', openSlots: 10, hpScale: 1.6, bossId: 'boss_cockroach', themeColor: '#F97316' },
+    { id: 3, name: '第3章 餐桌守卫战', shortName: '餐桌', bgKey: 'ch3_table', openSlots: 12, hpScale: 2.4, bossId: 'boss_cat', themeColor: '#F59E0B' },
+    { id: 4, name: '第4章 外卖柜夜战', shortName: '外卖柜', bgKey: 'ch4_locker', openSlots: 12, hpScale: 3.5, bossId: 'boss_fly', themeColor: '#6366F1' },
+    { id: 5, name: '第5章 深夜食堂', shortName: '食堂', bgKey: 'ch5_izakaya', openSlots: 12, hpScale: 5.0, bossId: 'boss_raccoon', themeColor: '#EF4444' }
+  ];
+
+  var FOODS = {
+    food_01: {
+      id: 'food_01', name: '汉堡队长', shortName: '汉堡', role: '均衡射手', projType: 'burger',
+      personality: '认真负责，夜宵军团灵魂队长', counterTip: '均衡输出并鼓舞全队攻速',
+      baseAtk: 12, baseAspd: 1.2, hp: 120, color: '#F59E0B', accent: '#EF4444', skillCd: 20,
+      skillDesc: '每20秒全队攻速+15%（5秒）', unlockChapter: 1,
+      forms: ['小汉堡', '双层汉堡', '巨无霸汉堡', '金边汉堡王', '夜宵守护者'],
+      lines: ['夜宵在，我在！', '老鼠退散！', '合成完成，火力全开！']
+    },
+    food_02: {
+      id: 'food_02', name: '薯条射手', shortName: '薯条', role: '高频对空', projType: 'fries',
+      personality: '话多手快，专治各种乱飞', counterTip: '优先点杀苍蝇/蚊子/蝙蝠/乌鸦',
+      baseAtk: 6, baseAspd: 2.5, hp: 100, color: '#FACC15', accent: '#DC2626', skillCd: 14,
+      skillDesc: '优先对空；连射期间攻速翻倍', unlockChapter: 1,
+      forms: ['小薯条', '中薯条', '大薯条', '薯条大炮', '金黄薯条塔'],
+      lines: ['看我的连射！', '一根都不许偷！', '别跑别跑！']
+    },
+    food_03: {
+      id: 'food_03', name: '奶茶法师', shortName: '奶茶', role: '减速控制', projType: 'boba',
+      personality: '温柔甜美，珍珠泼洒毫不留情', counterTip: '减速控制+范围破甲',
+      baseAtk: 8, baseAspd: 1.0, hp: 110, color: '#D97706', accent: '#FDE68A', skillCd: 12,
+      skillDesc: '普攻减速30%（2秒）；范围泼洒破甲', unlockChapter: 1,
+      forms: ['小杯奶茶', '中杯奶茶', '大杯奶茶', '珍珠奶茶塔', '夜宵奶茶仙子'],
+      lines: ['慢一点哦~', '珍珠来啦！', '不许偷喝！']
+    },
+    food_04: {
+      id: 'food_04', name: '包子肉盾', shortName: '包子', role: '前排坦克', projType: 'steam',
+      personality: '憨厚可靠，蒸汽围巾挡千军', counterTip: '前排阻挡地面敌人并蒸汽击退',
+      baseAtk: 5, baseAspd: 0.6, hp: 300, color: '#FFFBEB', accent: '#F59E0B', skillCd: 11,
+      skillDesc: '阻挡同列地面敌人，蒸汽击退回血', unlockChapter: 1,
+      forms: ['小包子', '大包子', '灌汤包', '包子将军', '夜宵包子山'],
+      lines: ['我挡着！', '别过来！', '夜宵我护着！']
+    },
+    food_05: {
+      id: 'food_05', name: '辣椒酱', shortName: '辣椒', role: '持续灼烧', projType: 'flame',
+      personality: '脾气火爆，瓶盖是战盔', counterTip: '克制厚盾蟑螂/甲虫/蜗牛',
+      baseAtk: 10, baseAspd: 1.0, hp: 110, color: '#EF4444', accent: '#FCA5A5', skillCd: 13,
+      skillDesc: '灼烧5点/秒（叠3层）；扇形喷火清列', unlockChapter: 2,
+      forms: ['小辣椒酱', '辣酱瓶', '火焰辣酱', '熔岩辣酱', '夜宵火神'],
+      lines: ['辣不辣！', '烧退你们！', '我的夜宵我做主！']
+    },
+    food_06: {
+      id: 'food_06', name: '冰淇淋', shortName: '冰激凌', role: '群体冰冻', projType: 'ice',
+      personality: '怕热又怕吵，甜筒就是法杖', counterTip: '冰冻打断流浪猫扑击与刺猬冲锋',
+      baseAtk: 9, baseAspd: 0.8, hp: 110, color: '#38BDF8', accent: '#F472B6', skillCd: 15,
+      skillDesc: '15%概率冰冻1秒；全屏冰冻风暴', unlockChapter: 2,
+      forms: ['小冰淇淋', '双球冰淇淋', '三球冰淇淋', '冰淇淋城堡', '夜宵冰雪女王'],
+      lines: ['好冷好冷~', '冻住啦！', '别碰我的甜筒！']
+    },
+    food_07: {
+      id: 'food_07', name: '披萨飞盘', shortName: '披萨', role: '范围溅射', projType: 'pizza',
+      personality: '爱炫技转圈，切片当飞盘', counterTip: '溅射清理蚂蚁/苍蝇/甲虫群',
+      baseAtk: 16, baseAspd: 0.7, hp: 120, color: '#FB923C', accent: '#FDE047', skillCd: 14,
+      skillDesc: '溅射周围1格；飞盘弹跳5次', unlockChapter: 2,
+      forms: ['小披萨', '整张披萨', '豪华披萨', '飞盘披萨', '夜宵披萨侠'],
+      lines: ['看我转圈！', '一块都不许拿！', '飞盘来啦！']
+    },
+    food_08: {
+      id: 'food_08', name: '寿司忍者', shortName: '寿司', role: '暴击刺客', projType: 'sushi',
+      personality: '沉默寡言，刀工快准狠', counterTip: '20%高暴击专秒首领与乌鸦',
+      baseAtk: 18, baseAspd: 0.9, hp: 110, color: '#F43F5E', accent: '#ECFDF5', skillCd: 16,
+      skillDesc: '20%暴击/200%暴伤；召唤影分身', unlockChapter: 2,
+      forms: ['小寿司', '双拼寿司', '豪华寿司船', '忍者寿司', '夜宵忍者大师'],
+      lines: ['……', '目标锁定！', '一击退敌！']
+    },
+    food_09: {
+      id: 'food_09', name: '饺子兄弟', shortName: '饺子', role: '双发射手', projType: 'dumpling',
+      personality: '兄弟齐心，一上场就是俩', counterTip: '3级后三发齐射火力翻倍',
+      baseAtk: 14, baseAspd: 1.1, hp: 115, color: '#FEF3C7', accent: '#F59E0B', skillCd: 14,
+      skillDesc: '双发子弹，3级以上变三发齐射', unlockChapter: 3,
+      forms: ['饺子双人组', '饺子三人组', '饺子小队', '饺子军团', '夜宵饺子王'],
+      lines: ['我们一起上！', '一个都不能少！', '守住夜宵！']
+    },
+    food_10: {
+      id: 'food_10', name: '拉面师傅', shortName: '拉面', role: '穿透射手', projType: 'noodle',
+      personality: '沉稳大师，面条化作长鞭', counterTip: '同列穿透3名敌人，克制后排蜘蛛',
+      baseAtk: 14, baseAspd: 0.8, hp: 120, color: '#FBBF24', accent: '#B91C1C', skillCd: 15,
+      skillDesc: '穿透同列3名敌人；横扫一排', unlockChapter: 3,
+      forms: ['小碗拉面', '大碗拉面', '豪华拉面', '拉面大师', '夜宵面神'],
+      lines: ['面条来啦！', '一列都退下！', '汤都不许偷喝！']
+    },
+    food_11: {
+      id: 'food_11', name: '蛋糕公主', shortName: '蛋糕', role: '辅助增益', projType: 'cake',
+      personality: '优雅奶油裙，团队最强应援', counterTip: '为上下左右邻格加攻速+15%与攻击+15%',
+      baseAtk: 6, baseAspd: 0.8, hp: 120, color: '#F472B6', accent: '#FFF1F2', skillCd: 16,
+      skillDesc: '邻格美食攻击/攻速+15%；全队回血', unlockChapter: 3,
+      forms: ['小蛋糕', '双层蛋糕', '三层蛋糕', '蛋糕城堡', '夜宵蛋糕女王'],
+      lines: ['优雅地守夜宵~', '蜡烛点起来！', '不许偷吃蛋糕！']
+    },
+    food_12: {
+      id: 'food_12', name: '榴莲大炮', shortName: '榴莲', role: '限定重炮', projType: 'durian',
+      personality: '外表扎人内心软，威力霸道', counterTip: '2格超大溅射+全屏高伤眩晕',
+      baseAtk: 40, baseAspd: 0.4, hp: 200, color: '#84CC16', accent: '#FACC15', skillCd: 14,
+      skillDesc: '2格超大溅射；全屏高伤眩晕', unlockChapter: 99,
+      forms: ['小榴莲', '大榴莲', '榴莲炮塔', '黄金榴莲', '夜宵榴莲王'],
+      lines: ['闻到没有！', '扎手吧！', '夜宵禁区！']
+    }
+  };
+
+  var STARTER_POOL = ['food_01', 'food_02', 'food_03', 'food_04'];
+
+  var SYNERGIES = [
+    {
+      id: 'happy_meal',
+      name: '肥宅快乐餐',
+      badge: '汉堡+薯条+奶茶',
+      requires: ['food_01', 'food_02', 'food_03'],
+      desc: '三者攻速+20%，击杀额外+2金币',
+      color: '#F59E0B',
+      effects: { aspdBonus: 0.2, killGoldBonus: 2 }
+    },
+    {
+      id: 'ice_fire',
+      name: '冰火两重天',
+      badge: '辣椒+冰淇淋',
+      requires: ['food_05', 'food_06'],
+      desc: '攻击减速/冰冻敌人造成150%额外真伤',
+      color: '#EC4899',
+      effects: { meltTrueDmgRatio: 1.5 }
+    },
+    {
+      id: 'carb_bomb',
+      name: '碳水炸弹',
+      badge: '包子+饺子+拉面',
+      requires: ['food_04', 'food_09', 'food_10'],
+      desc: '包子每秒回血3%，饺子拉面穿透+1',
+      color: '#FB923C',
+      effects: { tankRegenPct: 0.03, pierceBonus: 1 }
+    },
+    {
+      id: 'sweet_sushi',
+      name: '精致日料甜点',
+      badge: '寿司+蛋糕',
+      requires: ['food_08', 'food_11'],
+      desc: '寿司暴击率+15%，暴击伤害+50%',
+      color: '#F43F5E',
+      effects: { critChanceBonus: 0.15, critDmgBonus: 0.5 }
+    }
+  ];
+
+  var ENEMIES = {
+    rat: { id: 'rat', name: '偷吃老鼠', hp: 30, shield: 0, speed: 52, gold: 5, radius: 26, flying: false, isElite: false, isBoss: false, color: '#9CA3AF', accent: '#FBBF24', weakness: '薯条快速清理', desc: '抱着小奶酪的偷吃惯犯' },
+    ant: { id: 'ant', name: '蚂蚁大军', hp: 10, shield: 0, speed: 88, gold: 4, radius: 19, flying: false, isElite: false, isBoss: false, color: '#78350F', accent: '#F97316', weakness: '披萨溅射、辣椒灼烧', desc: '排队搬运夜宵糖粒，速度极快' },
+    elite_rat: { id: 'elite_rat', name: '护盾奶酪鼠', hp: 95, shield: 35, speed: 44, gold: 15, radius: 33, flying: false, isElite: true, isBoss: false, color: '#6B7280', accent: '#38BDF8', weakness: '高星合成火力集火', desc: '头顶奶酪盾牌的精英老鼠' },
+    cockroach: { id: 'cockroach', name: '蟑螂兄弟', hp: 120, shield: 50, speed: 38, gold: 10, radius: 30, flying: false, isElite: false, isBoss: false, color: '#7C2D12', accent: '#F59E0B', weakness: '辣椒灼烧、寿司暴击', desc: '戴着安全帽的硬壳偷吃客' },
+    fly: { id: 'fly', name: '苍蝇侦察兵', hp: 25, shield: 0, speed: 68, gold: 7, radius: 22, flying: true, isElite: false, isBoss: false, color: '#374151', accent: '#A7F3D0', weakness: '薯条对空点杀', desc: '飞行越过前排包子直扑后方' },
+    cat: { id: 'cat', name: '流浪猫', hp: 80, shield: 0, speed: 74, gold: 12, radius: 29, flying: false, isElite: false, isBoss: false, color: '#FDBA74', accent: '#FB7185', weakness: '冰淇淋冰冻、奶茶减速', desc: '跳跃扑晕最高级美食 2 秒' },
+    snail: { id: 'snail', name: '蜗牛搬运工', hp: 300, shield: 0, speed: 24, gold: 25, radius: 32, flying: false, isElite: true, isBoss: false, color: '#A3E635', accent: '#D97706', weakness: '持续灼烧与暴击', desc: '超高血量但击退掉落大量金币' },
+    spider: { id: 'spider', name: '蜘蛛织网者', hp: 60, shield: 0, speed: 46, gold: 10, radius: 25, flying: false, isElite: false, isBoss: false, color: '#312E81', accent: '#C084FC', weakness: '拉面穿透打后排', desc: '远程吐网降低美食攻速' },
+    mosquito: { id: 'mosquito', name: '蚊子吸血鬼', hp: 20, shield: 0, speed: 78, gold: 8, radius: 21, flying: true, isElite: false, isBoss: false, color: '#991B1B', accent: '#FCA5A5', weakness: '薯条高频集火', desc: '飞行吸取能量回复自身血量' },
+    beetle: { id: 'beetle', name: '甲虫坦克', hp: 200, shield: 40, speed: 32, gold: 16, radius: 32, flying: false, isElite: true, isBoss: false, color: '#065F46', accent: '#34D399', weakness: '灼烧和溅射伤害', desc: '正面硬甲减伤 40%' },
+    bat: { id: 'bat', name: '蝙蝠夜行者', hp: 45, shield: 0, speed: 66, gold: 11, radius: 24, flying: true, isElite: false, isBoss: false, color: '#4C1D95', accent: '#F472B6', weakness: '减速或冰冻后必中', desc: '飞行飘忽，自带 25% 闪避' },
+    hedgehog: { id: 'hedgehog', name: '刺猬滚滚', hp: 90, shield: 0, speed: 56, gold: 13, radius: 28, flying: false, isElite: false, isBoss: false, color: '#92400E', accent: '#FDE68A', weakness: '冰冻打断滚动冲锋', desc: '周期缩成球加速冲锋' },
+    crow: { id: 'crow', name: '乌鸦小偷', hp: 35, shield: 0, speed: 70, gold: 30, radius: 24, flying: true, isElite: false, isBoss: false, color: '#1E293B', accent: '#FACC15', weakness: '寿司暴击秒杀返双倍币', desc: '出场偷走15币，击退返还30币' },
+    boss_rat: { id: 'boss_rat', name: '偷吃大老鼠', hp: 600, shield: 0, speed: 32, gold: 100, radius: 54, flying: false, isElite: true, isBoss: true, color: '#4B5563', accent: '#EF4444', fleeLine: '夜宵我还会回来的！', weakness: '大厨锅铲打断冲刺', desc: '第1章首领：召唤小老鼠+冲刺抢夜宵' },
+    boss_cockroach: { id: 'boss_cockroach', name: '蟑螂大王', hp: 1200, shield: 240, speed: 28, gold: 160, radius: 56, flying: false, isElite: true, isBoss: true, color: '#7C2D12', accent: '#F59E0B', fleeLine: '哎呀好烫！', weakness: '怕辣椒灼烧（1.5倍真伤）', desc: '第2章首领：厚重护盾分阶段召唤蟑螂' },
+    boss_cat: { id: 'boss_cat', name: '流浪猫女王', hp: 1800, shield: 0, speed: 42, gold: 220, radius: 54, flying: false, isElite: true, isBoss: true, color: '#FB923C', accent: '#F43F5E', fleeLine: '小鱼干下次再拿！', weakness: '怕冰淇淋冰冻（1.4倍伤）', desc: '第3章首领：跳跃扑晕美食+召唤流浪猫' },
+    boss_fly: { id: 'boss_fly', name: '苍蝇军团长', hp: 2400, shield: 0, speed: 38, gold: 280, radius: 54, flying: true, isElite: true, isBoss: true, color: '#1F2937', accent: '#6EE7B7', fleeLine: '空中撤退！', weakness: '怕薯条对空与披萨溅射', desc: '第4章首领：高空越过前排并召唤苍蝇群' },
+    boss_raccoon: { id: 'boss_raccoon', name: '夜宵大盗浣熊', hp: 4000, shield: 300, speed: 34, gold: 400, radius: 58, flying: false, isElite: true, isBoss: true, color: '#334155', accent: '#FACC15', fleeLine: '这顿夜宵太硬核了！', weakness: '全流派协同集火', desc: '第5章终极首领：偷取金币并高速轮番冲锋' }
+  };
+
+  var ENEMY_CODEX_KEYS = ['rat', 'ant', 'cockroach', 'fly', 'cat', 'snail', 'spider', 'mosquito', 'beetle', 'bat', 'hedgehog', 'crow'];
+  var BOSS_CODEX_KEYS = ['boss_rat', 'boss_cockroach', 'boss_cat', 'boss_fly', 'boss_raccoon'];
+
+  var CHAPTER1_LEVELS = [
+    { id: 1, name: '第1关 冰箱初夜', hint: '教学召唤：50金币招伙伴', openSlots: 8, tutorialMode: 'summon', roguelikeThreshold: 999, winText: '冰箱安全，夜宵完好！', failAdvice: '试试多点下方“召唤美食”凑齐火力吧！', waves: [{ delay: 1.0, spawns: [{ type: 'rat', count: 3, interval: 1.4 }] }, { delay: 3.0, spawns: [{ type: 'rat', count: 4, interval: 1.2 }] }, { delay: 3.5, spawns: [{ type: 'rat', count: 5, interval: 1.0 }] }] },
+    { id: 2, name: '第2关 合成之夜', hint: '教学合成：同款变大火力翻倍', openSlots: 8, tutorialMode: 'merge', roguelikeThreshold: 999, presetBoard: [{ row: 0, col: 0, id: 'food_04', level: 1 }, { row: 0, col: 1, id: 'food_01', level: 1 }, { row: 1, col: 1, id: 'food_02', level: 1 }, { row: 1, col: 2, id: 'food_02', level: 1 }], winText: '合成变大，火力全开！', failAdvice: '看到金圈提示时，点“一键合成”或拖拽合并！', waves: [{ delay: 1.2, spawns: [{ type: 'rat', count: 4, interval: 1.2 }] }, { delay: 2.5, spawns: [{ type: 'rat', count: 3, interval: 1.1 }, { type: 'ant', count: 4, interval: 0.7 }] }, { delay: 3.0, spawns: [{ type: 'ant', count: 6, interval: 0.65 }, { type: 'rat', count: 3, interval: 1.1 }] }, { delay: 3.0, spawns: [{ type: 'rat', count: 5, interval: 0.9 }, { type: 'ant', count: 5, interval: 0.6 }] }, { delay: 3.5, spawns: [{ type: 'elite_rat', count: 1, interval: 1.0 }, { type: 'rat', count: 5, interval: 0.9 }] }] },
+    { id: 3, name: '第3关 流派之夜', hint: '击退触发三选一并解锁2倍速', openSlots: 8, tutorialMode: 'roguelike', roguelikeThreshold: 12, winText: '流派成型，夜宵稳稳守住！', failAdvice: '触发三选一时优先选攻速或暴击强化！', waves: [{ delay: 1.0, spawns: [{ type: 'rat', count: 4, interval: 1.0 }] }, { delay: 2.5, spawns: [{ type: 'ant', count: 6, interval: 0.6 }] }, { delay: 2.8, spawns: [{ type: 'rat', count: 5, interval: 0.9 }, { type: 'ant', count: 4, interval: 0.65 }] }, { delay: 3.0, spawns: [{ type: 'rat', count: 6, interval: 0.85 }] }, { delay: 3.5, spawns: [{ type: 'elite_rat', count: 1, interval: 1.0 }, { type: 'ant', count: 6, interval: 0.6 }] }] },
+    { id: 4, name: '第4关 蚂蚁排队', hint: '蚂蚁数量翻倍，快攻清群', openSlots: 8, roguelikeThreshold: 25, winText: '蚂蚁大军全数退散！', failAdvice: '蚂蚁跑得快，优先合成薯条射手清理！', waves: [{ delay: 1.0, spawns: [{ type: 'ant', count: 7, interval: 0.55 }] }, { delay: 2.5, spawns: [{ type: 'ant', count: 8, interval: 0.5 }, { type: 'rat', count: 3, interval: 1.0 }] }, { delay: 2.5, spawns: [{ type: 'ant', count: 10, interval: 0.48 }] }, { delay: 3.0, spawns: [{ type: 'rat', count: 6, interval: 0.8 }, { type: 'ant', count: 6, interval: 0.5 }] }, { delay: 3.5, spawns: [{ type: 'elite_rat', count: 1, interval: 1.0 }, { type: 'ant', count: 9, interval: 0.45 }] }] },
+    { id: 5, name: '第5关 奶酪争夺', hint: '精英老鼠带护盾，集中合成', openSlots: 8, roguelikeThreshold: 25, winText: '护盾碎了一地，奶酪保住了！', failAdvice: '精英奶酪鼠护盾较厚，多合成高星汉堡队长！', waves: [{ delay: 1.0, spawns: [{ type: 'rat', count: 5, interval: 0.95 }] }, { delay: 2.5, spawns: [{ type: 'elite_rat', count: 1, interval: 1.0 }, { type: 'rat', count: 4, interval: 0.9 }] }, { delay: 3.0, spawns: [{ type: 'ant', count: 8, interval: 0.5 }, { type: 'rat', count: 4, interval: 0.9 }] }, { delay: 3.0, spawns: [{ type: 'elite_rat', count: 2, interval: 2.2 }, { type: 'rat', count: 5, interval: 0.85 }] }, { delay: 3.5, spawns: [{ type: 'elite_rat', count: 2, interval: 1.8 }, { type: 'ant', count: 8, interval: 0.5 }] }] },
+    { id: 6, name: '第6关 鸡蛋托防线', hint: '双列集中进攻，注意补位', openSlots: 8, roguelikeThreshold: 25, winText: '鸡蛋托完好无损！', failAdvice: '利用手动拖拽把主力移到敌军密集的列！', waves: [{ delay: 1.0, spawns: [{ type: 'rat', count: 6, interval: 0.8, cols: [0, 1] }] }, { delay: 2.5, spawns: [{ type: 'ant', count: 8, interval: 0.48, cols: [2, 3] }] }, { delay: 3.0, spawns: [{ type: 'rat', count: 6, interval: 0.75, cols: [0, 3] }, { type: 'elite_rat', count: 1, cols: [1] }] }, { delay: 3.0, spawns: [{ type: 'ant', count: 9, interval: 0.45 }, { type: 'rat', count: 5, interval: 0.8 }] }, { delay: 3.5, spawns: [{ type: 'elite_rat', count: 2, interval: 1.6, cols: [1, 2] }, { type: 'rat', count: 6, interval: 0.75 }] }] },
+    { id: 7, name: '第7关 牛奶盒掩体', hint: '护盾蟑螂首次登场，注意破盾', openSlots: 8, roguelikeThreshold: 25, winText: '牛奶盒防线稳如泰山！', failAdvice: '蟑螂兄弟护盾厚，凑齐“肥宅快乐餐”羁绊加攻速！', waves: [{ delay: 1.0, spawns: [{ type: 'rat', count: 6, interval: 0.85 }] }, { delay: 2.5, spawns: [{ type: 'cockroach', count: 2, interval: 1.8 }, { type: 'rat', count: 4, interval: 0.9 }] }, { delay: 3.0, spawns: [{ type: 'ant', count: 9, interval: 0.45 }, { type: 'cockroach', count: 2, interval: 1.8 }] }, { delay: 3.0, spawns: [{ type: 'cockroach', count: 3, interval: 1.5 }, { type: 'rat', count: 6, interval: 0.75 }] }, { delay: 3.5, spawns: [{ type: 'cockroach', count: 3, interval: 1.4 }, { type: 'elite_rat', count: 2, interval: 1.6 }] }] },
+    { id: 8, name: '第8关 冷藏室夜战', hint: '苍蝇侦察兵飞跃包子，靠薯条对空', openSlots: 8, roguelikeThreshold: 25, winText: '空中威胁全部清零！', failAdvice: '苍蝇会越过前排包子，保留高星薯条射手优先对空！', waves: [{ delay: 1.0, spawns: [{ type: 'fly', count: 4, interval: 0.9 }, { type: 'rat', count: 4, interval: 0.9 }] }, { delay: 2.5, spawns: [{ type: 'fly', count: 6, interval: 0.75 }, { type: 'ant', count: 6, interval: 0.55 }] }, { delay: 3.0, spawns: [{ type: 'cockroach', count: 2, interval: 1.6 }, { type: 'fly', count: 5, interval: 0.75 }] }, { delay: 3.0, spawns: [{ type: 'fly', count: 7, interval: 0.65 }, { type: 'rat', count: 6, interval: 0.75 }] }, { delay: 3.5, spawns: [{ type: 'elite_rat', count: 2, interval: 1.5 }, { type: 'fly', count: 7, interval: 0.6 }] }] },
+    { id: 9, name: '第9关 冰箱门前', hint: '全军混合波次，首领即将抵达', openSlots: 8, roguelikeThreshold: 25, winText: '门前清场完毕，迎战大老鼠！', failAdvice: '合理使用“大厨锅铲”拍晕敌群，留足高星单位！', waves: [{ delay: 1.0, spawns: [{ type: 'rat', count: 6, interval: 0.8 }, { type: 'fly', count: 4, interval: 0.9 }] }, { delay: 2.5, spawns: [{ type: 'cockroach', count: 3, interval: 1.4 }, { type: 'ant', count: 8, interval: 0.48 }] }, { delay: 3.0, spawns: [{ type: 'elite_rat', count: 2, interval: 1.5 }, { type: 'fly', count: 6, interval: 0.65 }] }, { delay: 3.0, spawns: [{ type: 'cockroach', count: 3, interval: 1.3 }, { type: 'rat', count: 8, interval: 0.65 }] }, { delay: 3.5, spawns: [{ type: 'elite_rat', count: 3, interval: 1.4 }, { type: 'fly', count: 6, interval: 0.6 }] }] },
+    { id: 10, name: '第10关 偷吃大老鼠', hint: '首领战：击退偷吃大老鼠守住冰箱', openSlots: 8, hasBoss: true, roguelikeThreshold: 25, winText: '第一章制霸！解锁辣椒/冰淇淋/披萨/寿司！', failAdvice: '首领冲刺时快用“大厨锅铲”或试用榴莲大炮打断！', waves: [{ delay: 1.0, spawns: [{ type: 'rat', count: 6, interval: 0.8 }, { type: 'ant', count: 6, interval: 0.55 }] }, { delay: 2.5, spawns: [{ type: 'cockroach', count: 2, interval: 1.6 }, { type: 'fly', count: 5, interval: 0.75 }] }, { delay: 3.0, spawns: [{ type: 'elite_rat', count: 2, interval: 1.5 }, { type: 'rat', count: 6, interval: 0.75 }] }, { delay: 3.0, spawns: [{ type: 'cockroach', count: 3, interval: 1.4 }, { type: 'fly', count: 6, interval: 0.65 }] }, { delay: 3.5, isBossWave: true, spawns: [{ type: 'boss_rat', count: 1, cols: [1] }, { type: 'rat', count: 5, interval: 1.1 }] }] }
+  ];
+
+  var STAGE2_TITLES = {
+    11: '第11关 灶台开火', 12: '第12关 调料瓶阵地', 13: '第13关 案板争夺', 14: '第14关 蒸汽弥漫', 15: '第15关 油锅边缘',
+    16: '第16关 铲子防线', 17: '第17关 深夜灶台', 18: '第18关 调料大作战', 19: '第19关 灶台决战前', 20: '第20关 蟑螂大王',
+    21: '第21关 餐桌初战', 22: '第22关 台灯之下', 23: '第23关 碗碟阵地', 24: '第24关 筷子防线', 25: '第25关 桌布争夺',
+    26: '第26关 夜宵拼盘', 27: '第27关 餐桌夜话', 28: '第28关 月光餐桌', 29: '第29关 餐桌决战前', 30: '第30关 流浪猫女王',
+    31: '第31关 外卖柜前', 32: '第32关 取餐码之夜', 33: '第33关 楼道夜战', 34: '第34关 电动车旁', 35: '第35关 小区夜巡',
+    36: '第36关 保温箱防线', 37: '第37关 月亮之下', 38: '第38关 柜门防线', 39: '第39关 夜战前夕', 40: '第40关 苍蝇军团长',
+    41: '第41关 食堂开张', 42: '第42关 吧台守卫', 43: '第43关 菜单牌下', 44: '第44关 灯笼夜话', 45: '第45关 终极拼盘',
+    46: '第46关 食堂后厨', 47: '第47关 凌晨两点', 48: '第48关 天亮之前', 49: '第49关 大盗预告', 50: '第50关 夜宵大盗'
+  };
+
+  function buildLevels() {
+    var all = [];
+    for (var i = 0; i < CHAPTER1_LEVELS.length; i++) {
+      var lv1 = Object.assign({}, CHAPTER1_LEVELS[i], { chapter: 1, hpScale: 1.0 });
+      all.push(lv1);
+    }
+    var chapterPools = {
+      2: ['rat', 'cockroach', 'spider', 'beetle', 'ant'],
+      3: ['cat', 'crow', 'cockroach', 'rat', 'spider'],
+      4: ['fly', 'bat', 'hedgehog', 'mosquito', 'crow'],
+      5: ['beetle', 'snail', 'cat', 'spider', 'bat', 'hedgehog', 'crow']
+    };
+    var chapterWin = {
+      2: '灶台守住，辣椒和铁锅立大功！',
+      3: '餐桌安静，台灯依然温柔亮着！',
+      4: '外卖柜守住，外卖夜宵安全到家！',
+      5: '天亮啦！深夜食堂大获全胜！'
+    };
+    var chapterAdvice = {
+      2: '蟑螂和甲虫护甲厚，优先合成辣椒酱和寿司！',
+      3: '流浪猫扑晕美食，配冰淇淋冰冻+奶茶减速！',
+      4: '苍蝇蝙蝠群多，多合成薯条射手与披萨飞盘！',
+      5: '终章全流派考验，多利用相邻套餐羁绊与大厨锅铲！'
+    };
+
+    for (var id = 11; id <= 50; id++) {
+      var ch = Math.ceil(id / 10);
+      var sub = ((id - 1) % 10) + 1;
+      var chCfg = CHAPTERS[ch - 1];
+      var pool = chapterPools[ch];
+      var isBoss = sub === 10;
+      var waves = [];
+      for (var w = 0; w < 5; w++) {
+        var eA = pool[(id + w) % pool.length];
+        var eB = pool[(id + w + 2) % pool.length];
+        var spawns = [
+          { type: eA, count: 4 + Math.floor(sub * 0.4) + w, interval: Math.max(0.45, 0.95 - ch * 0.08) },
+          { type: eB, count: 2 + Math.floor(w * 0.8), interval: 0.95 }
+        ];
+        if (isBoss && w === 4) {
+          spawns.unshift({ type: chCfg.bossId, count: 1, cols: [1] });
+        }
+        waves.push({
+          delay: w === 0 ? 1.0 : 2.8,
+          isBossWave: isBoss && w === 4,
+          spawns: spawns
+        });
+      }
+      all.push({
+        id: id,
+        chapter: ch,
+        name: STAGE2_TITLES[id] || ('第' + id + '关'),
+        hint: isBoss ? ('首领战：击退' + ENEMIES[chCfg.bossId].name) : (chCfg.name + ' · 推荐合成与流派配合'),
+        openSlots: chCfg.openSlots,
+        hpScale: chCfg.hpScale,
+        hasBoss: isBoss,
+        roguelikeThreshold: 25,
+        winText: isBoss ? (chCfg.name + '制霸！') : chapterWin[ch],
+        failAdvice: chapterAdvice[ch],
+        waves: waves
+      });
+    }
+    return all;
+  }
+
+  var LEVELS = buildLevels();
+
+  function getLevelConfig(levelId) {
+    var idx = Math.max(1, Math.min(50, levelId || 1)) - 1;
+    return LEVELS[idx];
+  }
+
+  var DECOR_ITEMS = [
+    { id: 'fridge_magnet', name: '萌系冰箱贴', slotName: '冰箱门', starCost: 3, ingCost: 5, bonusPct: 2, desc: '全队攻击 +2%，冰箱装点可爱磁贴' },
+    { id: 'tablecloth', name: '格子餐桌布', slotName: '餐桌面', starCost: 6, ingCost: 10, bonusPct: 2, desc: '全队攻击 +2%，餐桌铺上暖心格纹布' },
+    { id: 'lamp', name: '暖黄小台灯', slotName: '夜灯角', starCost: 9, ingCost: 15, bonusPct: 2, desc: '全队攻击 +2%，深夜厨房洒满暖黄光晕' },
+    { id: 'stove', name: '复古瓷砖灶', slotName: '灶台区', starCost: 12, ingCost: 22, bonusPct: 2, desc: '全队攻击 +2%，锅气升腾更加猛烈' },
+    { id: 'menu_board', name: '深夜菜单牌', slotName: '招牌墙', starCost: 15, ingCost: 30, bonusPct: 2, desc: '全队攻击 +2%，挂上“今日夜宵”木牌' }
+  ];
+
+  var SIGNIN_REWARDS = [
+    { day: 1, label: '金币×120', type: 'coins', amount: 120 },
+    { day: 2, label: '召唤券×2', type: 'tickets', amount: 2 },
+    { day: 3, label: '食材×12', type: 'ingredients', amount: 12 },
+    { day: 4, label: '碎片×5', type: 'shards', amount: 5 },
+    { day: 5, label: '金币×300', type: 'coins', amount: 300 },
+    { day: 6, label: '召唤券×3', type: 'tickets', amount: 3 },
+    { day: 7, label: '蛋糕甜心外观', type: 'skin', amount: 1 }
+  ];
+
+  var ACHIEVEMENTS = [
+    { id: 'ach_merge_10', name: '合成小能手', desc: '累计合成 10 次美食', stat: 'merges', target: 10, rewardCoins: 100, title: '合成大师' },
+    { id: 'ach_kill_100', name: '老鼠克星', desc: '累计击退 100 只偷吃怪', stat: 'kills', target: 100, rewardCoins: 150, title: '老鼠克星' },
+    { id: 'ach_win_5', name: '夜宵守护者', desc: '累计通关 5 次夜宵保卫战', stat: 'wins', target: 5, rewardCoins: 200, title: '夜宵守护者' },
+    { id: 'ach_wok_3', name: '锅气厨神', desc: '累计触发 3 次锅气暴走', stat: 'wokHeis', target: 3, rewardCoins: 180, title: '锅气厨神' },
+    { id: 'ach_boss_1', name: '首领终结者', desc: '累计击败 1 次章节首领', stat: 'bossKills', target: 1, rewardCoins: 250, title: '首领终结者' },
+    { id: 'ach_endless_8', name: '熬夜冠军', desc: '无尽守夜达到第 8 波', stat: 'endlessBest', target: 8, rewardCoins: 300, title: '熬夜冠军' }
+  ];
+
+  function getDailyChallengeConfig(dateStr) {
+    var ds = dateStr || new Date().toISOString().slice(0, 10);
+    var hash = 0;
+    for (var i = 0; i < ds.length; i++) {
+      hash = (hash * 31 + ds.charCodeAt(i)) >>> 0;
+    }
+    var themes = [
+      { title: '特辣夜宵挑战', pool: ['rat', 'cockroach', 'beetle', 'spider'], boss: 'boss_cockroach', ch: 2 },
+      { title: '冰爽甜品挑战', pool: ['cat', 'hedgehog', 'ant', 'rat'], boss: 'boss_cat', ch: 3 },
+      { title: '空中突袭挑战', pool: ['fly', 'mosquito', 'bat', 'crow'], boss: 'boss_fly', ch: 4 },
+      { title: '全员大乱斗', pool: ['rat', 'cockroach', 'cat', 'fly', 'crow'], boss: 'boss_rat', ch: 1 }
+    ];
+    var pick = themes[hash % themes.length];
+    var waves = [];
+    for (var w = 0; w < 5; w++) {
+      var spawns = [
+        { type: pick.pool[(w) % pick.pool.length], count: 5 + w, interval: 0.72 },
+        { type: pick.pool[(w + 1) % pick.pool.length], count: 3 + w, interval: 0.85 }
+      ];
+      if (w === 4) spawns.unshift({ type: pick.boss, count: 1, cols: [1] });
+      waves.push({ delay: w === 0 ? 1.0 : 2.5, isBossWave: w === 4, spawns: spawns });
+    }
+    return {
+      id: 901,
+      date: ds,
+      chapter: pick.ch,
+      name: '今日菜单 · ' + pick.title,
+      hint: '全服同种子挑战，赢取限定食材与碎片',
+      openSlots: 12,
+      hpScale: 1.4,
+      hasBoss: true,
+      roguelikeThreshold: 18,
+      winText: '今日菜单挑战大成功！限定食材已入账！',
+      failAdvice: '每日挑战失败可看广告重试1次，试试调整阵位！',
+      rewardCoins: 220,
+      rewardIngredients: 15,
+      rewardShards: 4,
+      waves: waves
+    };
+  }
+
+  var RARITY_STYLES = {
+    common: { label: '普通', color: '#E5E7EB', border: '#9CA3AF', text: '#374151' },
+    rare: { label: '稀有', color: '#DBEAFE', border: '#3B82F6', text: '#1E40AF' },
+    epic: { label: '史诗', color: '#F3E8FF', border: '#A855F7', text: '#6B21A8' },
+    legendary: { label: '传说', color: '#FEF3C7', border: '#F59E0B', text: '#B45309' }
+  };
+
+  var CATEGORY_META = {
+    spicy: { label: '辣味流', icon: '🌶️', color: '#EF4444' },
+    freeze: { label: '冰冻流', icon: '❄️', color: '#38BDF8' },
+    crit: { label: '暴击流', icon: '⚡', color: '#F59E0B' },
+    economy: { label: '经济流', icon: '🪙', color: '#10B981' },
+    general: { label: '通用流', icon: '🍳', color: '#8B5CF6' }
+  };
+
+  var ROGUELIKE_POOL = [
+    { id: 'rg_spicy_team', category: 'spicy', name: '热辣浇头', desc: '全队普攻附带每秒6点灼烧（叠3层）', rarity: 'rare', isAttackBuff: true, effect: { teamBurnDps: 6 } },
+    { id: 'rg_spicy_boost', category: 'spicy', name: '特辣猛火', desc: '灼烧伤害提升 +35%，持续时间 +2秒', rarity: 'epic', isAttackBuff: true, effect: { burnBonusPct: 0.35, burnDurationBonus: 2 } },
+    { id: 'rg_freeze_slow', category: 'freeze', name: '加冰去糖', desc: '减速效果提升 +20%，持续 +1秒', rarity: 'common', isAttackBuff: false, effect: { slowBonusPct: 0.2, slowDurationBonus: 1 } },
+    { id: 'rg_freeze_chance', category: 'freeze', name: '急冻冰镇', desc: '全队攻击有 +15% 概率冰冻敌人1秒', rarity: 'epic', isAttackBuff: false, effect: { freezeChanceBonus: 0.15 } },
+    { id: 'rg_crit_rate', category: 'crit', name: '精准点穴', desc: '全队暴击率 +10%，暴击伤害 +50%', rarity: 'rare', isAttackBuff: true, effect: { critChanceBonus: 0.1, critDmgBonus: 0.5 } },
+    { id: 'rg_crit_boss', category: 'crit', name: '大厨特训', desc: '对精英与首领伤害 +25%，暴击率 +8%', rarity: 'legendary', isAttackBuff: true, effect: { bossDmgBonus: 0.25, critChanceBonus: 0.08 } },
+    { id: 'rg_eco_discount', category: 'economy', name: '批发进货', desc: '召唤价格降低 20%，击退金币 +30%', rarity: 'rare', isAttackBuff: false, effect: { summonDiscount: 0.2, goldGainBonus: 0.3 } },
+    { id: 'rg_eco_merge', category: 'economy', name: '合家欢返利', desc: '每次合成返还 20 金币，立即 +80 金币', rarity: 'epic', isAttackBuff: false, effect: { mergeRefund: 20, instantGold: 80 } },
+    { id: 'rg_gen_atk', category: 'general', name: '加量不加价', desc: '全队攻击力 +20%', rarity: 'common', isAttackBuff: true, effect: { teamAtkBonus: 0.2 } },
+    { id: 'rg_gen_aspd', category: 'general', name: '极速出餐', desc: '全队攻击速度 +15%', rarity: 'common', isAttackBuff: true, effect: { teamAspdBonus: 0.15 } },
+    { id: 'rg_gen_spatula', category: 'general', name: '铁锅神手', desc: '大厨锅铲冷却 -30%，并立即刷新冷却', rarity: 'rare', isAttackBuff: false, effect: { spatulaCdReduce: 0.3, resetSpatula: true } },
+    { id: 'rg_gen_upgrade', category: 'general', name: '主厨特调', desc: '随机 1 名场上美食免费升 1 级（最高5级）', rarity: 'legendary', isAttackBuff: false, effect: { freeUpgradeOne: true } },
+    { id: 'rg_chili_wide', category: 'spicy', name: '烈焰加宽', desc: '辣椒火焰柱宽度 +50%，喷火时间 +1.5秒', rarity: 'epic', isAttackBuff: true, effect: { flameWidthBonus: 0.5, flameDurBonus: 1.5 } },
+    { id: 'rg_baozi_extra', category: 'general', name: '蒸笼加倍', desc: '包子肉盾每次多召唤 +1 个小笼包小弟', rarity: 'rare', isAttackBuff: false, effect: { extraMinions: 1 } },
+    { id: 'rg_milktea_laser', category: 'freeze', name: '高压奶茶光束', desc: '奶茶法师发射贯穿全列粗壮激光，伤害 +30%', rarity: 'epic', isAttackBuff: true, effect: { milkteaLaser: true, teamAtkBonus: 0.08 } },
+    { id: 'rg_pizza_giant', category: 'crit', name: '巨无霸飞盘', desc: '披萨飞盘体积 +45%，怪群弹跳次数 +3 次', rarity: 'legendary', isAttackBuff: true, effect: { pizzaSizeBonus: 0.45, pizzaBounceBonus: 3 } }
+  ];
+
+  function getFoodAtk(foodId, level) {
+    var cfg = FOODS[foodId];
+    if (!cfg) return 10;
+    var lv = Math.max(1, Math.min(5, level || 1));
+    return Math.round(cfg.baseAtk * Math.pow(2, lv - 1));
+  }
+
+  function getFoodAspd(foodId, level) {
+    var cfg = FOODS[foodId];
+    if (!cfg) return 1.0;
+    var lv = Math.max(1, Math.min(5, level || 1));
+    return Number((cfg.baseAspd * (1 + (lv - 1) * 0.05)).toFixed(3));
+  }
+
+  return {
+    CANVAS: CANVAS,
+    GRID: GRID,
+    LAYOUT: LAYOUT,
+    MonetizationConfig: MonetizationConfig,
+    AssetManifest: AssetManifest,
+    AvailableExternalAssets: AvailableExternalAssets,
+    CHAPTER_TERRAIN: CHAPTER_TERRAIN,
+    STAR_CHESTS: STAR_CHESTS,
+    CHAPTERS: CHAPTERS,
+    FOODS: FOODS,
+    STARTER_POOL: STARTER_POOL,
+    SYNERGIES: SYNERGIES,
+    ENEMIES: ENEMIES,
+    ENEMY_CODEX_KEYS: ENEMY_CODEX_KEYS,
+    BOSS_CODEX_KEYS: BOSS_CODEX_KEYS,
+    CHAPTER1_LEVELS: CHAPTER1_LEVELS,
+    LEVELS: LEVELS,
+    getLevelConfig: getLevelConfig,
+    DECOR_ITEMS: DECOR_ITEMS,
+    SIGNIN_REWARDS: SIGNIN_REWARDS,
+    ACHIEVEMENTS: ACHIEVEMENTS,
+    getDailyChallengeConfig: getDailyChallengeConfig,
+    RARITY_STYLES: RARITY_STYLES,
+    CATEGORY_META: CATEGORY_META,
+    ROGUELIKE_POOL: ROGUELIKE_POOL,
+    getFoodAtk: getFoodAtk,
+    getFoodAspd: getFoodAspd
+  };
+});
+
+  </script>
+  <!-- inline: js/render_art.js -->
+  <script>
+(function (root, factory) {
+  var ns = (root.NightSnack = root.NightSnack || {});
+  var exported = factory(ns, root);
+  ns.RenderArt = exported;
+  if (typeof module === 'object' && module.exports) {
+    module.exports = exported;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function (NS) {
+  'use strict';
+
+  var Config = NS.Config;
+  var OUTLINE = '#4A2C1D';
+  var TEXT_STROKE = '#3B1F0E';
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    var rad = Math.min(r || 12, w * 0.5, h * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+
+  function fillRoundRect(ctx, x, y, w, h, r, fill, stroke, lineWidth) {
+    roundRectPath(ctx, x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineWidth || 4; ctx.stroke(); }
+  }
+
+  function drawStrokedText(ctx, text, x, y, font, fillColor, strokeColor, lineWidth, align) {
+    ctx.save();
+    ctx.font = font;
+    ctx.textAlign = align || 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.miterLimit = 2;
+    if (strokeColor && lineWidth > 0) {
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = lineWidth;
+      ctx.strokeText(text, x, y);
+    }
+    ctx.fillStyle = fillColor || '#FFFFFF';
+    ctx.fillText(text, x, y);
+    ctx.restore();
+  }
+
+  function drawWrappedText(ctx, text, x, y, maxW, lineH, font, color) {
+    ctx.save();
+    ctx.font = font;
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    var chars = String(text).split('');
+    var line = '';
+    var lines = [];
+    for (var i = 0; i < chars.length; i++) {
+      var test = line + chars[i];
+      if (ctx.measureText(test).width > maxW && line.length > 0) {
+        lines.push(line);
+        line = chars[i];
+      } else {
+        line = test;
+      }
+    }
+    if (line) lines.push(line);
+    var startY = y - ((lines.length - 1) * lineH) * 0.5;
+    for (var j = 0; j < lines.length; j++) {
+      ctx.fillText(lines[j], x, startY + j * lineH);
+    }
+    ctx.restore();
+  }
+
+  function drawCandyButton(ctx, x, y, w, h, opts) {
+    opts = opts || {};
+    var pressed = Boolean(opts.pressed);
+    var dy = pressed ? 4 : 0;
+    var r = opts.radius || 22;
+    var topColor = opts.topColor || '#4ADE80';
+    var botColor = opts.botColor || '#16A34A';
+    var bevelColor = opts.bevelColor || '#14532D';
+    var strokeColor = opts.strokeColor || OUTLINE;
+
+    // Bottom 3D depth lip
+    if (!pressed) {
+      fillRoundRect(ctx, x, y + 6, w, h, r, bevelColor, strokeColor, 4.5);
+    }
+    // Main candy body
+    var grad = ctx.createLinearGradient(x, y + dy, x, y + dy + h);
+    grad.addColorStop(0, topColor);
+    grad.addColorStop(1, botColor);
+    fillRoundRect(ctx, x, y + dy, w, h, r, grad, strokeColor, 4.5);
+
+    // Top glossy highlight
+    ctx.save();
+    ctx.globalAlpha = 0.35;
+    fillRoundRect(ctx, x + 10, y + dy + 5, w - 20, Math.min(18, h * 0.24), Math.max(6, r - 6), '#FFFFFF', null, 0);
+    ctx.restore();
+
+    if (opts.label) {
+      var labelY = opts.subLabel ? (y + dy + h * 0.38) : (y + dy + h * 0.52);
+      drawStrokedText(
+        ctx, opts.label, x + w * 0.5, labelY,
+        opts.font || 'bold 30px sans-serif',
+        opts.textColor || '#FFFFFF', TEXT_STROKE, 5
+      );
+    }
+    if (opts.subLabel) {
+      drawStrokedText(
+        ctx, opts.subLabel, x + w * 0.5, y + dy + h * 0.72,
+        opts.subFont || 'bold 21px sans-serif',
+        opts.subColor || '#FEF08A', TEXT_STROKE, 3.5
+      );
+    }
+  }
+
+  function drawCuteEyes(ctx, cx, cy, spread, expr, time, seed) {
+    var mode = (expr === true) ? 'attack' : (expr === false || !expr ? 'idle' : expr);
+    var blinkPhase = ((time || 0) * 1.1 + (seed || 0)) % 4.2;
+    var isBlinking = mode === 'idle' && blinkPhase > 4.05;
+
+    if (mode === 'victory') {
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(cx - spread, cy + 1, 5, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx + spread, cy + 1, 5, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+    } else if (mode === 'frenzy') {
+      drawStrokedText(ctx, '★', cx - spread, cy, 'bold 14px sans-serif', '#FACC15', OUTLINE, 2.5);
+      drawStrokedText(ctx, '★', cx + spread, cy, 'bold 14px sans-serif', '#FACC15', OUTLINE, 2.5);
+    } else if (isBlinking) {
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx - spread - 5, cy);
+      ctx.lineTo(cx - spread + 5, cy);
+      ctx.moveTo(cx + spread - 5, cy);
+      ctx.lineTo(cx + spread + 5, cy);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#29170B';
+      ctx.beginPath();
+      ctx.arc(cx - spread, cy, mode === 'attack' ? 5.2 : 4.8, 0, Math.PI * 2);
+      ctx.arc(cx + spread, cy, mode === 'attack' ? 5.2 : 4.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(cx - spread - 1.5, cy - 1.8, 2.1, 0, Math.PI * 2);
+      ctx.arc(cx + spread - 1.5, cy - 1.8, 2.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx - spread + 1.6, cy + 1.6, 1.0, 0, Math.PI * 2);
+      ctx.arc(cx + spread + 1.6, cy + 1.6, 1.0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Rosy pink blush
+    ctx.fillStyle = 'rgba(251, 113, 133, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(cx - spread - 6, cy + 6, 5.2, 3.0, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + spread + 6, cy + 6, 5.2, 3.0, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (mode === 'attack' || mode === 'frenzy') {
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(cx - spread - 6, cy - 7.5);
+      ctx.lineTo(cx - spread + 4, cy - 4.5);
+      ctx.moveTo(cx + spread + 6, cy - 7.5);
+      ctx.lineTo(cx + spread - 4, cy - 4.5);
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.4;
+    if (mode === 'attack') {
+      fillRoundRect(ctx, cx - 5, cy + 4, 10, 6, 3, '#FFFFFF', OUTLINE, 2);
+    } else if (mode === 'victory' || mode === 'frenzy') {
+      ctx.fillStyle = '#FB7185';
+      ctx.beginPath();
+      ctx.arc(cx, cy + 5, 5.5, 0, Math.PI);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(cx - 2.2, cy + 5, 2.5, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.arc(cx + 2.2, cy + 5, 2.5, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.stroke();
+    }
+  }
+
+  function drawLimbs(ctx, color, time, isAttacking) {
+    var swing = Math.sin((time || 0) * 5.5) * 4;
+    var armY = isAttacking ? -8 : (2 + swing);
+    ctx.save();
+    ctx.fillStyle = color || '#FEF3C7';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 3.2;
+    // Little feet
+    ctx.beginPath(); ctx.ellipse(-12, 25, 7, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(12, 25, 7, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Little hands
+    ctx.beginPath(); ctx.arc(-32, armY, 6.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(32, isAttacking ? -10 : (2 - swing), 6.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawGlossyCircle(ctx, cx, cy, r, lightCol, baseCol, strokeW) {
+    var grad = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r);
+    grad.addColorStop(0, lightCol);
+    grad.addColorStop(1, baseCol);
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = strokeW || 4;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Bottom crescent shadow
+    ctx.save();
+    ctx.fillStyle = 'rgba(74, 44, 29, 0.18)';
+    ctx.beginPath(); ctx.arc(cx, cy + r * 0.12, r * 0.88, 0.15 * Math.PI, 0.85 * Math.PI); ctx.fill();
+    // Top-left glossy highlight
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.beginPath(); ctx.ellipse(cx - r * 0.34, cy - r * 0.36, r * 0.24, r * 0.13, -0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function computeUnitTransform(anim, time) {
+    var phase = (anim && anim.idlePhase) || 0;
+    var breathe = Math.sin((time || 0) * 4.2 + phase) * 0.06;
+    var scaleX = 1 + breathe;
+    var scaleY = 1 - breathe;
+    var offsetY = 0;
+    var rotation = 0;
+
+    if (anim && anim.spawnAnim > 0) {
+      var p = 1 - anim.spawnAnim / 0.45;
+      if (p < 0.35) {
+        offsetY = -65 * (1 - p / 0.35);
+        scaleX = 0.85; scaleY = 1.18;
+      } else if (p < 0.65) {
+        var sq = Math.sin(((p - 0.35) / 0.3) * Math.PI);
+        scaleX = 1 + sq * 0.4;
+        scaleY = 1 - sq * 0.4;
+      } else {
+        var rec = Math.sin(((p - 0.65) / 0.35) * Math.PI);
+        scaleX = 1 - rec * 0.12;
+        scaleY = 1 + rec * 0.12;
+      }
+    } else if (anim && anim.mergeAnim > 0) {
+      var mp = 1 - anim.mergeAnim / 0.50;
+      var pop = Math.sin(mp * Math.PI) * 0.5;
+      scaleX = 1 + pop;
+      scaleY = 1 + pop;
+    } else if (anim && anim.attackAnim > 0) {
+      var elapsed = 0.29 - anim.attackAnim;
+      if (elapsed < 0.08) {
+        // Anticipation squash
+        scaleX = 1.22; scaleY = 0.78; offsetY = 4;
+      } else if (elapsed < 0.14) {
+        // Snap stretch
+        scaleX = 0.82; scaleY = 1.28; offsetY = -6;
+      } else {
+        // Damped spring recoil
+        var rp = (elapsed - 0.14) / 0.15;
+        var damp = Math.cos(rp * Math.PI * 1.5) * (1 - rp) * 0.16;
+        scaleX = 1 - damp; scaleY = 1 + damp;
+      }
+    }
+
+    return { scaleX: scaleX, scaleY: scaleY, offsetY: offsetY, rotation: rotation };
+  }
+
+  function drawSmallPadlock(ctx, cx, cy, scale) {
+    var s = scale || 1;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(s, s);
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(0, -6, 7, Math.PI, 0);
+    ctx.stroke();
+    fillRoundRect(ctx, -10, -4, 20, 16, 5, '#FACC15', OUTLINE, 2.8);
+    ctx.fillStyle = OUTLINE;
+    ctx.beginPath();
+    ctx.arc(0, 3, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawGridCell3D(ctx, rect, cell, isHover, canMergeHover, time, chapter) {
+    var ch = chapter || 1;
+    var cx = rect.x + rect.w * 0.5;
+    var cy = rect.y + rect.h * 0.56;
+    var rx = 64;
+    var ry = 35;
+    var lv = cell.unit ? cell.unit.level : 0;
+    var auraColors = [null, 'rgba(255,255,255,0.58)', 'rgba(74,222,128,0.65)', 'rgba(56,189,248,0.72)', 'rgba(168,85,247,0.78)', 'rgba(250,204,21,0.92)'];
+
+    if (cell.unlocked) {
+      // Soft ground contact shadow under mat
+      ctx.save();
+      ctx.fillStyle = 'rgba(74, 44, 29, 0.16)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 5, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Chapter-matched integrated coaster / placemat
+      var matFill, matStroke, innerStroke;
+      if (ch === 1) {
+        matFill = 'rgba(255, 255, 255, 0.62)';
+        matStroke = 'rgba(125, 211, 252, 0.85)';
+        innerStroke = 'rgba(255, 255, 255, 0.8)';
+      } else if (ch === 4) {
+        matFill = 'rgba(199, 210, 254, 0.24)';
+        matStroke = 'rgba(129, 140, 248, 0.82)';
+        innerStroke = 'rgba(165, 180, 252, 0.5)';
+      } else {
+        matFill = ch === 2 ? 'rgba(254, 243, 199, 0.86)' : 'rgba(253, 230, 138, 0.82)';
+        matStroke = 'rgba(180, 83, 9, 0.48)';
+        innerStroke = 'rgba(217, 119, 6, 0.45)';
+      }
+
+      if (isHover) {
+        matFill = canMergeHover ? 'rgba(254, 240, 138, 0.82)' : 'rgba(186, 230, 253, 0.72)';
+        matStroke = canMergeHover ? '#F59E0B' : '#0284C7';
+      }
+
+      ctx.fillStyle = matFill;
+      ctx.strokeStyle = matStroke;
+      ctx.lineWidth = isHover ? 4.5 : 3;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner stitched / frosted rim
+      ctx.strokeStyle = innerStroke;
+      ctx.lineWidth = 2;
+      ctx.setLineDash(ch === 1 || ch === 4 ? [] : [6, 5]);
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx - 10, ry - 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Top-left gloss on placemat
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
+      ctx.beginPath();
+      ctx.ellipse(cx - 16, cy - 12, 26, 9, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Unit level aura ring
+      if (lv > 0) {
+        if (lv >= 5) {
+          var g5 = ctx.createRadialGradient(cx, cy, 8, cx, cy, rx + 8);
+          g5.addColorStop(0, 'rgba(250, 204, 21, 0.42)');
+          g5.addColorStop(1, 'rgba(250, 204, 21, 0)');
+          ctx.fillStyle = g5;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rx + 8, ry + 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.strokeStyle = auraColors[Math.min(5, lv)];
+        ctx.lineWidth = lv >= 5 ? (4.5 + Math.sin(time * 7) * 1.5) : 3.2;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 1, rx - 5, ry - 3, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
+    // Locked slot: integrated kitchen prop (frosted ice cube in Ch1, silver cloche dome in Ch2-5)
+    ctx.save();
+    ctx.fillStyle = isHover ? 'rgba(239, 68, 68, 0.28)' : 'rgba(74, 44, 29, 0.18)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 10, rx - 6, ry - 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (ch === 1) {
+      var ix = cx - 44, iy = cy - 30, iw = 88, ih = 58;
+      // 3D frosted ice block
+      fillRoundRect(ctx, ix, iy + 8, iw, ih - 8, 16, 'rgba(125, 211, 252, 0.62)', isHover ? '#EF4444' : '#38BDF8', 3);
+      fillRoundRect(ctx, ix + 4, iy, iw - 8, ih - 14, 14, 'rgba(224, 242, 254, 0.78)', 'rgba(255, 255, 255, 0.9)', 2.5);
+      // Diagonal ice gloss
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(ix + 16, iy + 32);
+      ctx.lineTo(ix + 34, iy + 10);
+      ctx.moveTo(ix + 32, iy + 36);
+      ctx.lineTo(ix + 44, iy + 20);
+      ctx.stroke();
+      drawSmallPadlock(ctx, cx, cy + 2, 0.95);
+    } else {
+      // Silver Western dining cloche dome
+      ctx.fillStyle = '#E2E8F0';
+      ctx.strokeStyle = isHover ? '#EF4444' : OUTLINE;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 8, 56, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      var domeG = ctx.createRadialGradient(cx - 14, cy - 22, 6, cx, cy - 4, 54);
+      domeG.addColorStop(0, '#FFFFFF');
+      domeG.addColorStop(0.55, '#CBD5E1');
+      domeG.addColorStop(1, '#64748B');
+      ctx.fillStyle = domeG;
+      ctx.strokeStyle = isHover ? '#EF4444' : OUTLINE;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy + 5, 44, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Cloche top knob
+      drawGlossyCircle(ctx, cx, cy - 41, 7, '#FFFFFF', '#94A3B8', 2.5);
+      // Curved gloss highlight
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(cx, cy + 5, 34, Math.PI * 1.15, Math.PI * 1.45);
+      ctx.stroke();
+      drawSmallPadlock(ctx, cx, cy - 6, 0.9);
+    }
+    ctx.restore();
+  }
+
+  // ==================== 5 CHAPTER LAYERED BACKGROUNDS ====================
+  function drawChapterBackground(ctx, chapter, time, quality, decor) {
+    var W = Config.CANVAS.WIDTH;
+    var H = Config.CANVAS.HEIGHT;
+    decor = decor || {};
+    var chCfg = Config.CHAPTERS[(chapter || 1) - 1] || Config.CHAPTERS[0];
+    var extBg = NS.Assets ? NS.Assets.getImage('bg', chCfg.bgKey) : null;
+    if (extBg) {
+      ctx.drawImage(extBg, 0, 0, W, H);
+      return;
+    }
+
+    var colStarts = [43, 209, 375, 541];
+    var colW = 166;
+    var rowTop = 146;
+    var rowStep = 140;
+
+    if (chapter === 2) {
+      // Chapter 2: Seamless 2.5D Stove & Cutting Board Checkerboard
+      var g2 = ctx.createLinearGradient(0, 146, 0, 1130);
+      g2.addColorStop(0, '#FFEDD5');
+      g2.addColorStop(0.55, '#FEF3C7');
+      g2.addColorStop(1, '#FDE68A');
+      ctx.fillStyle = g2;
+      ctx.fillRect(0, 0, W, H);
+
+      // Side kitchen counter trims
+      ctx.fillStyle = '#FED7AA';
+      ctx.fillRect(0, 146, 43, 980);
+      ctx.fillRect(707, 146, 43, 980);
+
+      // 4-column alternating warm wood & cream tile lanes
+      for (var c2 = 0; c2 < 4; c2++) {
+        for (var r2 = 0; r2 < 7; r2++) {
+          var isAlt2 = (c2 + r2) % 2 === 0;
+          ctx.fillStyle = isAlt2 ? 'rgba(255, 251, 235, 0.72)' : 'rgba(253, 230, 138, 0.56)';
+          ctx.fillRect(colStarts[c2], rowTop + r2 * rowStep, colW, rowStep);
+          ctx.strokeStyle = 'rgba(217, 119, 6, 0.14)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(colStarts[c2], rowTop + r2 * rowStep, colW, rowStep);
+        }
+      }
+      // Subtle wood grain lines
+      ctx.strokeStyle = 'rgba(180, 83, 9, 0.08)';
+      ctx.lineWidth = 2;
+      for (var wg = 0; wg < 4; wg++) {
+        ctx.beginPath();
+        ctx.moveTo(colStarts[wg] + 28, 160);
+        ctx.lineTo(colStarts[wg] + 28, 1020);
+        ctx.stroke();
+      }
+      // Side spice jars (pure props)
+      fillRoundRect(ctx, 8, 290, 26, 56, 8, '#FCA5A5', OUTLINE, 2.5);
+      fillRoundRect(ctx, 8, 366, 26, 56, 8, '#86EFAC', OUTLINE, 2.5);
+      fillRoundRect(ctx, W - 36, 300, 28, 78, 10, '#CBD5E1', OUTLINE, 2.5);
+    } else if (chapter === 3) {
+      // Chapter 3: Seamless Dining Table Plaid Tablecloth
+      var g3 = ctx.createLinearGradient(0, 146, 0, 1130);
+      g3.addColorStop(0, '#FFFBEB');
+      g3.addColorStop(1, '#FDE68A');
+      ctx.fillStyle = g3;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = '#F59E0B';
+      ctx.fillRect(0, 146, 43, 980);
+      ctx.fillRect(707, 146, 43, 980);
+      ctx.fillStyle = 'rgba(255, 251, 235, 0.45)';
+      ctx.fillRect(0, 146, 43, 980);
+      ctx.fillRect(707, 146, 43, 980);
+
+      for (var c3 = 0; c3 < 4; c3++) {
+        for (var r3 = 0; r3 < 7; r3++) {
+          var isAlt3 = (c3 + r3) % 2 === 0;
+          ctx.fillStyle = isAlt3 ? 'rgba(255, 255, 255, 0.72)' : 'rgba(254, 215, 170, 0.52)';
+          ctx.fillRect(colStarts[c3], rowTop + r3 * rowStep, colW, rowStep);
+        }
+      }
+      ctx.strokeStyle = 'rgba(234, 88, 12, 0.1)';
+      ctx.lineWidth = 6;
+      for (var px3 = 43; px3 <= 707; px3 += colW) {
+        ctx.beginPath(); ctx.moveTo(px3, 146); ctx.lineTo(px3, 1120); ctx.stroke();
+      }
+      // Top-right warm desk lamp glow
+      var lampG = ctx.createRadialGradient(670, 175, 15, 670, 175, 280);
+      lampG.addColorStop(0, 'rgba(253, 224, 71, 0.45)');
+      lampG.addColorStop(1, 'rgba(253, 224, 71, 0)');
+      ctx.fillStyle = lampG;
+      ctx.fillRect(350, 146, 400, 340);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(20, 340, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(W - 20, 420, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (chapter === 4) {
+      // Chapter 4: Seamless Delivery Locker Night Tiles
+      var g4 = ctx.createLinearGradient(0, 146, 0, 1130);
+      g4.addColorStop(0, '#1E1B4B');
+      g4.addColorStop(0.32, '#312E81');
+      g4.addColorStop(1, '#3730A3');
+      ctx.fillStyle = g4;
+      ctx.fillRect(0, 0, W, H);
+
+      // Crescent moon & stars at top
+      ctx.fillStyle = '#FEF08A';
+      ctx.beginPath(); ctx.arc(654, 184, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1E1B4B';
+      ctx.beginPath(); ctx.arc(665, 178, 20, 0, Math.PI * 2); ctx.fill();
+
+      // Top 4 cartoon locker doors (pure shapes, no brand text)
+      for (var lc = 0; lc < 4; lc++) {
+        var lx4 = 52 + lc * 164;
+        fillRoundRect(ctx, lx4, 156, 150, 48, 10, lc === 1 ? '#FACC15' : '#4F46E5', '#1E1B4B', 3);
+        fillRoundRect(ctx, lx4 + 14, 168, 26, 8, 4, lc === 1 ? '#FEF9C3' : '#A5B4FC', null, 0);
+        ctx.fillStyle = lc === 1 ? '#EF4444' : '#34D399';
+        ctx.beginPath(); ctx.arc(lx4 + 132, 180, 5, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // 4-column glowing pavement tiles extending seamlessly to bottom bar
+      for (var c4 = 0; c4 < 4; c4++) {
+        for (var r4 = 0; r4 < 7; r4++) {
+          var isAlt4 = (c4 + r4) % 2 === 0;
+          ctx.fillStyle = isAlt4 ? 'rgba(224, 231, 255, 0.22)' : 'rgba(165, 180, 252, 0.14)';
+          ctx.fillRect(colStarts[c4], 210 + r4 * 130, colW, 130);
+          ctx.strokeStyle = 'rgba(129, 140, 248, 0.28)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(colStarts[c4], 210 + r4 * 130, colW, 130);
+        }
+      }
+    } else if (chapter === 5) {
+      // Chapter 5: Seamless Late-Night Diner Hardwood Floor
+      var g5 = ctx.createLinearGradient(0, 146, 0, 1130);
+      g5.addColorStop(0, '#78350F');
+      g5.addColorStop(0.5, '#92400E');
+      g5.addColorStop(1, '#B45309');
+      ctx.fillStyle = g5;
+      ctx.fillRect(0, 0, W, H);
+
+      // Alternating warm hardwood lane planks
+      for (var c5 = 0; c5 < 4; c5++) {
+        for (var r5 = 0; r5 < 7; r5++) {
+          var isAlt5 = (c5 + r5) % 2 === 0;
+          ctx.fillStyle = isAlt5 ? 'rgba(254, 243, 199, 0.36)' : 'rgba(253, 230, 138, 0.24)';
+          ctx.fillRect(colStarts[c5], rowTop + r5 * rowStep, colW, rowStep);
+          ctx.strokeStyle = 'rgba(120, 53, 15, 0.22)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(colStarts[c5], rowTop + r5 * rowStep, colW, rowStep);
+        }
+      }
+
+      // 3 swaying warm paper lanterns & floor light pools
+      var sway = Math.sin(time * 2.2) * 4;
+      [140, 375, 610].forEach(function (lx) {
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.24)';
+        ctx.beginPath(); ctx.ellipse(lx, 260, 88, 36, 0, 0, Math.PI * 2); ctx.fill();
+        fillRoundRect(ctx, lx - 22 + sway, 154, 44, 52, 18, '#FBBF24', OUTLINE, 3);
+        fillRoundRect(ctx, lx - 12 + sway, 150, 24, 8, 3, '#78350F', OUTLINE, 2);
+      });
+    } else {
+      // Chapter 1: Seamless Fridge Interior (Frosted Glass 4-Column Checkerboard, NO sticky note)
+      var g1 = ctx.createLinearGradient(0, 146, 0, 1130);
+      g1.addColorStop(0, '#BAE6FD');
+      g1.addColorStop(0.45, '#E0F2FE');
+      g1.addColorStop(1, '#FEF3C7');
+      ctx.fillStyle = g1;
+      ctx.fillRect(0, 0, W, H);
+
+      // Side fridge inner walls
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
+      ctx.fillRect(0, 146, 43, 980);
+      ctx.fillRect(707, 146, 43, 980);
+
+      // Top fridge warm night-light radial glow
+      var topGlow = ctx.createRadialGradient(375, 150, 20, 375, 220, 360);
+      topGlow.addColorStop(0, 'rgba(254, 240, 138, 0.65)');
+      topGlow.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      ctx.fillStyle = topGlow;
+      ctx.fillRect(0, 146, W, 360);
+
+      // 4-column alternating frosted glass tiles
+      for (var c1 = 0; c1 < 4; c1++) {
+        for (var r1 = 0; r1 < 7; r1++) {
+          var isAlt1 = (c1 + r1) % 2 === 0;
+          ctx.fillStyle = isAlt1 ? 'rgba(255, 255, 255, 0.66)' : 'rgba(224, 242, 254, 0.58)';
+          ctx.fillRect(colStarts[c1], rowTop + r1 * rowStep, colW, rowStep);
+          ctx.strokeStyle = 'rgba(125, 211, 252, 0.42)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(colStarts[c1], rowTop + r1 * rowStep, colW, rowStep);
+        }
+      }
+
+      // Subtle diagonal glass reflections
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(86, 360); ctx.lineTo(156, 230);
+      ctx.moveTo(450, 520); ctx.lineTo(510, 410);
+      ctx.stroke();
+      ctx.restore();
+
+      // Left edge Milk Carton + Jam Jar + Veggie Box (pure decorative props)
+      fillRoundRect(ctx, 6, 258, 30, 70, 6, '#FFFFFF', OUTLINE, 2.5);
+      fillRoundRect(ctx, 6, 274, 30, 24, 2, '#60A5FA', null, 0);
+      fillRoundRect(ctx, 8, 356, 26, 46, 8, '#FCA5A5', OUTLINE, 2.5);
+      fillRoundRect(ctx, 8, 350, 26, 10, 4, '#FDE047', OUTLINE, 2);
+      fillRoundRect(ctx, 6, 440, 30, 66, 8, '#BBF7D0', OUTLINE, 2.5);
+
+      // Right edge Egg Tray (pure decorative prop)
+      fillRoundRect(ctx, W - 36, 280, 30, 102, 8, '#FEF3C7', OUTLINE, 2.5);
+      [298, 328, 358].forEach(function (ey) {
+        ctx.fillStyle = '#FFFBEB';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(W - 21, ey, 8, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      });
+
+      // Compact top-right thermometer badge
+      fillRoundRect(ctx, W - 110, 154, 88, 38, 12, '#ECFEFF', '#0891B2', 2.5);
+      drawStrokedText(ctx, '❄️ 4℃', W - 66, 173, 'bold 18px sans-serif', '#0E7490', null, 0);
+
+      if (quality !== 'low') {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        for (var m = 0; m < 5; m++) {
+          var mx = ((m * 165 + time * 24) % (W - 60)) + 30;
+          var my = 212 + Math.sin(time + m) * 10;
+          ctx.beginPath(); ctx.ellipse(mx, my, 42, 12, 0, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+
+    // Equipped Decor subtle visual props
+    if (decor.fridge_magnet > 0) {
+      fillRoundRect(ctx, 20, 158, 34, 34, 10, '#F472B6', OUTLINE, 2.5);
+      drawStrokedText(ctx, '★', 37, 175, 'bold 18px sans-serif', '#FEF08A', null, 0);
+    }
+    if (decor.lamp > 0) {
+      var lGlow = ctx.createRadialGradient(690, 210, 10, 690, 210, 160);
+      lGlow.addColorStop(0, 'rgba(251, 191, 36, 0.35)');
+      lGlow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      ctx.fillStyle = lGlow;
+      ctx.fillRect(520, 146, 230, 220);
+    }
+
+    // Subtle Tyndall light beam + kitchen dust motes
+    if (quality !== 'low') {
+      ctx.save();
+      var beam = ctx.createLinearGradient(220, 146, 460, 680);
+      beam.addColorStop(0, 'rgba(255, 251, 235, 0.22)');
+      beam.addColorStop(1, 'rgba(255, 251, 235, 0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(140, 146); ctx.lineTo(420, 146); ctx.lineTo(590, 700); ctx.lineTo(240, 700);
+      ctx.closePath(); ctx.fill();
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+      for (var dm = 0; dm < 8; dm++) {
+        var dx = (dm * 97 + Math.sin(time * 0.8 + dm) * 28) % W;
+        var dy = 200 + ((dm * 73 + time * 14) % 480);
+        ctx.beginPath(); ctx.arc(dx, dy, 2.2 + (dm % 2), 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  // ==================== WOODEN PLATTER + 5 MINI SNACK ICONS ====================
+  function drawMiniSnackIcon(ctx, idx, x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale || 1, scale || 1);
+    ctx.lineJoin = 'round';
+    if (idx === 0) {
+      // Mini burger
+      fillRoundRect(ctx, -18, 2, 36, 12, 5, '#F59E0B', OUTLINE, 2.5);
+      fillRoundRect(ctx, -20, -4, 40, 7, 3, '#4ADE80', OUTLINE, 2);
+      ctx.fillStyle = '#FBBF24'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(0, -3, 18, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (idx === 1) {
+      // Mini sushi
+      fillRoundRect(ctx, -18, -10, 36, 22, 8, '#FFFFFF', OUTLINE, 2.5);
+      fillRoundRect(ctx, -14, -14, 28, 10, 5, '#FB7185', OUTLINE, 2.5);
+      fillRoundRect(ctx, -6, -10, 12, 22, 2, '#1F2937', null, 0);
+    } else if (idx === 2) {
+      // Mini fries
+      [-9, -2, 5].forEach(function (fx) {
+        fillRoundRect(ctx, fx, -18, 6, 16, 2, '#FACC15', OUTLINE, 2);
+      });
+      fillRoundRect(ctx, -14, -6, 28, 20, 5, '#EF4444', OUTLINE, 2.5);
+    } else if (idx === 3) {
+      // Mini milk tea
+      fillRoundRect(ctx, -12, -12, 24, 26, 6, '#FDE68A', OUTLINE, 2.5);
+      fillRoundRect(ctx, -10, -4, 20, 16, 4, '#D97706', null, 0);
+      fillRoundRect(ctx, -14, -16, 28, 6, 3, '#FFFFFF', OUTLINE, 2);
+    } else {
+      // Mini dumpling
+      ctx.fillStyle = '#FEF3C7'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(0, 2, 20, 14, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 4, 20, 10, 0, 0, Math.PI); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawSnackPlatter(ctx, snacks, time, chapter) {
+    // Integrated 2.5D wooden serving platter / silicone mat
+    ctx.save();
+    ctx.fillStyle = 'rgba(74, 44, 29, 0.22)';
+    roundRectPath(ctx, 32, 1028, 686, 86, 26);
+    ctx.fill();
+    var pGrad = ctx.createLinearGradient(0, 1018, 0, 1104);
+    pGrad.addColorStop(0, chapter === 4 ? '#C7D2FE' : '#FDE68A');
+    pGrad.addColorStop(1, chapter === 4 ? '#818CF8' : '#D97706');
+    fillRoundRect(ctx, 34, 1020, 682, 82, 24, pGrad, 'rgba(120, 53, 15, 0.55)', 3);
+    fillRoundRect(ctx, 48, 1027, 654, 66, 18, chapter === 4 ? 'rgba(238, 242, 255, 0.88)' : '#FFFBEB', 'rgba(180, 83, 9, 0.28)', 2);
+    ctx.restore();
+
+    for (var i = 0; i < snacks.length; i++) {
+      var sn = snacks[i];
+      if (sn.state === 'intact') {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.strokeStyle = '#D97706';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.ellipse(sn.x, sn.y + 4, 34, 24, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        drawMiniSnackIcon(ctx, i, sn.x, sn.y + Math.sin(time * 3 + i) * 1.5, 1.0);
+      } else if (sn.state === 'returning') {
+        var rx = sn.returnFromX + (sn.x - sn.returnFromX) * sn.returnT;
+        var ry = sn.returnFromY + (sn.y - sn.returnFromY) * sn.returnT - Math.sin(sn.returnT * Math.PI) * 100;
+        ctx.save();
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.45)';
+        ctx.beginPath(); ctx.arc(rx, ry, 34, 0, Math.PI * 2); ctx.fill();
+        drawMiniSnackIcon(ctx, i, rx, ry, 1.25);
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.setLineDash([6, 5]);
+        ctx.strokeStyle = sn.state === 'carried' ? '#EF4444' : '#94A3B8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.ellipse(sn.x, sn.y + 4, 32, 22, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        drawStrokedText(ctx, sn.state === 'carried' ? '被叼走' : '空盘', sn.x, sn.y + 4, 'bold 14px sans-serif', '#78350F', null, 0);
+      }
+    }
+  }
+
+  // ==================== 12 Q-VERSION FOOD CHARACTERS ====================
+  function drawFoodUnit(ctx, id, x, y, scale, level, time, animOrRecoil, showBadge) {
+    var extImg = NS.Assets ? NS.Assets.getImage('foods', id) : null;
+    var lv = level || 1;
+    var s = (scale || 1) * (1 + (lv - 1) * 0.08);
+    var anim = (animOrRecoil && typeof animOrRecoil === 'object')
+      ? animOrRecoil
+      : { idlePhase: x * 0.02, attackAnim: animOrRecoil ? 0.20 : 0 };
+    var tf = computeUnitTransform(anim, time);
+    var sx = s * tf.scaleX;
+    var sy = s * tf.scaleY;
+    var shadowScale = Math.max(0.55, 1 + tf.offsetY * 0.008);
+
+    // Dynamic ground contact shadow
+    ctx.save();
+    ctx.fillStyle = 'rgba(74, 44, 29, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 30 * s, 32 * s * shadowScale, 10 * s * shadowScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(x, y + tf.offsetY);
+    ctx.rotate(tf.rotation);
+    ctx.scale(sx, sy);
+
+    if (lv >= 5) {
+      ctx.save();
+      ctx.strokeStyle = '#FACC15';
+      ctx.lineWidth = 4.5;
+      ctx.globalAlpha = 0.72 + 0.28 * Math.sin((time || 0) * 6);
+      ctx.beginPath(); ctx.arc(0, -2, 39, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    if (extImg) {
+      ctx.drawImage(extImg, -36, -42, 72, 72);
+    } else {
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      var t = time || 0;
+      var expr = (anim && anim.expr) || ((anim && anim.attackAnim > 0) ? 'attack' : 'idle');
+      var isAtk = expr === 'attack' || (anim && anim.attackAnim > 0);
+      drawLimbs(ctx, '#FDE68A', t + x * 0.02, isAtk);
+
+      if (id === 'food_01') {
+        fillRoundRect(ctx, -28, 0, 56, 20, 10, '#EA580C', OUTLINE, 4.5);
+        fillRoundRect(ctx, -31, -8, 62, 11, 5, '#78350F', OUTLINE, 4);
+        // Wavy lettuce
+        ctx.fillStyle = '#4ADE80'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(-32, -10);
+        for (var lx = -24; lx <= 32; lx += 12) {
+          ctx.quadraticCurveTo(lx - 6, -18, lx, -10);
+        }
+        ctx.lineTo(30, -6); ctx.lineTo(-30, -6); ctx.closePath(); ctx.fill(); ctx.stroke();
+        // Melted cheese corners
+        ctx.fillStyle = '#FDE047'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(-22, -8); ctx.lineTo(-10, 5); ctx.lineTo(2, -8); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(8, -8); ctx.lineTo(18, 3); ctx.lineTo(26, -8); ctx.closePath(); ctx.fill(); ctx.stroke();
+        var bGrad = ctx.createRadialGradient(-10, -28, 4, 0, -14, 30);
+        bGrad.addColorStop(0, '#FDE047'); bGrad.addColorStop(1, '#F59E0B');
+        ctx.fillStyle = bGrad; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4.5;
+        ctx.beginPath(); ctx.arc(0, -12, 29, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FFFBEB';
+        [[-14, -27], [0, -33], [13, -26], [-6, -24]].forEach(function (sd) {
+          ctx.beginPath(); ctx.ellipse(sd[0], sd[1], 3.2, 1.9, 0.3, 0, Math.PI * 2); ctx.fill();
+        });
+        drawCuteEyes(ctx, 0, -19, 10, expr, t, x);
+        ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.moveTo(20, -22); ctx.lineTo(24, -44); ctx.stroke();
+        fillRoundRect(ctx, 23, -45 + Math.sin(t * 7) * 1.5, 17, 11, 3, '#EF4444', OUTLINE, 3);
+      } else if (id === 'food_02') {
+        var friesX = [-18, -12, -6, 0, 6, 12, 18];
+        for (var fi = 0; fi < friesX.length; fi++) {
+          if (isAtk && fi === 3) continue; // 1 fry fired!
+          var fh = 24 + (fi % 3) * 4;
+          fillRoundRect(ctx, friesX[fi] - 4, -18 - fh, 8, fh, 3, '#FACC15', OUTLINE, 3.2);
+          fillRoundRect(ctx, friesX[fi] - 2, -16 - fh, 3, fh - 6, 1.5, '#FEF08A', null, 0);
+        }
+        var fGrad = ctx.createLinearGradient(-20, -18, 20, 22);
+        fGrad.addColorStop(0, '#F87171'); fGrad.addColorStop(1, '#DC2626');
+        ctx.fillStyle = fGrad; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4.5;
+        ctx.beginPath(); ctx.moveTo(-25, -18); ctx.lineTo(25, -18); ctx.lineTo(18, 22); ctx.lineTo(-18, 22); ctx.closePath(); ctx.fill(); ctx.stroke();
+        drawCuteEyes(ctx, 0, 0, 9, expr, t, x);
+      } else if (id === 'food_03') {
+        ctx.strokeStyle = OUTLINE; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(6, -18); ctx.lineTo(14, -42); ctx.stroke();
+        ctx.fillStyle = '#F5F5F4'; ctx.lineWidth = 4.5;
+        ctx.beginPath(); ctx.moveTo(-22, -20); ctx.lineTo(22, -20); ctx.lineTo(17, 22); ctx.lineTo(-17, 22); ctx.closePath(); ctx.fill(); ctx.stroke();
+        var mGrad = ctx.createLinearGradient(0, -12, 0, 18);
+        mGrad.addColorStop(0, '#F59E0B'); mGrad.addColorStop(1, '#B45309');
+        ctx.fillStyle = mGrad; ctx.fillRect(-17, -12, 34, 30);
+        ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(-14, -10, 6, 26);
+        ctx.fillStyle = '#292524';
+        [-9, 0, 9].forEach(function (px) { ctx.beginPath(); ctx.arc(px, 14 + Math.sin(t * 4 + px) * 1.5, 4, 0, Math.PI * 2); ctx.fill(); });
+        fillRoundRect(ctx, -24, -25, 48, 8, 4, '#FDE68A', OUTLINE, 4);
+        drawCuteEyes(ctx, 0, -2, 9, expr, t, x);
+      } else if (id === 'food_04') {
+        var bzGrad = ctx.createRadialGradient(-10, -10, 4, 0, 2, 32);
+        bzGrad.addColorStop(0, '#FFFFFF'); bzGrad.addColorStop(1, '#FEF3C7');
+        ctx.fillStyle = bzGrad; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4.5;
+        ctx.beginPath(); ctx.ellipse(0, 2, 30, 24, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-9, -20); ctx.lineTo(0, -12); ctx.lineTo(9, -20); ctx.stroke();
+        fillRoundRect(ctx, -24, 14, 48, 10, 5, '#F59E0B', OUTLINE, 3.5);
+        drawCuteEyes(ctx, 0, -1, 10, expr, t, x);
+      } else if (id === 'food_05') {
+        fillRoundRect(ctx, -18, -16, 36, 40, 12, '#EF4444', OUTLINE, 4.5);
+        fillRoundRect(ctx, -13, -12, 8, 28, 4, 'rgba(255,255,255,0.35)', null, 0);
+        fillRoundRect(ctx, -12, -32, 24, 18, 6, '#DC2626', OUTLINE, 4);
+        fillRoundRect(ctx, -14, -38, 28, 10, 4, '#FACC15', OUTLINE, 3.5);
+        drawCuteEyes(ctx, 0, 2, 8, expr, t, x);
+      } else if (id === 'food_06') {
+        ctx.fillStyle = '#F59E0B'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(-18, -2); ctx.lineTo(18, -2); ctx.lineTo(0, 28); ctx.closePath(); ctx.fill(); ctx.stroke();
+        drawGlossyCircle(ctx, -9, -12, 16, '#BAE6FD', '#0284C7', 4);
+        drawGlossyCircle(ctx, 9, -14, 15, '#FBCFE8', '#DB2777', 4);
+        drawCuteEyes(ctx, 0, -12, 8, expr, t, x);
+      } else if (id === 'food_07') {
+        ctx.fillStyle = '#FDE047'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4.5;
+        ctx.beginPath(); ctx.moveTo(-26, -24); ctx.lineTo(26, -24); ctx.lineTo(0, 26); ctx.closePath(); ctx.fill(); ctx.stroke();
+        fillRoundRect(ctx, -28, -30, 56, 10, 5, '#D97706', OUTLINE, 3.5);
+        ctx.fillStyle = '#EF4444';
+        ctx.beginPath(); ctx.arc(-9, -8, 5, 0, Math.PI * 2); ctx.arc(10, -6, 4.5, 0, Math.PI * 2); ctx.fill();
+        drawCuteEyes(ctx, 0, -10, 8, expr, t, x);
+      } else if (id === 'food_08') {
+        fillRoundRect(ctx, -24, -14, 48, 34, 12, '#FFFFFF', OUTLINE, 4.5);
+        fillRoundRect(ctx, -24, -10, 48, 12, 4, '#EF4444', OUTLINE, 3.5);
+        fillRoundRect(ctx, -8, -14, 16, 34, 3, '#1F2937', null, 0);
+        drawCuteEyes(ctx, 0, 2, 9, expr, t, x);
+      } else if (id === 'food_09') {
+        [-12, 12].forEach(function (dx) {
+          ctx.fillStyle = '#FEF3C7'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.ellipse(dx, 2, 17, 15, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          drawCuteEyes(ctx, dx, 0, 5, expr, t, x);
+        });
+      } else if (id === 'food_10') {
+        ctx.fillStyle = '#B91C1C'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4.5;
+        ctx.beginPath(); ctx.arc(0, -4, 26, 0, Math.PI); ctx.closePath(); ctx.fill(); ctx.stroke();
+        fillRoundRect(ctx, -24, -18, 48, 16, 8, '#FACC15', OUTLINE, 4);
+        drawCuteEyes(ctx, 0, 4, 8, expr, t, x);
+      } else if (id === 'food_11') {
+        fillRoundRect(ctx, -24, -4, 48, 26, 10, '#F472B6', OUTLINE, 4.5);
+        fillRoundRect(ctx, -18, -22, 36, 20, 8, '#FFF1F2', OUTLINE, 4);
+        drawGlossyCircle(ctx, 0, -28, 6, '#FCA5A5', '#DC2626', 2.5);
+        drawCuteEyes(ctx, 0, 6, 8, expr, t, x);
+      } else {
+        drawGlossyCircle(ctx, 0, 0, 28, '#BEF264', '#65A30D', 4.5);
+        ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4;
+        for (var a = 0; a < 8; a++) {
+          var ang = (a / 8) * Math.PI * 2;
+          ctx.beginPath(); ctx.moveTo(Math.cos(ang) * 24, Math.sin(ang) * 24); ctx.lineTo(Math.cos(ang) * 35, Math.sin(ang) * 35); ctx.stroke();
+        }
+        fillRoundRect(ctx, -10, -34, 20, 14, 4, '#FACC15', OUTLINE, 3.5);
+        drawCuteEyes(ctx, 0, 2, 10, expr, t, x);
+      }
+    }
+    ctx.restore();
+
+    if (showBadge !== false) {
+      var bs = Math.min(1.22, scale || 1);
+      var badgeColor = lv >= 5 ? '#F59E0B' : (lv >= 3 ? '#8B5CF6' : '#3B82F6');
+      fillRoundRect(ctx, x + 16 * bs, y + 12 * bs, 38, 24, 8, badgeColor, OUTLINE, 3);
+      drawStrokedText(ctx, 'Lv' + lv, x + 16 * bs + 19, y + 12 * bs + 12, 'bold 16px sans-serif', '#FFFFFF', TEXT_STROKE, 2.5);
+    }
+  }
+
+  // ==================== 12 ENEMIES + 5 BOSSES ====================
+  function drawEnemy(ctx, e, time) {
+    var extImg = NS.Assets ? NS.Assets.getImage('enemies', e.id) : null;
+    var wp = e.walkPhase || 0;
+    var hop = e.flying ? Math.sin(wp * 1.4) * 6 : -Math.abs(Math.sin(wp)) * 8;
+    var tilt = e.flying ? Math.sin(wp) * 0.08 : Math.sin(wp) * 0.14;
+    var sq = e.hitSquash > 0 ? Math.sin((e.hitSquash / 0.14) * Math.PI) : 0;
+    var sx = 1 + sq * 0.25;
+    var sy = 1 - sq * 0.25;
+    var r = e.radius;
+    var flash = e.hitFlash > 0;
+    var shScale = Math.max(0.6, 1 + hop * 0.015);
+
+    // Dynamic ground contact shadow
+    ctx.fillStyle = 'rgba(74, 44, 29, 0.24)';
+    ctx.beginPath(); ctx.ellipse(e.x, e.y + r * 0.85, r * 0.92 * shScale, r * 0.34 * shScale, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.save();
+    ctx.translate(e.x, e.y + hop);
+    ctx.rotate(tilt);
+    ctx.scale(sx, sy);
+
+    if (extImg) {
+      ctx.drawImage(extImg, -r, -r, r * 2, r * 2);
+      if (flash) {
+        ctx.save();
+        ctx.globalAlpha = 0.75;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    } else {
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      var cfg = Config.ENEMIES[e.id] || Config.ENEMIES.rat;
+      var bodyColor = flash ? '#FFFFFF' : cfg.color;
+
+      if (e.id === 'rat' || e.id === 'elite_rat' || e.id === 'boss_rat') {
+        // Wagging pink tail
+        ctx.strokeStyle = '#FDA4AF'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-r * 0.7, r * 0.3); ctx.quadraticCurveTo(-r * 1.3, Math.sin(time * 8) * 14, -r * 1.15, -r * 0.25); ctx.stroke();
+        // Big ears with pink inner
+        ctx.fillStyle = flash ? '#FFFFFF' : '#D1D5DB'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(-r * 0.58, -r * 0.58, r * 0.38, 0, Math.PI * 2); ctx.arc(r * 0.58, -r * 0.58, r * 0.38, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FBCFE8';
+        ctx.beginPath(); ctx.arc(-r * 0.58, -r * 0.58, r * 0.22, 0, Math.PI * 2); ctx.arc(r * 0.58, -r * 0.58, r * 0.22, 0, Math.PI * 2); ctx.fill();
+        drawGlossyCircle(ctx, 0, 0, r * 0.88, flash ? '#FFFFFF' : '#D1D5DB', bodyColor, 4);
+        // 3 whiskers per side
+        ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2.2;
+        [-1, 1].forEach(function (side) {
+          [-4, 2, 8].forEach(function (wy) {
+            ctx.beginPath(); ctx.moveTo(side * r * 0.45, wy); ctx.lineTo(side * r * 1.05, wy + (wy - 2) * 0.5); ctx.stroke();
+          });
+        });
+        // Cheese with holes
+        ctx.fillStyle = '#FBBF24'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(4, 8); ctx.lineTo(r * 0.9, 14); ctx.lineTo(2, r * 0.72); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#D97706';
+        ctx.beginPath(); ctx.arc(12, 16, 2.6, 0, Math.PI * 2); ctx.fill();
+        if (e.isBoss) {
+          ctx.fillStyle = '#FACC15'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3.5;
+          ctx.beginPath(); ctx.moveTo(-20, -r * 0.72); ctx.lineTo(-12, -r * 1.12); ctx.lineTo(0, -r * 0.82); ctx.lineTo(12, -r * 1.12); ctx.lineTo(20, -r * 0.72); ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        drawCuteEyes(ctx, 0, -2, r * 0.34, 'attack', time, e.uid);
+      } else if (e.id === 'cat' || e.id === 'boss_cat') {
+        ctx.fillStyle = bodyColor; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(-r * 0.65, -r * 0.3); ctx.lineTo(-r * 0.5, -r * 0.95); ctx.lineTo(-r * 0.1, -r * 0.55); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(r * 0.65, -r * 0.3); ctx.lineTo(r * 0.5, -r * 0.95); ctx.lineTo(r * 0.1, -r * 0.55); ctx.closePath(); ctx.fill(); ctx.stroke();
+        drawGlossyCircle(ctx, 0, 0, r * 0.85, flash ? '#FFFFFF' : '#FED7AA', bodyColor, 4);
+        drawCuteEyes(ctx, 0, -2, r * 0.34, true, time, e.uid);
+      } else if (e.flying) {
+        var wing = Math.sin(time * 28) * 6;
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.88)'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(-r * 0.85, -4 + wing, r * 0.58, r * 0.34, -0.35, 0, Math.PI * 2);
+        ctx.ellipse(r * 0.85, -4 + wing, r * 0.58, r * 0.34, 0.35, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        drawGlossyCircle(ctx, 0, 0, r * 0.78, flash ? '#FFFFFF' : '#64748B', bodyColor, 4);
+        drawCuteEyes(ctx, 0, -1, r * 0.32, true, time, e.uid);
+      } else if (e.id === 'cockroach' || e.id === 'boss_cockroach' || e.id === 'beetle') {
+        ctx.fillStyle = bodyColor; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.ellipse(0, 0, r * 0.86, r * 0.96, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        fillRoundRect(ctx, -r * 0.5, -r * 0.95, r, r * 0.4, 6, cfg.accent, OUTLINE, 3);
+        drawCuteEyes(ctx, 0, -2, r * 0.32, true, time, e.uid);
+      } else {
+        drawGlossyCircle(ctx, 0, 0, r * 0.86, flash ? '#FFFFFF' : cfg.accent, bodyColor, 4);
+        if (e.isBoss) fillRoundRect(ctx, -20, -r * 0.95, 40, 16, 6, '#FACC15', OUTLINE, 3);
+        drawCuteEyes(ctx, 0, -2, r * 0.32, true, time, e.uid);
+      }
+    }
+
+    if (e.carryingSnackIdx >= 0) drawMiniSnackIcon(ctx, e.carryingSnackIdx, 0, -r - 20, 0.85);
+    if (e.freezeTimer > 0) fillRoundRect(ctx, -r - 4, -r - 4, (r + 4) * 2, (r + 4) * 2, 14, 'rgba(56, 189, 248, 0.42)', '#BAE6FD', 3);
+    if (e.burnTimer > 0) drawStrokedText(ctx, '🔥', r * 0.65, -r * 0.7, 'bold 20px sans-serif', '#F97316', null, 0);
+    if (e.slowTimer > 0) {
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(0, r * 0.85, r * 1.05, r * 0.38, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (e.stunTimer > 0) drawStrokedText(ctx, '★ 晕 ★', 0, -r - 12, 'bold 18px sans-serif', '#FACC15', TEXT_STROKE, 3);
+
+    ctx.restore();
+
+    if (!e.isBoss) {
+      var barW = r * 2, barX = e.x - barW * 0.5, barY = e.y - r - 16;
+      fillRoundRect(ctx, barX, barY, barW, 9, 4, '#3B1F0E', null, 0);
+      fillRoundRect(ctx, barX + 1, barY + 1, (barW - 2) * Math.max(0, e.hp / e.maxHp), 7, 3, '#EF4444', null, 0);
+      if (e.shield > 0 && e.maxShield > 0) {
+        fillRoundRect(ctx, barX + 1, barY - 6, (barW - 2) * Math.max(0, e.shield / e.maxShield), 5, 2, '#38BDF8', null, 0);
+      }
+    }
+  }
+
+  function drawFleeingEnemy(ctx, fl, time) {
+    var alpha = Math.max(0, fl.timer / fl.maxTimer);
+    var r = (fl.radius || 26) * 0.85;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(fl.x, fl.y);
+    ctx.save();
+    ctx.rotate(fl.angle || 0);
+    drawGlossyCircle(ctx, 0, 0, r, '#D1D5DB', '#6B7280', 3.5);
+    ctx.restore();
+
+    // 3 orbiting gold stars
+    for (var s = 0; s < 3; s++) {
+      var ang = time * 8 + (s * Math.PI * 2) / 3;
+      drawStrokedText(ctx, '★', Math.cos(ang) * (r + 12), -r - 10 + Math.sin(ang) * 7, 'bold 18px sans-serif', '#FACC15', TEXT_STROKE, 3);
+    }
+    if (fl.line) drawStrokedText(ctx, fl.line, 0, -r - 36, 'bold 24px sans-serif', '#FCA5A5', TEXT_STROKE, 4);
+    ctx.restore();
+  }
+
+  // ==================== ADDITIVE GLOWING VFX ====================
+  function drawMuzzleFlash(ctx, x, y, progress) {
+    var r = 18 * (1 - progress * 0.4);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 1 - progress;
+    ctx.fillStyle = '#FEF08A';
+    ctx.beginPath();
+    for (var i = 0; i < 8; i++) {
+      var ang = (i / 8) * Math.PI * 2;
+      var rad = i % 2 === 0 ? r : r * 0.42;
+      if (i === 0) ctx.moveTo(x + Math.cos(ang) * rad, y + Math.sin(ang) * rad);
+      else ctx.lineTo(x + Math.cos(ang) * rad, y + Math.sin(ang) * rad);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawProjectileGlow(ctx, proj) {
+    var glowCol = proj.projType === 'flame' ? '#EF4444' : (proj.projType === 'ice' ? '#38BDF8' : (proj.projType === 'boba' ? '#F59E0B' : '#FDE047'));
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < proj.trail.length; i++) {
+      var pt = proj.trail[i];
+      ctx.globalAlpha = ((i + 1) / proj.trail.length) * 0.55;
+      ctx.fillStyle = glowCol;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 4 + i * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 0.65;
+    ctx.fillStyle = glowCol;
+    ctx.beginPath(); ctx.arc(proj.x, proj.y, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawAdditiveEffects(ctx, effects) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < effects.length; i++) {
+      var ef = effects[i];
+      var prog = 1 - ef.timer / ef.maxTimer;
+      ctx.globalAlpha = Math.max(0, 1 - prog);
+      if (ef.type === 'impact_ring' || ef.type === 'merge_burst') {
+        ctx.strokeStyle = ef.color || '#FACC15';
+        ctx.lineWidth = ef.type === 'merge_burst' ? 7 : 4.5;
+        ctx.beginPath(); ctx.arc(ef.x, ef.y, 12 + prog * (ef.radius || 68), 0, Math.PI * 2); ctx.stroke();
+      } else if (ef.type === 'durian_boom' || ef.type === 'splash') {
+        ctx.fillStyle = ef.type === 'durian_boom' ? '#84CC16' : '#FB923C';
+        ctx.globalAlpha *= 0.45;
+        ctx.beginPath(); ctx.arc(ef.x, ef.y, (ef.radius || 100) * (0.4 + prog * 0.6), 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawMiniBun(ctx, m, time) {
+    var hop = -Math.abs(Math.sin(m.walkPhase || 0)) * 5;
+    ctx.save();
+    ctx.translate(m.x, m.y + hop);
+    ctx.fillStyle = 'rgba(74, 44, 29, 0.2)';
+    ctx.beginPath(); ctx.ellipse(0, 18, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
+    drawGlossyCircle(ctx, 0, 0, 17, '#FFFFFF', '#FEF3C7', 3.5);
+    drawCuteEyes(ctx, 0, -1, 5.5, 'attack', time, m.x);
+    fillRoundRect(ctx, -14, -24, 28, 5, 2, '#3B1F0E', null, 0);
+    fillRoundRect(ctx, -13, -23, 26 * Math.max(0, m.hp / m.maxHp), 3, 1, '#22C55E', null, 0);
+    ctx.restore();
+  }
+
+  function drawObstacleProp(ctx, ob, time) {
+    var cx = ob.x;
+    var cy = ob.y;
+    ctx.save();
+    // Soft ground contact shadow
+    ctx.fillStyle = 'rgba(74, 44, 29, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + ob.h * 0.42, ob.w * 0.46, ob.h * 0.18, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (ob.type === 'milk') {
+      // 2.5D Blue & white gable-top milk carton (pure vector, zero text)
+      var mx = cx - 34, my = cy - 30;
+      fillRoundRect(ctx, mx, my, 52, 68, 6, '#FFFFFF', OUTLINE, 3.5);
+      // Right 3D shaded side
+      ctx.fillStyle = '#DBEAFE'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(mx + 52, my); ctx.lineTo(mx + 70, my - 8); ctx.lineTo(mx + 70, my + 60); ctx.lineTo(mx + 52, my + 68);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // Slanted gable roof
+      ctx.fillStyle = '#60A5FA';
+      ctx.beginPath();
+      ctx.moveTo(mx, my); ctx.lineTo(mx + 26, my - 20); ctx.lineTo(mx + 52, my);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#3B82F6';
+      ctx.beginPath();
+      ctx.moveTo(mx + 26, my - 20); ctx.lineTo(mx + 44, my - 26); ctx.lineTo(mx + 70, my - 8); ctx.lineTo(mx + 52, my);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // Cap & blue waist band + white milk drop icon
+      drawGlossyCircle(ctx, mx + 36, my - 15, 7, '#FFFFFF', '#2563EB', 2.5);
+      fillRoundRect(ctx, mx + 3, my + 24, 46, 22, 3, '#3B82F6', null, 0);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.moveTo(mx + 26, my + 27);
+      ctx.quadraticCurveTo(mx + 34, my + 38, mx + 26, my + 42);
+      ctx.quadraticCurveTo(mx + 18, my + 38, mx + 26, my + 27);
+      ctx.fill();
+    } else if (ob.type === 'egg_tray') {
+      // 2.5D Pulp egg tray with 4 plump eggs
+      fillRoundRect(ctx, cx - 64, cy - 10, 128, 42, 14, '#D97706', OUTLINE, 3.5);
+      fillRoundRect(ctx, cx - 60, cy - 18, 120, 34, 12, '#FDE68A', OUTLINE, 3);
+      var eggOffsets = [-38, -13, 13, 38];
+      for (var ei = 0; ei < eggOffsets.length; ei++) {
+        var ex = cx + eggOffsets[ei];
+        var ey = cy - 14;
+        var eg = ctx.createRadialGradient(ex - 4, ey - 8, 2, ex, ey, 16);
+        eg.addColorStop(0, '#FFFFFF');
+        eg.addColorStop(1, ei % 2 === 0 ? '#FEF3C7' : '#FDBA74');
+        ctx.fillStyle = eg;
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.ellipse(ex, ey, 13, 17, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else if (ob.type === 'pot') {
+      // 2.5D Stainless steel soup pot with glass lid, dual handles & steam
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(cx - 56, cy - 4, 14, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx + 56, cy - 4, 14, -Math.PI * 0.5, Math.PI * 0.5);
+      ctx.stroke();
+      var potG = ctx.createLinearGradient(cx - 52, cy, cx + 52, cy);
+      potG.addColorStop(0, '#94A3B8');
+      potG.addColorStop(0.35, '#F1F5F9');
+      potG.addColorStop(1, '#64748B');
+      fillRoundRect(ctx, cx - 54, cy - 18, 108, 52, 20, potG, OUTLINE, 4);
+      // Glass dome lid
+      var lidG = ctx.createRadialGradient(cx - 16, cy - 34, 4, cx, cy - 18, 52);
+      lidG.addColorStop(0, 'rgba(255,255,255,0.92)');
+      lidG.addColorStop(1, 'rgba(186, 230, 253, 0.72)');
+      ctx.fillStyle = lidG; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 14, 48, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      drawGlossyCircle(ctx, cx, cy - 64, 8, '#FEF08A', '#D97706', 3);
+      // Rising steam puffs
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
+      for (var sp = 0; sp < 3; sp++) {
+        var syOff = ((time * 26 + sp * 18) % 44);
+        ctx.beginPath();
+        ctx.arc(cx - 18 + sp * 18 + Math.sin(time * 3 + sp) * 4, cy - 72 - syOff, 8 - syOff * 0.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (ob.type === 'bowl') {
+      // 2.5D Ceramic bowl + wooden chopsticks
+      ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 6, 42, 0, Math.PI);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#FB7185';
+      ctx.beginPath(); ctx.ellipse(cx, cy - 6, 42, 13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#92400E'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(cx - 28, cy - 20); ctx.lineTo(cx + 38, cy - 6); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx - 24, cy - 28); ctx.lineTo(cx + 36, cy - 12); ctx.stroke();
+    } else if (ob.type === 'locker_post') {
+      // 2.5D Insulated delivery thermal box (no text)
+      fillRoundRect(ctx, cx - 44, cy - 26, 88, 62, 14, '#F59E0B', OUTLINE, 3.5);
+      fillRoundRect(ctx, cx - 48, cy - 34, 96, 22, 10, '#FACC15', OUTLINE, 3.5);
+      fillRoundRect(ctx, cx - 26, cy - 34, 10, 68, 3, '#1E293B', null, 0);
+      fillRoundRect(ctx, cx + 16, cy - 34, 10, 68, 3, '#1E293B', null, 0);
+      fillRoundRect(ctx, cx - 36, cy + 12, 72, 8, 4, '#FEF08A', null, 0);
+    } else {
+      // 2.5D Diner wooden sauce barrel
+      fillRoundRect(ctx, cx - 38, cy - 32, 76, 70, 18, '#B45309', OUTLINE, 3.5);
+      fillRoundRect(ctx, cx - 38, cy - 14, 76, 10, 3, '#64748B', OUTLINE, 2.5);
+      fillRoundRect(ctx, cx - 38, cy + 12, 76, 10, 3, '#64748B', OUTLINE, 2.5);
+      ctx.fillStyle = '#FDE68A'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(cx, cy - 30, 36, 12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawTerrainPathsAndObstacles(ctx, chapter, time, waveGuideTimer) {
+    var terrain = Config.CHAPTER_TERRAIN && Config.CHAPTER_TERRAIN[chapter || 1];
+    if (!terrain) return;
+
+    // Show soft translucent flowing route arrows ONLY during first 2s of each wave
+    if (waveGuideTimer && waveGuideTimer > 0) {
+      var fadeAlpha = Math.min(1, waveGuideTimer / 0.5) * Math.min(1, (2.05 - waveGuideTimer) / 0.25) * 0.72;
+      if (fadeAlpha > 0.02) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(254, 240, 138, ' + fadeAlpha.toFixed(3) + ')';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (var l = 0; l < terrain.lanes.length; l++) {
+          var wps = terrain.lanes[l];
+          if (!wps || wps.length < 2) continue;
+          for (var k = 0; k < 3; k++) {
+            var prog = ((time || 0) * 0.65 + k / 3) % 1;
+            var segFloat = prog * (wps.length - 1);
+            var segIdx = Math.min(wps.length - 2, Math.floor(segFloat));
+            var segT = segFloat - segIdx;
+            var ax = wps[segIdx].x + (wps[segIdx + 1].x - wps[segIdx].x) * segT;
+            var ay = wps[segIdx].y + (wps[segIdx + 1].y - wps[segIdx].y) * segT;
+            var ang = Math.atan2(wps[segIdx + 1].y - wps[segIdx].y, wps[segIdx + 1].x - wps[segIdx].x);
+            ctx.save();
+            ctx.translate(ax, ay);
+            ctx.rotate(ang);
+            for (var c = 0; c < 2; c++) {
+              var ox = -c * 11;
+              ctx.beginPath();
+              ctx.moveTo(ox - 7, -8);
+              ctx.lineTo(ox + 4, 0);
+              ctx.lineTo(ox - 7, 8);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+        }
+        ctx.restore();
+      }
+    }
+
+    // Pure 2.5D cartoon kitchen props (zero text/boxes)
+    for (var i = 0; i < terrain.obstacles.length; i++) {
+      drawObstacleProp(ctx, terrain.obstacles[i], time || 0);
+    }
+  }
+
+  function drawRampageBeams(ctx, flameBeams, laserBeams, time) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (var f = 0; f < flameBeams.length; f++) {
+      var fb = flameBeams[f];
+      var flicker = 0.85 + Math.sin(time * 28 + f) * 0.15;
+      var hw = fb.width * 0.5 * flicker;
+      var fg = ctx.createLinearGradient(fb.x, fb.y, fb.x, 190);
+      fg.addColorStop(0, 'rgba(254, 240, 138, 0.9)');
+      fg.addColorStop(0.45, 'rgba(249, 115, 22, 0.78)');
+      fg.addColorStop(1, 'rgba(239, 68, 68, 0.2)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.moveTo(fb.x - 18, fb.y);
+      ctx.lineTo(fb.x - hw, 190);
+      ctx.lineTo(fb.x + hw, 190);
+      ctx.lineTo(fb.x + 18, fb.y);
+      ctx.closePath();
+      ctx.fill();
+    }
+    for (var l = 0; l < laserBeams.length; l++) {
+      var lb = laserBeams[l];
+      var alpha = Math.max(0, lb.timer / lb.maxTimer);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = '#38BDF8';
+      ctx.fillRect(lb.x - lb.width * 0.5, 180, lb.width, lb.y - 180);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(lb.x - lb.width * 0.22, 180, lb.width * 0.44, lb.y - 180);
+    }
+    ctx.restore();
+  }
+
+  function drawAdditiveParticles(ctx, particles, isAdditivePass) {
+    ctx.save();
+    if (isAdditivePass) ctx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      if (Boolean(p.additive) !== Boolean(isAdditivePass)) continue;
+      ctx.globalAlpha = Math.max(0, p.timer / p.maxTimer);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ==================== CUSTOM PROJECTILES & PARTICLES ====================
+  function drawProjectile(ctx, proj) {
+    // Motion trail
+    for (var i = 0; i < proj.trail.length; i++) {
+      var pt = proj.trail[i];
+      ctx.save();
+      ctx.globalAlpha = ((i + 1) / proj.trail.length) * 0.35;
+      ctx.fillStyle = proj.projType === 'flame' ? '#EF4444' : (proj.projType === 'ice' ? '#38BDF8' : '#FDE047');
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 4 + i, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.translate(proj.x, proj.y);
+    ctx.rotate(proj.angle || 0);
+    ctx.lineJoin = 'round';
+
+    var t = proj.projType;
+    if (t === 'fries') {
+      fillRoundRect(ctx, -4, -14, 8, 28, 3, '#FACC15', OUTLINE, 2.5);
+    } else if (t === 'boba') {
+      ctx.fillStyle = '#292524'; ctx.strokeStyle = '#D97706'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (t === 'flame') {
+      ctx.fillStyle = '#EF4444'; ctx.strokeStyle = '#FDE047'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (t === 'ice') {
+      fillRoundRect(ctx, -9, -9, 18, 18, 4, '#7DD3FC', '#0284C7', 3);
+    } else if (t === 'pizza') {
+      var ps = proj.projScale || 1.35;
+      ctx.scale(ps, ps);
+      ctx.fillStyle = '#FDE047'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#EF4444';
+      ctx.beginPath(); ctx.arc(-5, -4, 3.2, 0, Math.PI * 2); ctx.arc(5, 3, 3.2, 0, Math.PI * 2); ctx.fill();
+    } else if (t === 'sushi') {
+      ctx.fillStyle = '#E2E8F0'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2.5;
+      ctx.fillRect(-11, -3, 22, 6); ctx.fillRect(-3, -11, 6, 22);
+      ctx.strokeRect(-11, -3, 22, 6);
+    } else if (t === 'durian') {
+      ctx.fillStyle = '#84CC16'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else {
+      // Burger patty / noodle / cake star
+      ctx.fillStyle = '#F59E0B'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#FEF08A';
+      ctx.beginPath(); ctx.arc(-3, -3, 2, 0, Math.PI * 2); ctx.arc(3, 2, 2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawParticles(ctx, particles) {
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.timer / p.maxTimer);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawSunburst(ctx, cx, cy, radius, time, showParticles) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((time || 0) * 0.14);
+    var rays = 16;
+    for (var i = 0; i < rays; i++) {
+      var a1 = (i / rays) * Math.PI * 2;
+      var a2 = a1 + (Math.PI / rays);
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(253, 224, 71, 0.22)' : 'rgba(254, 240, 138, 0.08)';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a1) * radius, Math.sin(a1) * radius);
+      ctx.lineTo(Math.cos(a2) * radius, Math.sin(a2) * radius);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    if (showParticles !== false) {
+      for (var p = 0; p < 12; p++) {
+        var px = (p * 67 + Math.sin((time || 0) + p) * 20) % 750;
+        var py = 680 - (((time || 0) * (24 + (p % 4) * 8) + p * 55) % 620);
+        ctx.save();
+        ctx.globalAlpha = 0.55;
+        ctx.fillStyle = p % 2 === 0 ? '#FEF08A' : '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(px, py, 3 + (p % 3) * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawRedDot(ctx, x, y, time) {
+    var pulse = 1 + Math.sin((time || 0) * 7) * 0.14;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(pulse, pulse);
+    ctx.fillStyle = '#EF4444';
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawSpeechBubble(ctx, x, y, text, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha !== undefined ? alpha : 1;
+    ctx.font = 'bold 20px sans-serif';
+    var tw = Math.min(260, Math.max(96, ctx.measureText(text).width + 28));
+    var bh = 42;
+    var bx = x - tw * 0.5;
+    var by = y - bh;
+    fillRoundRect(ctx, bx, by, tw, bh, 14, '#FFFFFF', OUTLINE, 3);
+    // Tail triangle
+    ctx.fillStyle = '#FFFFFF';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x - 7, by + bh - 2);
+    ctx.lineTo(x, by + bh + 9);
+    ctx.lineTo(x + 7, by + bh - 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    drawStrokedText(ctx, text, x, by + bh * 0.5, 'bold 19px sans-serif', '#4A2C1D', null, 0);
+    ctx.restore();
+  }
+
+  function createOffscreenCanvas(w, h) {
+    var api = NS.Platform ? NS.Platform.getMiniGameApi() : null;
+    if (api && typeof api.createCanvas === 'function') {
+      var mc = api.createCanvas();
+      mc.width = w;
+      mc.height = h;
+      return mc;
+    }
+    if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+      var dc = document.createElement('canvas');
+      dc.width = w;
+      dc.height = h;
+      return dc;
+    }
+    return null;
+  }
+
+  function generateShareCard(summary, save) {
+    var W = 540, H = 840;
+    var canvas = createOffscreenCanvas(W, H);
+    if (!canvas || typeof canvas.getContext !== 'function') {
+      return { width: W, height: H, mock: true, summary: summary };
+    }
+    var ctx = canvas.getContext('2d');
+    var grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#FFFBEB');
+    grad.addColorStop(0.5, '#FEF3C7');
+    grad.addColorStop(1, '#FDE68A');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    drawSunburst(ctx, W * 0.5, 360, 420, 0.4, false);
+    fillRoundRect(ctx, 18, 18, W - 36, H - 36, 26, null, OUTLINE, 6);
+
+    fillRoundRect(ctx, 60, 42, W - 120, 96, 22, '#FEF08A', OUTLINE, 5);
+    drawStrokedText(ctx, '别动我的夜宵', W * 0.5, 90, 'bold 44px sans-serif', '#F97316', TEXT_STROKE, 6);
+
+    var modeTitle = summary.mode === 'endless'
+      ? ('无尽守夜 · 第 ' + (summary.waveReached || 1) + ' 波')
+      : ('守夜成功 · 第 ' + (summary.levelId || 1) + ' 关');
+    drawStrokedText(ctx, modeTitle, W * 0.5, 182, 'bold 30px sans-serif', '#16A34A', TEXT_STROKE, 4);
+
+    var mvpId = summary.mvpFoodId || 'food_01';
+    var mvpLv = summary.mvpFoodLevel || 1;
+    var mvpCfg = Config.FOODS[mvpId] || Config.FOODS.food_01;
+    drawFoodUnit(ctx, mvpId, W * 0.5, 345, 2.2, mvpLv, 0, false, true);
+    drawStrokedText(ctx, '本局MVP：' + mvpCfg.name + ' (Lv.' + mvpLv + ')', W * 0.5, 465, 'bold 24px sans-serif', '#EA580C', null, 0);
+
+    var titleList = ['深夜冰箱守护神', '老鼠克星', '锅气掌勺人', '夜宵保卫战神'];
+    var equipped = (save && save.achievements && save.achievements.equippedTitle) || titleList[(summary.levelId || 1) % titleList.length];
+    fillRoundRect(ctx, 120, 498, W - 240, 48, 18, '#7C3AED', OUTLINE, 3.5);
+    drawStrokedText(ctx, '称号：' + equipped, W * 0.5, 522, 'bold 22px sans-serif', '#FEF08A', TEXT_STROKE, 3);
+
+    fillRoundRect(ctx, 48, 574, W - 96, 152, 20, '#FFFFFF', OUTLINE, 4);
+    drawStrokedText(ctx, '击退偷吃怪：' + (summary.kills || 0) + ' 只', W * 0.5, 616, 'bold 24px sans-serif', '#4A2C1D', null, 0);
+    drawStrokedText(ctx, '累计合成：' + (summary.mergeCount || 0) + ' 次   |   最高连击：' + (summary.maxCombo || 0), W * 0.5, 662, 'bold 22px sans-serif', '#78350F', null, 0);
+    drawStrokedText(ctx, '守住夜宵：' + (summary.intactSnacks || 5) + ' / 5 份', W * 0.5, 704, 'bold 22px sans-serif', '#16A34A', null, 0);
+
+    drawStrokedText(ctx, '今晚夜宵我守住了，你能守几波？', W * 0.5, 774, 'bold 24px sans-serif', '#B45309', null, 0);
+    return canvas;
+  }
+
+  return {
+    OUTLINE: OUTLINE,
+    TEXT_STROKE: TEXT_STROKE,
+    roundRectPath: roundRectPath,
+    fillRoundRect: fillRoundRect,
+    drawStrokedText: drawStrokedText,
+    drawWrappedText: drawWrappedText,
+    drawCandyButton: drawCandyButton,
+    drawChapterBackground: drawChapterBackground,
+    drawSnackPlatter: drawSnackPlatter,
+    drawMiniSnackIcon: drawMiniSnackIcon,
+    drawFoodUnit: drawFoodUnit,
+    drawEnemy: drawEnemy,
+    drawFleeingEnemy: drawFleeingEnemy,
+    drawMiniBun: drawMiniBun,
+    drawTerrainPathsAndObstacles: drawTerrainPathsAndObstacles,
+    drawRampageBeams: drawRampageBeams,
+    drawGridCell3D: drawGridCell3D,
+    drawMuzzleFlash: drawMuzzleFlash,
+    drawProjectile: drawProjectile,
+    drawProjectileGlow: drawProjectileGlow,
+    drawAdditiveEffects: drawAdditiveEffects,
+    drawAdditiveParticles: drawAdditiveParticles,
+    drawParticles: drawParticles,
+    drawSunburst: drawSunburst,
+    drawRedDot: drawRedDot,
+    drawSpeechBubble: drawSpeechBubble,
+    generateShareCard: generateShareCard
+  };
+});
+
+  </script>
+  <!-- INLINE_DEPS_END -->
+
+  <script>
+    function drawStoreAssets() {
+      var Art = NightSnack.RenderArt;
+      var OUTLINE = Art.OUTLINE;
+      var TEXT_STROKE = Art.TEXT_STROKE;
+
+      // 1. 512x512 Icon (Captain Burger + Rat, NO small text)
+      (function () {
+        var c = document.getElementById('cIcon');
+        var ctx = c.getContext('2d');
+        var g = ctx.createRadialGradient(220, 220, 30, 256, 256, 360);
+        g.addColorStop(0, '#FEF08A');
+        g.addColorStop(0.55, '#FDE047');
+        g.addColorStop(1, '#38BDF8');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 512, 512);
+        Art.drawSunburst(ctx, 256, 256, 400, 0.3, false);
+        Art.fillRoundRect(ctx, 14, 14, 484, 484, 86, null, OUTLINE, 12);
+        Art.drawFoodUnit(ctx, 'food_01', 195, 295, 3.6, 5, 0.2, false, false);
+        Art.drawEnemy(ctx, { id: 'rat', x: 382, y: 342, radius: 48, walkPhase: 0.4, hp: 30, maxHp: 30, shield: 0, carryingSnackIdx: 0 }, 0.2);
+      })();
+
+      // 2. 500x400 Share Cover (5:4)
+      (function () {
+        var c = document.getElementById('cShare');
+        var ctx = c.getContext('2d');
+        var g = ctx.createLinearGradient(0, 0, 0, 400);
+        g.addColorStop(0, '#BAE6FD');
+        g.addColorStop(0.6, '#FFFBEB');
+        g.addColorStop(1, '#FDE68A');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 500, 400);
+        Art.drawSunburst(ctx, 250, 240, 340, 0.6, false);
+        Art.fillRoundRect(ctx, 36, 18, 428, 92, 22, '#FEF08A', OUTLINE, 5);
+        Art.drawStrokedText(ctx, '别动我的夜宵', 250, 64, 'bold 46px sans-serif', '#F97316', TEXT_STROKE, 6);
+        Art.drawFoodUnit(ctx, 'food_04', 86, 255, 1.5, 2, 0, false, false);
+        Art.drawFoodUnit(ctx, 'food_02', 175, 235, 1.6, 3, 0, false, false);
+        Art.drawFoodUnit(ctx, 'food_01', 260, 245, 2.0, 5, 0, false, false);
+        Art.drawFoodUnit(ctx, 'food_03', 350, 240, 1.6, 3, 0, false, false);
+        Art.drawFoodUnit(ctx, 'food_05', 425, 258, 1.4, 2, 0, false, false);
+        Art.drawStrokedText(ctx, '召唤合成 · 美食军团守冰箱！', 250, 355, 'bold 24px sans-serif', '#FFFFFF', TEXT_STROKE, 4.5);
+      })();
+
+      // 3. 750x1334 Vertical Store Promo
+      (function () {
+        var c = document.getElementById('cPromo');
+        var ctx = c.getContext('2d');
+        Art.drawChapterBackground(ctx, 1, 0.5, 'high', { fridge_magnet: 1, lamp: 1 });
+        Art.drawSunburst(ctx, 375, 560, 540, 0.4, true);
+        Art.fillRoundRect(ctx, 65, 70, 620, 190, 30, '#FEF08A', OUTLINE, 6);
+        Art.drawStrokedText(ctx, '别动我的夜宵', 375, 146, 'bold 64px sans-serif', '#F97316', TEXT_STROKE, 8);
+        Art.drawStrokedText(ctx, '半夜老鼠偷夜宵 · 召唤合成守冰箱', 375, 218, 'bold 26px sans-serif', '#FFFBEB', TEXT_STROKE, 5);
+
+        Art.drawEnemy(ctx, { id: 'boss_rat', x: 375, y: 420, radius: 74, walkPhase: 0.2, isBoss: true, hp: 600, maxHp: 600, shield: 0, carryingSnackIdx: -1 }, 0.3);
+        Art.drawFoodUnit(ctx, 'food_01', 210, 740, 2.3, 5, 0.2, false, true);
+        Art.drawFoodUnit(ctx, 'food_02', 390, 760, 1.9, 4, 0.4, false, true);
+        Art.drawFoodUnit(ctx, 'food_03', 560, 740, 1.9, 4, 0.6, false, true);
+
+        Art.drawCandyButton(ctx, 75, 960, 600, 96, { label: '🔥 锅气暴走 · 满屏清怪', font: 'bold 30px sans-serif', topColor: '#FB923C', botColor: '#EA580C', bevelColor: '#7C2D12' });
+        Art.drawCandyButton(ctx, 75, 1084, 600, 96, { label: '🍔 两同合成 · 火力翻倍', font: 'bold 30px sans-serif', topColor: '#4ADE80', botColor: '#16A34A', bevelColor: '#14532D' });
+      })();
+    }
+
+    function downloadCanvas(id, filename) {
+      var c = document.getElementById(id);
+      var a = document.createElement('a');
+      a.href = c.toDataURL('image/png');
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    function downloadAll() {
+      downloadCanvas('cIcon', 'icon_512x512.png');
+      setTimeout(function () { downloadCanvas('cShare', 'share_500x400.png'); }, 200);
+      setTimeout(function () { downloadCanvas('cPromo', 'promo_750x1334.png'); }, 400);
+    }
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', drawStoreAssets);
+    } else {
+      drawStoreAssets();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "deviceOrientation": "portrait",
+  "showStatusBar": false,
+  "openDataContext": "",
+  "subpackages": [
+    {
+      "name": "chapter_assets",
+      "root": "assets/"
+    }
+  ]
+}
