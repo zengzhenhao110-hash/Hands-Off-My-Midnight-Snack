@@ -1,5 +1,7 @@
 # Hands Off My Midnight Snack (《别动我的夜宵》)
 
+> **[Play Online / 在线直接试玩](https://zengzhenhao110-hash.github.io/Hands-Off-My-Midnight-Snack/)** | **[Debug Mode / 调试版试玩（支持切章/跳关/加金币）](https://zengzhenhao110-hash.github.io/Hands-Off-My-Midnight-Snack/preview.html)**
+
 A lightweight, 100% original 9:16 vertical food-defense & merge mini-game built with **native JavaScript + HTML5 Canvas 2D + Web Audio API** (zero heavy engine dependencies, `< 4 MB` first package), targeting **WeChat Mini-Game (`wx`)**, **Douyin Mini-Game (`tt`)**, and **Web browser** preview.
 
 ## Features
