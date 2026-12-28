@@ -34,15 +34,17 @@ assert(Boolean(Config && Platform && Storage && Assets && Audio && Ad && EngineM
 assert(Config.MonetizationConfig.ENABLE_IAP === false, 'ENABLE_IAP is strictly false');
 assert(Ad.IAPService.isEnabled() === false && Ad.IAPService.getCatalog().length === 0, 'IAPService disabled and catalog empty');
 assert(Config.CHAPTER1_LEVELS.length === 10, 'Chapter 1 has 10 levels');
-assert(Config.getFoodAtk('food_01', 1) === 12 && Config.getFoodAtk('food_01', 5) === 192, 'ATK formula Base * 2^(Lv-1) verified');
+assert(Config.getFoodAtk('food_01', 1) === 12 && Config.getFoodAtk('food_01', 2) === 26 && Config.getFoodAtk('food_01', 5) === 364, 'ATK formula 2.2x->2.3x->2.4x->2.5x verified');
 
 // 2. Summon pricing & 4th-summon pity guarantee
 (function () {
   var eng = new EngineMod.BattleEngine(1, { rng: function () { return 0.1; } });
   eng.gold = 2000;
   var initialCount = eng.getBoardUnits().length;
-  assert(initialCount === 4, 'Level 1 starts with 4 deployed foods');
-  assert(eng.getSummonCost() === 90, 'Summon cost with 4 units is 50 + 4*10 = 90');
+  assert(initialCount === 2, 'Level 1 starts with 2 deployed foods');
+  assert(eng.getSummonCost() === 50, '1st summon cost is 50 (first-summon discount)');
+  eng.summon();
+  assert(eng.getSummonCost() === 70, '2nd summon cost scales to 70');
 
   // Force 3 non-matching summons (empty board except 1 food_01 Lv2)
   eng.cells.forEach(function (c) { c.unit = null; });
@@ -122,8 +124,16 @@ assert(Config.getFoodAtk('food_01', 1) === 12 && Config.getFoodAtk('food_01', 5)
 })();
 
 // 8. Headless full-level simulation for Levels 1, 2, 3, and 10 (Boss)
+function createSeededRng(seed) {
+  var s = seed >>> 0;
+  return function () {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
 function simulateLevel(levelId) {
-  var eng = new EngineMod.BattleEngine(levelId);
+  var eng = new EngineMod.BattleEngine(levelId, { rng: createSeededRng(20260000 + levelId) });
   var steps = 0;
   while (eng.phase !== 'WIN' && eng.phase !== 'FAIL' && steps < 4000) {
     steps++;

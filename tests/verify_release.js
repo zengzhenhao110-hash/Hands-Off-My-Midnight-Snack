@@ -83,7 +83,15 @@ function checkTargetDist(targetName, expectedPlatform, projJsonName) {
 
   assert(devLeftovers.length === 0, 'dist/' + targetName + ' has zero dev leftovers (' + devLeftovers.join(',') + ')');
   assert(complianceHits.length === 0, 'dist/' + targetName + ' has zero compliance violations (' + complianceHits.join(',') + ')');
-  assert(totalBytes < 4 * 1024 * 1024, 'dist/' + targetName + ' package size is ' + (totalBytes / 1024).toFixed(1) + ' KB (<< 4MB)');
+  assert(totalBytes < 2 * 1024 * 1024, 'dist/' + targetName + ' package size is ' + (totalBytes / 1024).toFixed(1) + ' KB (<< 2MB)');
+
+  var mainJsText = fs.readFileSync(path.join(dir, 'js/main.js'), 'utf8');
+  assert(
+    mainJsText.indexOf('NightSnackDebug') === -1 &&
+    mainJsText.indexOf('jumpLevel') === -1 &&
+    mainJsText.indexOf('unlockAllCodex') === -1,
+    'dist/' + targetName + '/js/main.js physically strips all debug bar code'
+  );
 }
 
 checkTargetDist('wechat', 'WECHAT', 'project.config.json');

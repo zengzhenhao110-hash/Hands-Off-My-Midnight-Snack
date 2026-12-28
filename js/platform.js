@@ -225,27 +225,39 @@
 
   function getSafeInsets() {
     var api = getMiniGameApi();
-    if (api && typeof api.getMenuButtonBoundingClientRect === 'function') {
-      try {
-        var sys = api.getSystemInfoSync ? api.getSystemInfoSync() : { windowWidth: 375, windowHeight: 667 };
-        var menu = api.getMenuButtonBoundingClientRect();
-        var logicalW = Config.CANVAS.WIDTH;
-        var logicalH = Config.CANVAS.HEIGHT;
-        var scale = Math.min(sys.windowWidth / logicalW, sys.windowHeight / logicalH);
-        var offsetX = (sys.windowWidth - logicalW * scale) * 0.5;
-        var offsetY = (sys.windowHeight - logicalH * scale) * 0.5;
-        var capLeft = Math.round((menu.left - offsetX) / scale);
-        var capBottom = Math.round((menu.bottom - offsetY) / scale);
-        var capTop = Math.max(0, Math.round((menu.top - offsetY) / scale));
-        return {
-          top: capTop,
-          capsuleLeft: Math.min(logicalW, Math.max(400, capLeft)),
-          capsuleBottom: Math.max(0, capBottom),
-          capsuleWidth: Math.round(menu.width / scale),
-          capsuleHeight: Math.round(menu.height / scale),
-          simulated: false
-        };
-      } catch (e) {}
+    if (api) {
+      if (typeof api.getMenuButtonBoundingClientRect === 'function') {
+        try {
+          var sys = api.getSystemInfoSync ? api.getSystemInfoSync() : { windowWidth: 375, windowHeight: 667 };
+          var menu = api.getMenuButtonBoundingClientRect();
+          if (menu && menu.width > 0) {
+            var logicalW = Config.CANVAS.WIDTH;
+            var logicalH = Config.CANVAS.HEIGHT;
+            var scale = Math.min(sys.windowWidth / logicalW, sys.windowHeight / logicalH);
+            var offsetX = (sys.windowWidth - logicalW * scale) * 0.5;
+            var offsetY = (sys.windowHeight - logicalH * scale) * 0.5;
+            var capLeft = Math.round((menu.left - offsetX) / scale);
+            var capBottom = Math.round((menu.bottom - offsetY) / scale);
+            var capTop = Math.max(0, Math.round((menu.top - offsetY) / scale));
+            return {
+              top: capTop,
+              capsuleLeft: Math.min(logicalW, Math.max(400, capLeft)),
+              capsuleBottom: Math.max(0, capBottom),
+              capsuleWidth: Math.round(menu.width / scale),
+              capsuleHeight: Math.round(menu.height / scale),
+              simulated: false
+            };
+          }
+        } catch (e) {}
+      }
+      return {
+        top: 44,
+        capsuleLeft: 540,
+        capsuleBottom: 112,
+        capsuleWidth: 174,
+        capsuleHeight: 60,
+        simulated: false
+      };
     }
     if (_simulateCapsule) {
       return {
@@ -328,16 +340,18 @@
 
   function getFriendRankList(save) {
     var list = [
-      { name: '熬夜小王', title: '锅气厨神', level: 24, endless: 14, isSelf: false },
-      { name: '奶茶不加冰', title: '夜宵守护者', level: 16, endless: 9, isSelf: false },
-      { name: '汉堡侠', title: '老鼠克星', level: 10, endless: 6, isSelf: false },
-      { name: '薯条大王', title: '', level: 5, endless: 3, isSelf: false },
+      { name: '冰箱守夜人', title: '锅气厨神', level: 24, endless: 14, isSelf: false, isNpc: true, tag: '电脑对手示例' },
+      { name: '灶台鼠王', title: '夜宵守护者', level: 16, endless: 9, isSelf: false, isNpc: true, tag: '电脑对手示例' },
+      { name: '深夜汉堡王', title: '老鼠克星', level: 10, endless: 6, isSelf: false, isNpc: true, tag: '电脑对手示例' },
+      { name: '珍珠奶茶仙', title: '', level: 5, endless: 3, isSelf: false, isNpc: true, tag: '电脑对手示例' },
       {
         name: '我(夜宵守护者)',
         title: (save.achievements && save.achievements.equippedTitle) || '新手大厨',
         level: save.unlockedLevel || 1,
         endless: save.endlessBestWave || 0,
-        isSelf: true
+        isSelf: true,
+        isNpc: false,
+        tag: '本地战绩'
       }
     ];
     list.sort(function (a, b) {

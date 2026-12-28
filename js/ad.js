@@ -12,24 +12,42 @@
   var Platform = NS.Platform;
 
   var _sessionCounts = {};
+  var _cooldownUntil = {};
   var _mockAd = null;
   var DAILY_SLOTS = { AD_06: true, AD_07: true, AD_08: true };
+  var SESSION_ONCE_SLOTS = { AD_01: true, AD_02: true, AD_04: true, AD_05: true };
+  var STATES = {
+    READY: 'READY',
+    PLAYING: 'PLAYING',
+    CLAIMED: 'CLAIMED',
+    COOLDOWN: 'COOLDOWN',
+    LIMIT_REACHED: 'LIMIT_REACHED'
+  };
 
   function resetSession() {
     _sessionCounts = {};
+    _cooldownUntil = {};
     _mockAd = null;
+  }
+
+  function _syncDailyAdStats() {
+    if (!NS.Storage) return null;
+    var data = NS.Storage.get();
+    var today = new Date().toISOString().slice(0, 10);
+    if (!data.adStats) data.adStats = { day: today, totalCount: 0, dailySlots: {} };
+    if (data.adStats.day !== today) {
+      data.adStats.day = today;
+      data.adStats.totalCount = 0;
+      data.adStats.dailySlots = {};
+    }
+    if (!data.adStats.dailySlots) data.adStats.dailySlots = {};
+    return data.adStats;
   }
 
   function getUsedCount(slotId) {
     if (DAILY_SLOTS[slotId] && NS.Storage) {
-      var data = NS.Storage.get();
-      var today = new Date().toISOString().slice(0, 10);
-      if (data.adStats.day !== today) {
-        data.adStats.day = today;
-        data.adStats.totalCount = 0;
-        data.adStats.dailySlots = {};
-      }
-      return (data.adStats.dailySlots && data.adStats.dailySlots[slotId]) || 0;
+      var stats = _syncDailyAdStats();
+      return (stats && stats.dailySlots[slotId]) || 0;
     }
     return _sessionCounts[slotId] || 0;
   }
@@ -38,9 +56,45 @@
     return (Config.MonetizationConfig.AD_LIMITS && Config.MonetizationConfig.AD_LIMITS[slotId]) || 99;
   }
 
-  function canWatch(slotId) {
-    if (!Config.MonetizationConfig.ENABLE_ADS) return false;
-    return getUsedCount(slotId) < getLimit(slotId);
+  function getDailyGlobalTotal() {
+    var stats = _syncDailyAdStats();
+    return stats ? (stats.totalCount || 0) : 0;
+  }
+
+  function getSlotState(slotId, opts) {
+    opts = opts || {};
+    var used = getUsedCount(slotId);
+    var limit = getLimit(slotId);
+    var remaining = Math.max(0, limit - used);
+    var globalLimit = (Config.MonetizationConfig && Config.MonetizationConfig.AD_DAILY_GLOBAL_LIMIT) || 15;
+
+    if (!Config.MonetizationConfig.ENABLE_ADS) {
+      return { state: STATES.LIMIT_REACHED, used: used, limit: limit, remaining: 0, canClick: false, label: '暂不可用' };
+    }
+    if (_mockAd && _mockAd.active && _mockAd.slotId === slotId) {
+      return { state: STATES.PLAYING, used: used, limit: limit, remaining: remaining, canClick: false, label: '广告播放中' };
+    }
+    if (opts.claimed) {
+      return { state: STATES.CLAIMED, used: used, limit: limit, remaining: 0, canClick: false, label: '已领取' };
+    }
+    var cdEnd = _cooldownUntil[slotId] || 0;
+    if (cdEnd > Date.now()) {
+      return { state: STATES.COOLDOWN, used: used, limit: limit, remaining: remaining, canClick: false, label: '冷却中' };
+    }
+    if (used >= limit) {
+      if (SESSION_ONCE_SLOTS[slotId]) {
+        return { state: STATES.CLAIMED, used: used, limit: limit, remaining: 0, canClick: false, label: '本局已领' };
+      }
+      return { state: STATES.LIMIT_REACHED, used: used, limit: limit, remaining: 0, canClick: false, label: '今日已达上限' };
+    }
+    if (getDailyGlobalTotal() >= globalLimit) {
+      return { state: STATES.LIMIT_REACHED, used: used, limit: limit, remaining: 0, canClick: false, label: '今日已达上限' };
+    }
+    return { state: STATES.READY, used: used, limit: limit, remaining: remaining, canClick: true, label: '可领取' };
+  }
+
+  function canWatch(slotId, opts) {
+    return getSlotState(slotId, opts).canClick;
   }
 
   function markWatched(slotId) {
@@ -48,19 +102,14 @@
       _sessionCounts[slotId] = (_sessionCounts[slotId] || 0) + 1;
     }
     if (NS.Storage) {
-      var data = NS.Storage.get();
-      var today = new Date().toISOString().slice(0, 10);
-      if (data.adStats.day !== today) {
-        data.adStats.day = today;
-        data.adStats.totalCount = 0;
-        data.adStats.dailySlots = {};
+      var stats = _syncDailyAdStats();
+      if (stats) {
+        if (DAILY_SLOTS[slotId]) {
+          stats.dailySlots[slotId] = (stats.dailySlots[slotId] || 0) + 1;
+        }
+        stats.totalCount += 1;
+        NS.Storage.save();
       }
-      if (!data.adStats.dailySlots) data.adStats.dailySlots = {};
-      if (DAILY_SLOTS[slotId]) {
-        data.adStats.dailySlots[slotId] = (data.adStats.dailySlots[slotId] || 0) + 1;
-      }
-      data.adStats.totalCount += 1;
-      NS.Storage.save();
     }
   }
 
@@ -180,9 +229,12 @@
   };
 
   return {
+    STATES: STATES,
     resetSession: resetSession,
     getUsedCount: getUsedCount,
     getLimit: getLimit,
+    getDailyGlobalTotal: getDailyGlobalTotal,
+    getSlotState: getSlotState,
     canWatch: canWatch,
     showRewardedAd: showRewardedAd,
     updateMockAd: updateMockAd,

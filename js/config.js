@@ -14,24 +14,24 @@
   };
 
   var GRID = {
-    COLS: 4,
-    ROWS: 3,
-    START_X: 49,
-    START_Y: 726,
-    CELL_W: 154,
-    CELL_H: 92,
-    GAP_X: 12,
-    GAP_Y: 8,
-    COL_CENTERS: [126, 292, 458, 624]
+    COLS: 6,
+    ROWS: 7,
+    START_X: 39,
+    START_Y: 178,
+    CELL_W: 112,
+    CELL_H: 112,
+    GAP_X: 0,
+    GAP_Y: 0,
+    COL_CENTERS: [95, 207, 319, 431, 543, 655]
   };
 
   var LAYOUT = {
     TOP_HUD_H: 146,
     BOSS_BAR_Y: 148,
-    ENEMY_SPAWN_Y: 180,
-    ESCAPE_Y: 185,
-    BATTLE_TOP_Y: 220,
-    SNACK_LINE_Y: 1030,
+    ENEMY_SPAWN_Y: 184,
+    ESCAPE_Y: 182,
+    BATTLE_TOP_Y: 178,
+    SNACK_LINE_Y: 1020,
     BTN_Y: 1138,
     BTN_H: 148
   };
@@ -64,8 +64,8 @@
       }
     },
     AD_LIMITS: {
-      AD_01: 2,
-      AD_02: 99,
+      AD_01: 1,
+      AD_02: 1,
       AD_03: 2,
       AD_04: 1,
       AD_05: 1,
@@ -73,6 +73,7 @@
       AD_07: 3,
       AD_08: 1
     },
+    AD_DAILY_GLOBAL_LIMIT: 15,
     AD_META: {
       AD_01: { title: '请大厨紧急救场', desc: '恢复3份夜宵 + 全屏锅铲清怪 + 10秒攻速翻倍' },
       AD_02: { title: '夜宵战利品翻倍', desc: '本局金币与食材奖励 × 2' },
@@ -113,6 +114,32 @@
       food_11: 'assets/foods/food_11.png',
       food_12: 'assets/foods/food_12.png'
     },
+    foodEvolutions: {
+      food_01_lv3: 'assets/foods/food_01_lv3.png',
+      food_01_lv5: 'assets/foods/food_01_lv5.png',
+      food_02_lv3: 'assets/foods/food_02_lv3.png',
+      food_02_lv5: 'assets/foods/food_02_lv5.png',
+      food_03_lv3: 'assets/foods/food_03_lv3.png',
+      food_03_lv5: 'assets/foods/food_03_lv5.png',
+      food_04_lv3: 'assets/foods/food_04_lv3.png',
+      food_04_lv5: 'assets/foods/food_04_lv5.png',
+      food_05_lv3: 'assets/foods/food_05_lv3.png',
+      food_05_lv5: 'assets/foods/food_05_lv5.png',
+      food_06_lv3: 'assets/foods/food_06_lv3.png',
+      food_06_lv5: 'assets/foods/food_06_lv5.png',
+      food_07_lv3: 'assets/foods/food_07_lv3.png',
+      food_07_lv5: 'assets/foods/food_07_lv5.png',
+      food_08_lv3: 'assets/foods/food_08_lv3.png',
+      food_08_lv5: 'assets/foods/food_08_lv5.png',
+      food_09_lv3: 'assets/foods/food_09_lv3.png',
+      food_09_lv5: 'assets/foods/food_09_lv5.png',
+      food_10_lv3: 'assets/foods/food_10_lv3.png',
+      food_10_lv5: 'assets/foods/food_10_lv5.png',
+      food_11_lv3: 'assets/foods/food_11_lv3.png',
+      food_11_lv5: 'assets/foods/food_11_lv5.png',
+      food_12_lv3: 'assets/foods/food_12_lv3.png',
+      food_12_lv5: 'assets/foods/food_12_lv5.png'
+    },
     enemies: {
       rat: 'assets/enemies/rat.png',
       ant: 'assets/enemies/ant.png',
@@ -132,74 +159,221 @@
       boss_cat: 'assets/enemies/boss_cat.png',
       boss_fly: 'assets/enemies/boss_fly.png',
       boss_raccoon: 'assets/enemies/boss_raccoon.png'
+    },
+    ui: {
+      chef_girl: 'assets/ui/chef_girl.png',
+      wood_shelf: 'assets/ui/wood_shelf.jpg',
+      bowl_base: 'assets/ui/bowl_base.png',
+      greedy_cat: 'assets/ui/greedy_cat.png',
+      logo_title: 'assets/ui/logo_title.png'
     }
   };
 
-  var AvailableExternalAssets = {};
+  var AvailableExternalAssets = {
+    "foods:food_01": "assets/foods/food_01.png",
+    "foods:food_02": "assets/foods/food_02.png",
+    "foods:food_03": "assets/foods/food_03.png",
+    "foods:food_04": "assets/foods/food_04.png",
+    "foods:food_05": "assets/foods/food_05.png",
+    "foods:food_07": "assets/foods/food_07.png",
+    "foods:food_08": "assets/foods/food_08.png",
+    "foods:food_12": "assets/foods/food_12.png",
+    "enemies:fly": "assets/enemies/fly.png",
+    "enemies:rat": "assets/enemies/rat.png",
+    "ui:bowl_base": "assets/ui/bowl_base.png",
+    "ui:chef_girl": "assets/ui/chef_girl.png",
+    "ui:logo_title": "assets/ui/logo_title.png",
+    "ui:wood_shelf": "assets/ui/wood_shelf.jpg"
+  };
+
+  function gridPt(r, c) {
+    return {
+      r: r,
+      c: c,
+      x: GRID.START_X + c * GRID.CELL_W + GRID.CELL_W * 0.5,
+      y: GRID.START_Y + r * GRID.CELL_H + GRID.CELL_H * 0.5
+    };
+  }
+
+  function buildLane(coords) {
+    var pts = [];
+    for (var i = 0; i < coords.length; i++) {
+      pts.push(gridPt(coords[i][0], coords[i][1]));
+    }
+    var last = pts[pts.length - 1];
+    pts.push({ r: last.r, c: last.c, x: last.x, y: LAYOUT.SNACK_LINE_Y });
+    return pts;
+  }
+
+  function collectPathCells(lanesCoords) {
+    var seen = {};
+    var cells = [];
+    for (var l = 0; l < lanesCoords.length; l++) {
+      var list = lanesCoords[l];
+      for (var i = 0; i < list.length; i++) {
+        var r = list[i][0], c = list[i][1];
+        var k = r + '_' + c;
+        if (!seen[k]) {
+          seen[k] = true;
+          cells.push([r, c]);
+        }
+      }
+    }
+    return cells;
+  }
+
+  var CH1_LANES = [
+    [[0,0],[0,1],[0,2],[0,3],[0,4],[1,4],[2,4],[2,3],[2,2],[2,1],[3,1],[4,1],[4,2],[4,3],[4,4],[5,4],[6,4]]
+  ];
+  var CH2_LANES = [
+    [[0,0],[1,0],[2,0],[3,0],[3,1],[3,2],[4,2],[5,2],[6,2]],
+    [[0,5],[1,5],[2,5],[3,5],[3,4],[3,3],[4,3],[5,3],[6,3]]
+  ];
+  var CH3_LANES = [
+    [[0,1],[1,1],[1,2],[1,3],[1,4],[2,4],[3,4],[4,4],[4,3],[4,2],[4,1],[5,1],[5,2],[5,3],[6,3]]
+  ];
+  var CH4_LANES = [
+    [[0,0],[0,1],[0,2],[0,3],[0,4],[1,4],[2,4],[2,3],[2,2],[2,1],[3,1],[4,1],[4,2],[4,3],[4,4],[5,4],[6,4]]
+  ];
+  var CH5_LANES = [
+    [[0,0],[0,1],[0,2],[1,2],[2,2],[3,2],[3,3],[3,4],[4,4],[5,4],[6,4]],
+    [[0,5],[0,4],[0,3],[1,3],[2,3],[3,3],[3,2],[3,1],[4,1],[5,1],[6,1]]
+  ];
 
   var CHAPTER_TERRAIN = {
     1: {
-      name: '牛奶盒弯道',
-      obstacles: [
-        { type: 'milk', x: 165, y: 380, w: 112, h: 96 },
-        { type: 'egg_tray', x: 545, y: 530, w: 136, h: 78 }
+      name: 'S型冰箱蛇形弯道',
+      pathStyle: 'fridge',
+      pathSpeedScale: 1.65,
+      pathCells: collectPathCells(CH1_LANES),
+      lanes: [buildLane(CH1_LANES[0])],
+      slots: [
+        { row: 1, col: 1 },
+        { row: 1, col: 2, buffType: 'aspd' },
+        { row: 1, col: 3 },
+        { row: 3, col: 2 },
+        { row: 3, col: 3, buffType: 'atk' },
+        { row: 3, col: 4 },
+        { row: 5, col: 3 },
+        { row: 5, col: 2 },
+        { row: 0, col: 5 },
+        { row: 1, col: 5 },
+        { row: 2, col: 0 },
+        { row: 3, col: 0 }
       ],
-      lanes: [
-        [{ x: 126, y: 260 }, { x: 292, y: 380 }, { x: 126, y: 520 }, { x: 126, y: 700 }],
-        [{ x: 292, y: 260 }, { x: 292, y: 460 }, { x: 292, y: 700 }],
-        [{ x: 458, y: 260 }, { x: 458, y: 430 }, { x: 375, y: 540 }, { x: 458, y: 700 }],
-        [{ x: 624, y: 260 }, { x: 458, y: 420 }, { x: 624, y: 590 }, { x: 624, y: 700 }]
+      obstacles: [
+        { type: 'milk', x: gridPt(1, 0).x, y: gridPt(1, 0).y, w: 92, h: 84 },
+        { type: 'egg_tray', x: gridPt(5, 1).x, y: gridPt(5, 1).y, w: 104, h: 80 }
       ]
     },
     2: {
-      name: '灶台双岔口',
-      obstacles: [
-        { type: 'pot', x: 375, y: 420, w: 148, h: 102 }
+      name: '灶台Y型双路汇合',
+      pathStyle: 'stove',
+      pathSpeedScale: 1.25,
+      pathCells: collectPathCells(CH2_LANES),
+      lanes: [buildLane(CH2_LANES[0]), buildLane(CH2_LANES[1])],
+      slots: [
+        { row: 2, col: 1 },
+        { row: 2, col: 2, buffType: 'atk' },
+        { row: 2, col: 3, buffType: 'aspd' },
+        { row: 2, col: 4 },
+        { row: 1, col: 1 },
+        { row: 1, col: 4 },
+        { row: 4, col: 1 },
+        { row: 4, col: 4 },
+        { row: 5, col: 1 },
+        { row: 5, col: 4 },
+        { row: 1, col: 2 },
+        { row: 1, col: 3 }
       ],
-      lanes: [
-        [{ x: 126, y: 280 }, { x: 190, y: 440 }, { x: 126, y: 700 }],
-        [{ x: 292, y: 280 }, { x: 220, y: 430 }, { x: 292, y: 700 }],
-        [{ x: 458, y: 280 }, { x: 530, y: 430 }, { x: 458, y: 700 }],
-        [{ x: 624, y: 280 }, { x: 560, y: 440 }, { x: 624, y: 700 }]
+      obstacles: [
+        { type: 'pot', x: (gridPt(0, 2).x + gridPt(0, 3).x) * 0.5, y: gridPt(0, 2).y, w: 148, h: 102 },
+        { type: 'bowl', x: gridPt(5, 0).x, y: gridPt(5, 0).y, w: 96, h: 76 },
+        { type: 'bowl', x: gridPt(5, 5).x, y: gridPt(5, 5).y, w: 96, h: 76 }
       ]
     },
     3: {
-      name: '餐桌窄口阻击',
-      obstacles: [
-        { type: 'bowl', x: 105, y: 450, w: 104, h: 80 },
-        { type: 'bowl', x: 645, y: 450, w: 104, h: 80 }
+      name: '餐桌回字环岛',
+      pathStyle: 'table',
+      pathSpeedScale: 1.40,
+      pathCells: collectPathCells(CH3_LANES),
+      lanes: [buildLane(CH3_LANES[0])],
+      slots: [
+        { row: 2, col: 2, buffType: 'atk' },
+        { row: 2, col: 3, buffType: 'aspd' },
+        { row: 3, col: 3 },
+        { row: 3, col: 2 },
+        { row: 0, col: 2 },
+        { row: 0, col: 3 },
+        { row: 2, col: 0 },
+        { row: 3, col: 0 },
+        { row: 2, col: 5 },
+        { row: 3, col: 5 },
+        { row: 5, col: 4 },
+        { row: 6, col: 2 }
       ],
-      lanes: [
-        [{ x: 126, y: 280 }, { x: 265, y: 450 }, { x: 126, y: 700 }],
-        [{ x: 292, y: 280 }, { x: 325, y: 450 }, { x: 292, y: 700 }],
-        [{ x: 458, y: 280 }, { x: 425, y: 450 }, { x: 458, y: 700 }],
-        [{ x: 624, y: 280 }, { x: 485, y: 450 }, { x: 624, y: 700 }]
+      obstacles: [
+        { type: 'bowl', x: gridPt(0, 0).x, y: gridPt(0, 0).y, w: 96, h: 76 },
+        { type: 'bowl', x: gridPt(0, 5).x, y: gridPt(0, 5).y, w: 96, h: 76 }
       ]
     },
     4: {
-      name: '外卖柜窄道',
-      obstacles: [
-        { type: 'locker_post', x: 105, y: 440, w: 108, h: 88 },
-        { type: 'locker_post', x: 645, y: 440, w: 108, h: 88 }
+      name: '外卖柜隧道绕行',
+      pathStyle: 'locker',
+      pathSpeedScale: 1.45,
+      pathCells: collectPathCells(CH4_LANES),
+      lanes: [buildLane(CH4_LANES[0])],
+      tunnel: {
+        cells: [[2, 2], [2, 3]],
+        minX: gridPt(2, 2).x - 50,
+        maxX: gridPt(2, 3).x + 50,
+        minY: gridPt(2, 2).y - 45,
+        maxY: gridPt(2, 2).y + 45,
+        cx: (gridPt(2, 2).x + gridPt(2, 3).x) * 0.5,
+        cy: gridPt(2, 2).y
+      },
+      slots: [
+        { row: 1, col: 1 },
+        { row: 1, col: 2, buffType: 'atk' },
+        { row: 1, col: 3 },
+        { row: 3, col: 2, buffType: 'aspd' },
+        { row: 3, col: 3 },
+        { row: 3, col: 4 },
+        { row: 5, col: 2 },
+        { row: 5, col: 3 },
+        { row: 0, col: 5 },
+        { row: 1, col: 5 },
+        { row: 3, col: 0 },
+        { row: 5, col: 1 }
       ],
-      lanes: [
-        [{ x: 126, y: 280 }, { x: 270, y: 440 }, { x: 126, y: 700 }],
-        [{ x: 292, y: 280 }, { x: 320, y: 440 }, { x: 292, y: 700 }],
-        [{ x: 458, y: 280 }, { x: 430, y: 440 }, { x: 458, y: 700 }],
-        [{ x: 624, y: 280 }, { x: 480, y: 440 }, { x: 624, y: 700 }]
+      obstacles: [
+        { type: 'locker_post', x: gridPt(1, 0).x, y: gridPt(1, 0).y, w: 98, h: 86 },
+        { type: 'locker_post', x: gridPt(5, 5).x, y: gridPt(5, 5).y, w: 98, h: 86 }
       ]
     },
     5: {
-      name: '食堂吧台防线',
-      obstacles: [
-        { type: 'barrel', x: 110, y: 450, w: 98, h: 94 },
-        { type: 'barrel', x: 640, y: 450, w: 98, h: 94 }
+      name: '食堂双岔交叉路',
+      pathStyle: 'izakaya',
+      pathSpeedScale: 1.0,
+      pathCells: collectPathCells(CH5_LANES),
+      lanes: [buildLane(CH5_LANES[0]), buildLane(CH5_LANES[1])],
+      slots: [
+        { row: 1, col: 1 },
+        { row: 2, col: 1, buffType: 'atk' },
+        { row: 2, col: 0 },
+        { row: 1, col: 4, buffType: 'aspd' },
+        { row: 2, col: 4 },
+        { row: 2, col: 5 },
+        { row: 4, col: 2 },
+        { row: 4, col: 3 },
+        { row: 5, col: 3 },
+        { row: 5, col: 2 },
+        { row: 4, col: 0 },
+        { row: 4, col: 5 }
       ],
-      lanes: [
-        [{ x: 126, y: 280 }, { x: 275, y: 450 }, { x: 126, y: 700 }],
-        [{ x: 292, y: 280 }, { x: 325, y: 450 }, { x: 292, y: 700 }],
-        [{ x: 458, y: 280 }, { x: 425, y: 450 }, { x: 458, y: 700 }],
-        [{ x: 624, y: 280 }, { x: 475, y: 450 }, { x: 624, y: 700 }]
+      obstacles: [
+        { type: 'barrel', x: gridPt(1, 0).x, y: gridPt(1, 0).y, w: 94, h: 90 },
+        { type: 'barrel', x: gridPt(1, 5).x, y: gridPt(1, 5).y, w: 94, h: 90 }
       ]
     }
   };
@@ -222,7 +396,7 @@
     food_01: {
       id: 'food_01', name: '汉堡队长', shortName: '汉堡', role: '均衡射手', projType: 'burger',
       personality: '认真负责，夜宵军团灵魂队长', counterTip: '均衡输出并鼓舞全队攻速',
-      baseAtk: 12, baseAspd: 1.2, hp: 120, color: '#F59E0B', accent: '#EF4444', skillCd: 20,
+      baseAtk: 12, baseAspd: 1.2, hp: 120, range: 255, muzzleDist: 28, color: '#F59E0B', accent: '#EF4444', skillCd: 20,
       skillDesc: '每20秒全队攻速+15%（5秒）', unlockChapter: 1,
       forms: ['小汉堡', '双层汉堡', '巨无霸汉堡', '金边汉堡王', '夜宵守护者'],
       lines: ['夜宵在，我在！', '老鼠退散！', '合成完成，火力全开！']
@@ -230,7 +404,7 @@
     food_02: {
       id: 'food_02', name: '薯条射手', shortName: '薯条', role: '高频对空', projType: 'fries',
       personality: '话多手快，专治各种乱飞', counterTip: '优先点杀苍蝇/蚊子/蝙蝠/乌鸦',
-      baseAtk: 6, baseAspd: 2.5, hp: 100, color: '#FACC15', accent: '#DC2626', skillCd: 14,
+      baseAtk: 6, baseAspd: 2.5, hp: 100, range: 390, muzzleDist: 28, color: '#FACC15', accent: '#DC2626', skillCd: 14,
       skillDesc: '优先对空；连射期间攻速翻倍', unlockChapter: 1,
       forms: ['小薯条', '中薯条', '大薯条', '薯条大炮', '金黄薯条塔'],
       lines: ['看我的连射！', '一根都不许偷！', '别跑别跑！']
@@ -238,7 +412,7 @@
     food_03: {
       id: 'food_03', name: '奶茶法师', shortName: '奶茶', role: '减速控制', projType: 'boba',
       personality: '温柔甜美，珍珠泼洒毫不留情', counterTip: '减速控制+范围破甲',
-      baseAtk: 8, baseAspd: 1.0, hp: 110, color: '#D97706', accent: '#FDE68A', skillCd: 12,
+      baseAtk: 8, baseAspd: 1.0, hp: 110, range: 325, muzzleDist: 30, color: '#D97706', accent: '#FDE68A', skillCd: 12,
       skillDesc: '普攻减速30%（2秒）；范围泼洒破甲', unlockChapter: 1,
       forms: ['小杯奶茶', '中杯奶茶', '大杯奶茶', '珍珠奶茶塔', '夜宵奶茶仙子'],
       lines: ['慢一点哦~', '珍珠来啦！', '不许偷喝！']
@@ -246,7 +420,7 @@
     food_04: {
       id: 'food_04', name: '包子肉盾', shortName: '包子', role: '前排坦克', projType: 'steam',
       personality: '憨厚可靠，蒸汽围巾挡千军', counterTip: '前排阻挡地面敌人并蒸汽击退',
-      baseAtk: 5, baseAspd: 0.6, hp: 300, color: '#FFFBEB', accent: '#F59E0B', skillCd: 11,
+      baseAtk: 5, baseAspd: 0.6, hp: 300, range: 240, muzzleDist: 24, color: '#FFFBEB', accent: '#F59E0B', skillCd: 11,
       skillDesc: '阻挡同列地面敌人，蒸汽击退回血', unlockChapter: 1,
       forms: ['小包子', '大包子', '灌汤包', '包子将军', '夜宵包子山'],
       lines: ['我挡着！', '别过来！', '夜宵我护着！']
@@ -254,7 +428,7 @@
     food_05: {
       id: 'food_05', name: '辣椒酱', shortName: '辣椒', role: '持续灼烧', projType: 'flame',
       personality: '脾气火爆，瓶盖是战盔', counterTip: '克制厚盾蟑螂/甲虫/蜗牛',
-      baseAtk: 10, baseAspd: 1.0, hp: 110, color: '#EF4444', accent: '#FCA5A5', skillCd: 13,
+      baseAtk: 10, baseAspd: 1.0, hp: 110, range: 275, muzzleDist: 28, color: '#EF4444', accent: '#FCA5A5', skillCd: 13,
       skillDesc: '灼烧5点/秒（叠3层）；扇形喷火清列', unlockChapter: 2,
       forms: ['小辣椒酱', '辣酱瓶', '火焰辣酱', '熔岩辣酱', '夜宵火神'],
       lines: ['辣不辣！', '烧退你们！', '我的夜宵我做主！']
@@ -262,7 +436,7 @@
     food_06: {
       id: 'food_06', name: '冰淇淋', shortName: '冰激凌', role: '群体冰冻', projType: 'ice',
       personality: '怕热又怕吵，甜筒就是法杖', counterTip: '冰冻打断流浪猫扑击与刺猬冲锋',
-      baseAtk: 9, baseAspd: 0.8, hp: 110, color: '#38BDF8', accent: '#F472B6', skillCd: 15,
+      baseAtk: 9, baseAspd: 0.8, hp: 110, range: 315, muzzleDist: 26, color: '#38BDF8', accent: '#F472B6', skillCd: 15,
       skillDesc: '15%概率冰冻1秒；全屏冰冻风暴', unlockChapter: 2,
       forms: ['小冰淇淋', '双球冰淇淋', '三球冰淇淋', '冰淇淋城堡', '夜宵冰雪女王'],
       lines: ['好冷好冷~', '冻住啦！', '别碰我的甜筒！']
@@ -270,7 +444,7 @@
     food_07: {
       id: 'food_07', name: '披萨飞盘', shortName: '披萨', role: '范围溅射', projType: 'pizza',
       personality: '爱炫技转圈，切片当飞盘', counterTip: '溅射清理蚂蚁/苍蝇/甲虫群',
-      baseAtk: 16, baseAspd: 0.7, hp: 120, color: '#FB923C', accent: '#FDE047', skillCd: 14,
+      baseAtk: 16, baseAspd: 0.7, hp: 120, range: 345, muzzleDist: 28, color: '#FB923C', accent: '#FDE047', skillCd: 14,
       skillDesc: '溅射周围1格；飞盘弹跳5次', unlockChapter: 2,
       forms: ['小披萨', '整张披萨', '豪华披萨', '飞盘披萨', '夜宵披萨侠'],
       lines: ['看我转圈！', '一块都不许拿！', '飞盘来啦！']
@@ -278,7 +452,7 @@
     food_08: {
       id: 'food_08', name: '寿司忍者', shortName: '寿司', role: '暴击刺客', projType: 'sushi',
       personality: '沉默寡言，刀工快准狠', counterTip: '20%高暴击专秒首领与乌鸦',
-      baseAtk: 18, baseAspd: 0.9, hp: 110, color: '#F43F5E', accent: '#ECFDF5', skillCd: 16,
+      baseAtk: 18, baseAspd: 0.9, hp: 110, range: 300, muzzleDist: 26, color: '#F43F5E', accent: '#ECFDF5', skillCd: 16,
       skillDesc: '20%暴击/200%暴伤；召唤影分身', unlockChapter: 2,
       forms: ['小寿司', '双拼寿司', '豪华寿司船', '忍者寿司', '夜宵忍者大师'],
       lines: ['……', '目标锁定！', '一击退敌！']
@@ -286,7 +460,7 @@
     food_09: {
       id: 'food_09', name: '饺子兄弟', shortName: '饺子', role: '双发射手', projType: 'dumpling',
       personality: '兄弟齐心，一上场就是俩', counterTip: '3级后三发齐射火力翻倍',
-      baseAtk: 14, baseAspd: 1.1, hp: 115, color: '#FEF3C7', accent: '#F59E0B', skillCd: 14,
+      baseAtk: 14, baseAspd: 1.1, hp: 115, range: 340, muzzleDist: 24, color: '#FEF3C7', accent: '#F59E0B', skillCd: 14,
       skillDesc: '双发子弹，3级以上变三发齐射', unlockChapter: 3,
       forms: ['饺子双人组', '饺子三人组', '饺子小队', '饺子军团', '夜宵饺子王'],
       lines: ['我们一起上！', '一个都不能少！', '守住夜宵！']
@@ -294,7 +468,7 @@
     food_10: {
       id: 'food_10', name: '拉面师傅', shortName: '拉面', role: '穿透射手', projType: 'noodle',
       personality: '沉稳大师，面条化作长鞭', counterTip: '同列穿透3名敌人，克制后排蜘蛛',
-      baseAtk: 14, baseAspd: 0.8, hp: 120, color: '#FBBF24', accent: '#B91C1C', skillCd: 15,
+      baseAtk: 14, baseAspd: 0.8, hp: 120, range: 410, muzzleDist: 28, color: '#FBBF24', accent: '#B91C1C', skillCd: 15,
       skillDesc: '穿透同列3名敌人；横扫一排', unlockChapter: 3,
       forms: ['小碗拉面', '大碗拉面', '豪华拉面', '拉面大师', '夜宵面神'],
       lines: ['面条来啦！', '一列都退下！', '汤都不许偷喝！']
@@ -302,7 +476,7 @@
     food_11: {
       id: 'food_11', name: '蛋糕公主', shortName: '蛋糕', role: '辅助增益', projType: 'cake',
       personality: '优雅奶油裙，团队最强应援', counterTip: '为上下左右邻格加攻速+15%与攻击+15%',
-      baseAtk: 6, baseAspd: 0.8, hp: 120, color: '#F472B6', accent: '#FFF1F2', skillCd: 16,
+      baseAtk: 6, baseAspd: 0.8, hp: 120, range: 285, muzzleDist: 24, color: '#F472B6', accent: '#FFF1F2', skillCd: 16,
       skillDesc: '邻格美食攻击/攻速+15%；全队回血', unlockChapter: 3,
       forms: ['小蛋糕', '双层蛋糕', '三层蛋糕', '蛋糕城堡', '夜宵蛋糕女王'],
       lines: ['优雅地守夜宵~', '蜡烛点起来！', '不许偷吃蛋糕！']
@@ -310,7 +484,7 @@
     food_12: {
       id: 'food_12', name: '榴莲大炮', shortName: '榴莲', role: '限定重炮', projType: 'durian',
       personality: '外表扎人内心软，威力霸道', counterTip: '2格超大溅射+全屏高伤眩晕',
-      baseAtk: 40, baseAspd: 0.4, hp: 200, color: '#84CC16', accent: '#FACC15', skillCd: 14,
+      baseAtk: 40, baseAspd: 0.4, hp: 200, range: 430, muzzleDist: 34, color: '#84CC16', accent: '#FACC15', skillCd: 14,
       skillDesc: '2格超大溅射；全屏高伤眩晕', unlockChapter: 99,
       forms: ['小榴莲', '大榴莲', '榴莲炮塔', '黄金榴莲', '夜宵榴莲王'],
       lines: ['闻到没有！', '扎手吧！', '夜宵禁区！']
@@ -358,33 +532,51 @@
     }
   ];
 
+  var SUMMON_ECONOMY = {
+    FIRST_COST: 50,
+    STEP: 20,
+    MAX_COST: 200
+  };
+
+  function getSummonCostByCount(summonCount) {
+    var k = Math.max(0, summonCount || 0);
+    return Math.min(SUMMON_ECONOMY.MAX_COST, SUMMON_ECONOMY.FIRST_COST + SUMMON_ECONOMY.STEP * k);
+  }
+
+  var MERGE_ATK_MULTS = [1, 2.2, 5.06, 12.144, 30.36];
+
+  function getLevelNormalHp(levelId) {
+    var n = Math.max(1, levelId || 1);
+    return Math.round(120 * Math.pow(1.18, n - 1));
+  }
+
   var ENEMIES = {
-    rat: { id: 'rat', name: '偷吃老鼠', hp: 30, shield: 0, speed: 52, gold: 5, radius: 26, flying: false, isElite: false, isBoss: false, color: '#9CA3AF', accent: '#FBBF24', weakness: '薯条快速清理', desc: '抱着小奶酪的偷吃惯犯' },
-    ant: { id: 'ant', name: '蚂蚁大军', hp: 10, shield: 0, speed: 88, gold: 4, radius: 19, flying: false, isElite: false, isBoss: false, color: '#78350F', accent: '#F97316', weakness: '披萨溅射、辣椒灼烧', desc: '排队搬运夜宵糖粒，速度极快' },
-    elite_rat: { id: 'elite_rat', name: '护盾奶酪鼠', hp: 95, shield: 35, speed: 44, gold: 15, radius: 33, flying: false, isElite: true, isBoss: false, color: '#6B7280', accent: '#38BDF8', weakness: '高星合成火力集火', desc: '头顶奶酪盾牌的精英老鼠' },
-    cockroach: { id: 'cockroach', name: '蟑螂兄弟', hp: 120, shield: 50, speed: 38, gold: 10, radius: 30, flying: false, isElite: false, isBoss: false, color: '#7C2D12', accent: '#F59E0B', weakness: '辣椒灼烧、寿司暴击', desc: '戴着安全帽的硬壳偷吃客' },
-    fly: { id: 'fly', name: '苍蝇侦察兵', hp: 25, shield: 0, speed: 68, gold: 7, radius: 22, flying: true, isElite: false, isBoss: false, color: '#374151', accent: '#A7F3D0', weakness: '薯条对空点杀', desc: '飞行越过前排包子直扑后方' },
-    cat: { id: 'cat', name: '流浪猫', hp: 80, shield: 0, speed: 74, gold: 12, radius: 29, flying: false, isElite: false, isBoss: false, color: '#FDBA74', accent: '#FB7185', weakness: '冰淇淋冰冻、奶茶减速', desc: '跳跃扑晕最高级美食 2 秒' },
-    snail: { id: 'snail', name: '蜗牛搬运工', hp: 300, shield: 0, speed: 24, gold: 25, radius: 32, flying: false, isElite: true, isBoss: false, color: '#A3E635', accent: '#D97706', weakness: '持续灼烧与暴击', desc: '超高血量但击退掉落大量金币' },
-    spider: { id: 'spider', name: '蜘蛛织网者', hp: 60, shield: 0, speed: 46, gold: 10, radius: 25, flying: false, isElite: false, isBoss: false, color: '#312E81', accent: '#C084FC', weakness: '拉面穿透打后排', desc: '远程吐网降低美食攻速' },
-    mosquito: { id: 'mosquito', name: '蚊子吸血鬼', hp: 20, shield: 0, speed: 78, gold: 8, radius: 21, flying: true, isElite: false, isBoss: false, color: '#991B1B', accent: '#FCA5A5', weakness: '薯条高频集火', desc: '飞行吸取能量回复自身血量' },
-    beetle: { id: 'beetle', name: '甲虫坦克', hp: 200, shield: 40, speed: 32, gold: 16, radius: 32, flying: false, isElite: true, isBoss: false, color: '#065F46', accent: '#34D399', weakness: '灼烧和溅射伤害', desc: '正面硬甲减伤 40%' },
-    bat: { id: 'bat', name: '蝙蝠夜行者', hp: 45, shield: 0, speed: 66, gold: 11, radius: 24, flying: true, isElite: false, isBoss: false, color: '#4C1D95', accent: '#F472B6', weakness: '减速或冰冻后必中', desc: '飞行飘忽，自带 25% 闪避' },
-    hedgehog: { id: 'hedgehog', name: '刺猬滚滚', hp: 90, shield: 0, speed: 56, gold: 13, radius: 28, flying: false, isElite: false, isBoss: false, color: '#92400E', accent: '#FDE68A', weakness: '冰冻打断滚动冲锋', desc: '周期缩成球加速冲锋' },
-    crow: { id: 'crow', name: '乌鸦小偷', hp: 35, shield: 0, speed: 70, gold: 30, radius: 24, flying: true, isElite: false, isBoss: false, color: '#1E293B', accent: '#FACC15', weakness: '寿司暴击秒杀返双倍币', desc: '出场偷走15币，击退返还30币' },
-    boss_rat: { id: 'boss_rat', name: '偷吃大老鼠', hp: 600, shield: 0, speed: 32, gold: 100, radius: 54, flying: false, isElite: true, isBoss: true, color: '#4B5563', accent: '#EF4444', fleeLine: '夜宵我还会回来的！', weakness: '大厨锅铲打断冲刺', desc: '第1章首领：召唤小老鼠+冲刺抢夜宵' },
-    boss_cockroach: { id: 'boss_cockroach', name: '蟑螂大王', hp: 1200, shield: 240, speed: 28, gold: 160, radius: 56, flying: false, isElite: true, isBoss: true, color: '#7C2D12', accent: '#F59E0B', fleeLine: '哎呀好烫！', weakness: '怕辣椒灼烧（1.5倍真伤）', desc: '第2章首领：厚重护盾分阶段召唤蟑螂' },
-    boss_cat: { id: 'boss_cat', name: '流浪猫女王', hp: 1800, shield: 0, speed: 42, gold: 220, radius: 54, flying: false, isElite: true, isBoss: true, color: '#FB923C', accent: '#F43F5E', fleeLine: '小鱼干下次再拿！', weakness: '怕冰淇淋冰冻（1.4倍伤）', desc: '第3章首领：跳跃扑晕美食+召唤流浪猫' },
-    boss_fly: { id: 'boss_fly', name: '苍蝇军团长', hp: 2400, shield: 0, speed: 38, gold: 280, radius: 54, flying: true, isElite: true, isBoss: true, color: '#1F2937', accent: '#6EE7B7', fleeLine: '空中撤退！', weakness: '怕薯条对空与披萨溅射', desc: '第4章首领：高空越过前排并召唤苍蝇群' },
-    boss_raccoon: { id: 'boss_raccoon', name: '夜宵大盗浣熊', hp: 4000, shield: 300, speed: 34, gold: 400, radius: 58, flying: false, isElite: true, isBoss: true, color: '#334155', accent: '#FACC15', fleeLine: '这顿夜宵太硬核了！', weakness: '全流派协同集火', desc: '第5章终极首领：偷取金币并高速轮番冲锋' }
+    rat: { id: 'rat', name: '偷吃老鼠', hp: 120, hpMult: 1.0, shield: 0, speed: 56, gold: 14, radius: 26, flying: false, isElite: false, isBoss: false, color: '#64748B', accent: '#94A3B8', weakness: '薯条快速清理', desc: '抱着小奶酪的偷吃惯犯' },
+    ant: { id: 'ant', name: '蚂蚁大军', hp: 72, hpMult: 0.6, shield: 0, speed: 95, gold: 10, radius: 19, flying: false, isElite: false, isBoss: false, color: '#475569', accent: '#A855F7', weakness: '披萨溅射、辣椒灼烧', desc: '排队搬运夜宵糖粒，速度极快' },
+    elite_rat: { id: 'elite_rat', name: '护盾奶酪鼠', hp: 420, hpMult: 3.5, shield: 80, speed: 40, gold: 32, radius: 34, flying: false, isElite: true, isBoss: false, color: '#475569', accent: '#38BDF8', weakness: '高星合成火力集火', desc: '头顶奶酪盾牌的坦克老鼠' },
+    cockroach: { id: 'cockroach', name: '蟑螂兄弟', hp: 280, hpMult: 2.3, shield: 90, speed: 40, gold: 22, radius: 30, flying: false, isElite: false, isBoss: false, color: '#4C1D95', accent: '#A78BFA', weakness: '辣椒灼烧、寿司暴击', desc: '戴着安全帽的硬壳偷吃客' },
+    fly: { id: 'fly', name: '苍蝇侦察兵', hp: 72, hpMult: 0.6, shield: 0, speed: 74, gold: 14, radius: 22, flying: true, isElite: false, isBoss: false, color: '#334155', accent: '#34D399', weakness: '薯条对空点杀', desc: '飞行越过前排包子直扑后方' },
+    cat: { id: 'cat', name: '流浪猫', hp: 180, hpMult: 1.5, shield: 0, speed: 76, gold: 24, radius: 29, flying: false, isElite: false, isBoss: false, color: '#6366F1', accent: '#A5B4FC', weakness: '冰淇淋冰冻、奶茶减速', desc: '跳跃扑晕最高级美食 2 秒' },
+    snail: { id: 'snail', name: '蜗牛搬运工', hp: 480, hpMult: 4.0, shield: 0, speed: 26, gold: 38, radius: 32, flying: false, isElite: true, isBoss: false, color: '#115E59', accent: '#2DD4BF', weakness: '持续灼烧与暴击', desc: '超高血量但击退掉落大量金币' },
+    spider: { id: 'spider', name: '蜘蛛织网者', hp: 144, hpMult: 1.2, shield: 0, speed: 48, gold: 20, radius: 25, flying: false, isElite: false, isBoss: false, color: '#312E81', accent: '#C084FC', weakness: '拉面穿透打后排', desc: '远程吐网降低美食攻速' },
+    mosquito: { id: 'mosquito', name: '蚊子吸血鬼', hp: 72, hpMult: 0.6, shield: 0, speed: 82, gold: 16, radius: 21, flying: true, isElite: false, isBoss: false, color: '#581C87', accent: '#E879F9', weakness: '薯条高频集火', desc: '飞行吸取能量回复自身血量' },
+    beetle: { id: 'beetle', name: '甲虫坦克', hp: 420, hpMult: 3.5, shield: 80, speed: 34, gold: 32, radius: 32, flying: false, isElite: true, isBoss: false, color: '#064E3B', accent: '#34D399', weakness: '灼烧和溅射伤害', desc: '正面硬甲减伤 40%' },
+    bat: { id: 'bat', name: '蝙蝠夜行者', hp: 108, hpMult: 0.9, shield: 0, speed: 70, gold: 20, radius: 24, flying: true, isElite: false, isBoss: false, color: '#3B0764', accent: '#C084FC', weakness: '减速或冰冻后必中', desc: '飞行飘忽，自带 25% 闪避' },
+    hedgehog: { id: 'hedgehog', name: '刺猬滚滚', hp: 216, hpMult: 1.8, shield: 0, speed: 58, gold: 24, radius: 28, flying: false, isElite: false, isBoss: false, color: '#3F3F46', accent: '#A1A1AA', weakness: '冰冻打断滚动冲锋', desc: '周期缩成球加速冲锋' },
+    crow: { id: 'crow', name: '乌鸦小偷', hp: 96, hpMult: 0.8, shield: 0, speed: 74, gold: 36, radius: 24, flying: true, isElite: false, isBoss: false, color: '#1E293B', accent: '#38BDF8', weakness: '寿司暴击秒杀返双倍币', desc: '出场偷走15币，击退返还36币' },
+    boss_rat: { id: 'boss_rat', name: '偷吃大老鼠', hp: 2800, hpMult: 24, shield: 0, speed: 32, gold: 150, radius: 54, flying: false, isElite: true, isBoss: true, color: '#334155', accent: '#A855F7', fleeLine: '夜宵我还会回来的！', weakness: '大厨锅铲打断冲刺', desc: '第1章首领：50%血量狂暴+召唤小老鼠' },
+    boss_cockroach: { id: 'boss_cockroach', name: '蟑螂大王', hp: 4600, hpMult: 38, shield: 400, speed: 28, gold: 200, radius: 56, flying: false, isElite: true, isBoss: true, color: '#4C1D95', accent: '#34D399', fleeLine: '哎呀好烫！', weakness: '怕辣椒灼烧（1.5倍真伤）', desc: '第2章首领：厚重护盾分阶段召唤蟑螂' },
+    boss_cat: { id: 'boss_cat', name: '流浪猫女王', hp: 6200, hpMult: 42, shield: 0, speed: 42, gold: 260, radius: 54, flying: false, isElite: true, isBoss: true, color: '#4338CA', accent: '#F472B6', fleeLine: '小鱼干下次再拿！', weakness: '怕冰淇淋冰冻（1.4倍伤）', desc: '第3章首领：跳跃扑晕美食+召唤流浪猫' },
+    boss_fly: { id: 'boss_fly', name: '苍蝇军团长', hp: 8000, hpMult: 44, shield: 0, speed: 38, gold: 320, radius: 54, flying: true, isElite: true, isBoss: true, color: '#1E293B', accent: '#6EE7B7', fleeLine: '空中撤退！', weakness: '怕薯条对空与披萨溅射', desc: '第4章首领：高空越过前排并召唤苍蝇群' },
+    boss_raccoon: { id: 'boss_raccoon', name: '夜宵大盗浣熊', hp: 11000, hpMult: 45, shield: 600, speed: 34, gold: 450, radius: 58, flying: false, isElite: true, isBoss: true, color: '#1E1B4B', accent: '#38BDF8', fleeLine: '这顿夜宵太硬核了！', weakness: '全流派协同集火', desc: '第5章终极首领：偷取金币并高速轮番冲锋' }
   };
 
   var ENEMY_CODEX_KEYS = ['rat', 'ant', 'cockroach', 'fly', 'cat', 'snail', 'spider', 'mosquito', 'beetle', 'bat', 'hedgehog', 'crow'];
   var BOSS_CODEX_KEYS = ['boss_rat', 'boss_cockroach', 'boss_cat', 'boss_fly', 'boss_raccoon'];
 
   var CHAPTER1_LEVELS = [
-    { id: 1, name: '第1关 冰箱初夜', hint: '教学召唤：50金币招伙伴', openSlots: 8, tutorialMode: 'summon', roguelikeThreshold: 999, winText: '冰箱安全，夜宵完好！', failAdvice: '试试多点下方“召唤美食”凑齐火力吧！', waves: [{ delay: 1.0, spawns: [{ type: 'rat', count: 3, interval: 1.4 }] }, { delay: 3.0, spawns: [{ type: 'rat', count: 4, interval: 1.2 }] }, { delay: 3.5, spawns: [{ type: 'rat', count: 5, interval: 1.0 }] }] },
-    { id: 2, name: '第2关 合成之夜', hint: '教学合成：同款变大火力翻倍', openSlots: 8, tutorialMode: 'merge', roguelikeThreshold: 999, presetBoard: [{ row: 0, col: 0, id: 'food_04', level: 1 }, { row: 0, col: 1, id: 'food_01', level: 1 }, { row: 1, col: 1, id: 'food_02', level: 1 }, { row: 1, col: 2, id: 'food_02', level: 1 }], winText: '合成变大，火力全开！', failAdvice: '看到金圈提示时，点“一键合成”或拖拽合并！', waves: [{ delay: 1.2, spawns: [{ type: 'rat', count: 4, interval: 1.2 }] }, { delay: 2.5, spawns: [{ type: 'rat', count: 3, interval: 1.1 }, { type: 'ant', count: 4, interval: 0.7 }] }, { delay: 3.0, spawns: [{ type: 'ant', count: 6, interval: 0.65 }, { type: 'rat', count: 3, interval: 1.1 }] }, { delay: 3.0, spawns: [{ type: 'rat', count: 5, interval: 0.9 }, { type: 'ant', count: 5, interval: 0.6 }] }, { delay: 3.5, spawns: [{ type: 'elite_rat', count: 1, interval: 1.0 }, { type: 'rat', count: 5, interval: 0.9 }] }] },
+    { id: 1, name: '第1关 冰箱初夜', hint: '首召优惠：50金币招伙伴，合成变强守冰箱', openSlots: 8, tutorialMode: 'summon', roguelikeThreshold: 999, presetBoard: [{ slotIdx: 0, id: 'food_01', level: 1 }, { slotIdx: 3, id: 'food_02', level: 1 }], winText: '冰箱安全，夜宵完好！', failAdvice: '首召只需50金币！记得多召唤并合出2级美食哦', waves: [{ delay: 1.5, spawns: [{ type: 'rat', count: 4, interval: 1.5 }] }, { delay: 3.0, spawns: [{ type: 'rat', count: 5, interval: 1.0 }, { type: 'ant', count: 4, interval: 0.7 }] }, { delay: 3.0, spawns: [{ type: 'elite_rat', count: 2, interval: 1.8, cols: [0] }, { type: 'rat', count: 10, interval: 0.45 }, { type: 'ant', count: 5, interval: 0.45 }] }] },
+    { id: 2, name: '第2关 合成之夜', hint: '合出2级火力翻2.2倍，稳挡坦克鼠', openSlots: 8, tutorialMode: 'merge', roguelikeThreshold: 999, presetBoard: [{ slotIdx: 0, id: 'food_04', level: 1 }, { slotIdx: 1, id: 'food_01', level: 1 }, { slotIdx: 3, id: 'food_02', level: 1 }, { slotIdx: 4, id: 'food_02', level: 1 }], winText: '合成变大，火力全开！', failAdvice: '看到金圈提示时，点“一键合成”或拖拽合并！', waves: [{ delay: 1.2, spawns: [{ type: 'rat', count: 5, interval: 1.1 }] }, { delay: 2.5, spawns: [{ type: 'rat', count: 4, interval: 1.0 }, { type: 'ant', count: 6, interval: 0.6 }] }, { delay: 2.8, spawns: [{ type: 'ant', count: 7, interval: 0.55 }, { type: 'rat', count: 5, interval: 0.9 }] }, { delay: 2.8, spawns: [{ type: 'elite_rat', count: 2, interval: 1.6, cols: [0] }, { type: 'rat', count: 7, interval: 0.7 }] }, { delay: 3.0, spawns: [{ type: 'elite_rat', count: 3, interval: 1.5 }, { type: 'rat', count: 8, interval: 0.65 }] }] },
     { id: 3, name: '第3关 流派之夜', hint: '击退触发三选一并解锁2倍速', openSlots: 8, tutorialMode: 'roguelike', roguelikeThreshold: 12, winText: '流派成型，夜宵稳稳守住！', failAdvice: '触发三选一时优先选攻速或暴击强化！', waves: [{ delay: 1.0, spawns: [{ type: 'rat', count: 4, interval: 1.0 }] }, { delay: 2.5, spawns: [{ type: 'ant', count: 6, interval: 0.6 }] }, { delay: 2.8, spawns: [{ type: 'rat', count: 5, interval: 0.9 }, { type: 'ant', count: 4, interval: 0.65 }] }, { delay: 3.0, spawns: [{ type: 'rat', count: 6, interval: 0.85 }] }, { delay: 3.5, spawns: [{ type: 'elite_rat', count: 1, interval: 1.0 }, { type: 'ant', count: 6, interval: 0.6 }] }] },
     { id: 4, name: '第4关 蚂蚁排队', hint: '蚂蚁数量翻倍，快攻清群', openSlots: 8, roguelikeThreshold: 25, winText: '蚂蚁大军全数退散！', failAdvice: '蚂蚁跑得快，优先合成薯条射手清理！', waves: [{ delay: 1.0, spawns: [{ type: 'ant', count: 7, interval: 0.55 }] }, { delay: 2.5, spawns: [{ type: 'ant', count: 8, interval: 0.5 }, { type: 'rat', count: 3, interval: 1.0 }] }, { delay: 2.5, spawns: [{ type: 'ant', count: 10, interval: 0.48 }] }, { delay: 3.0, spawns: [{ type: 'rat', count: 6, interval: 0.8 }, { type: 'ant', count: 6, interval: 0.5 }] }, { delay: 3.5, spawns: [{ type: 'elite_rat', count: 1, interval: 1.0 }, { type: 'ant', count: 9, interval: 0.45 }] }] },
     { id: 5, name: '第5关 奶酪争夺', hint: '精英老鼠带护盾，集中合成', openSlots: 8, roguelikeThreshold: 25, winText: '护盾碎了一地，奶酪保住了！', failAdvice: '精英奶酪鼠护盾较厚，多合成高星汉堡队长！', waves: [{ delay: 1.0, spawns: [{ type: 'rat', count: 5, interval: 0.95 }] }, { delay: 2.5, spawns: [{ type: 'elite_rat', count: 1, interval: 1.0 }, { type: 'rat', count: 4, interval: 0.9 }] }, { delay: 3.0, spawns: [{ type: 'ant', count: 8, interval: 0.5 }, { type: 'rat', count: 4, interval: 0.9 }] }, { delay: 3.0, spawns: [{ type: 'elite_rat', count: 2, interval: 2.2 }, { type: 'rat', count: 5, interval: 0.85 }] }, { delay: 3.5, spawns: [{ type: 'elite_rat', count: 2, interval: 1.8 }, { type: 'ant', count: 8, interval: 0.5 }] }] },
@@ -563,7 +755,7 @@
 
   var ROGUELIKE_POOL = [
     { id: 'rg_spicy_team', category: 'spicy', name: '热辣浇头', desc: '全队普攻附带每秒6点灼烧（叠3层）', rarity: 'rare', isAttackBuff: true, effect: { teamBurnDps: 6 } },
-    { id: 'rg_spicy_boost', category: 'spicy', name: '特辣猛火', desc: '灼烧伤害提升 +35%，持续时间 +2秒', rarity: 'epic', isAttackBuff: true, effect: { burnBonusPct: 0.35, burnDurationBonus: 2 } },
+    { id: 'rg_spicy_boost', category: 'spicy', name: '特辣猛火', desc: '灼烧伤害提升 +35%，持续时间 +2秒', rarity: 'epic', isAttackBuff: true, requiresBurn: true, effect: { burnBonusPct: 0.35, burnDurationBonus: 2 } },
     { id: 'rg_freeze_slow', category: 'freeze', name: '加冰去糖', desc: '减速效果提升 +20%，持续 +1秒', rarity: 'common', isAttackBuff: false, effect: { slowBonusPct: 0.2, slowDurationBonus: 1 } },
     { id: 'rg_freeze_chance', category: 'freeze', name: '急冻冰镇', desc: '全队攻击有 +15% 概率冰冻敌人1秒', rarity: 'epic', isAttackBuff: false, effect: { freezeChanceBonus: 0.15 } },
     { id: 'rg_crit_rate', category: 'crit', name: '精准点穴', desc: '全队暴击率 +10%，暴击伤害 +50%', rarity: 'rare', isAttackBuff: true, effect: { critChanceBonus: 0.1, critDmgBonus: 0.5 } },
@@ -574,17 +766,17 @@
     { id: 'rg_gen_aspd', category: 'general', name: '极速出餐', desc: '全队攻击速度 +15%', rarity: 'common', isAttackBuff: true, effect: { teamAspdBonus: 0.15 } },
     { id: 'rg_gen_spatula', category: 'general', name: '铁锅神手', desc: '大厨锅铲冷却 -30%，并立即刷新冷却', rarity: 'rare', isAttackBuff: false, effect: { spatulaCdReduce: 0.3, resetSpatula: true } },
     { id: 'rg_gen_upgrade', category: 'general', name: '主厨特调', desc: '随机 1 名场上美食免费升 1 级（最高5级）', rarity: 'legendary', isAttackBuff: false, effect: { freeUpgradeOne: true } },
-    { id: 'rg_chili_wide', category: 'spicy', name: '烈焰加宽', desc: '辣椒火焰柱宽度 +50%，喷火时间 +1.5秒', rarity: 'epic', isAttackBuff: true, effect: { flameWidthBonus: 0.5, flameDurBonus: 1.5 } },
-    { id: 'rg_baozi_extra', category: 'general', name: '蒸笼加倍', desc: '包子肉盾每次多召唤 +1 个小笼包小弟', rarity: 'rare', isAttackBuff: false, effect: { extraMinions: 1 } },
-    { id: 'rg_milktea_laser', category: 'freeze', name: '高压奶茶光束', desc: '奶茶法师发射贯穿全列粗壮激光，伤害 +30%', rarity: 'epic', isAttackBuff: true, effect: { milkteaLaser: true, teamAtkBonus: 0.08 } },
-    { id: 'rg_pizza_giant', category: 'crit', name: '巨无霸飞盘', desc: '披萨飞盘体积 +45%，怪群弹跳次数 +3 次', rarity: 'legendary', isAttackBuff: true, effect: { pizzaSizeBonus: 0.45, pizzaBounceBonus: 3 } }
+    { id: 'rg_chili_wide', category: 'spicy', name: '烈焰加宽', desc: '辣椒火焰柱宽度 +50%，喷火时间 +1.5秒', rarity: 'epic', isAttackBuff: true, requiresFood: 'food_05', effect: { flameWidthBonus: 0.5, flameDurBonus: 1.5 } },
+    { id: 'rg_baozi_extra', category: 'general', name: '蒸笼加倍', desc: '包子肉盾每次多召唤 +1 个小笼包小弟', rarity: 'rare', isAttackBuff: false, requiresFood: 'food_04', effect: { extraMinions: 1 } },
+    { id: 'rg_milktea_laser', category: 'freeze', name: '高压奶茶光束', desc: '奶茶法师发射贯穿全列粗壮激光，伤害 +30%', rarity: 'epic', isAttackBuff: true, requiresFood: 'food_03', effect: { milkteaLaser: true, teamAtkBonus: 0.08 } },
+    { id: 'rg_pizza_giant', category: 'crit', name: '巨无霸飞盘', desc: '披萨飞盘体积 +45%，怪群弹跳次数 +3 次', rarity: 'legendary', isAttackBuff: true, requiresFood: 'food_07', effect: { pizzaSizeBonus: 0.45, pizzaBounceBonus: 3 } }
   ];
 
   function getFoodAtk(foodId, level) {
     var cfg = FOODS[foodId];
     if (!cfg) return 10;
     var lv = Math.max(1, Math.min(5, level || 1));
-    return Math.round(cfg.baseAtk * Math.pow(2, lv - 1));
+    return Math.round(cfg.baseAtk * (MERGE_ATK_MULTS[lv - 1] || Math.pow(2, lv - 1)));
   }
 
   function getFoodAspd(foodId, level) {
@@ -620,6 +812,10 @@
     RARITY_STYLES: RARITY_STYLES,
     CATEGORY_META: CATEGORY_META,
     ROGUELIKE_POOL: ROGUELIKE_POOL,
+    SUMMON_ECONOMY: SUMMON_ECONOMY,
+    getSummonCostByCount: getSummonCostByCount,
+    MERGE_ATK_MULTS: MERGE_ATK_MULTS,
+    getLevelNormalHp: getLevelNormalHp,
     getFoodAtk: getFoodAtk,
     getFoodAspd: getFoodAspd
   };

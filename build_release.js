@@ -5,7 +5,7 @@ var path = require('path');
 
 var ROOT = __dirname;
 var DIST_DIR = path.join(ROOT, 'dist');
-var FIRST_PKG_LIMIT = 3.6 * 1024 * 1024; // 3.6MB safety threshold (< 4MB)
+var FIRST_PKG_LIMIT = 3.5 * 1024 * 1024; // 3.5MB safety threshold (< 3.6MB)
 var IMG_EXT_RE = /\.(png|jpg|jpeg|webp)$/i;
 
 function rmDirSync(dirPath) {
@@ -30,7 +30,7 @@ function scanAndSyncAssets() {
   var avail = {};
   var foundFiles = [];
 
-  ['bg', 'foods', 'enemies'].forEach(function (group) {
+  ['bg', 'foods', 'enemies', 'ui'].forEach(function (group) {
     var dir = path.join(ROOT, 'assets', group);
     if (!fs.existsSync(dir)) return;
     fs.readdirSync(dir).forEach(function (file) {
@@ -43,6 +43,13 @@ function scanAndSyncAssets() {
         manifest[group][base] = rel;
         avail[group + ':' + base] = rel;
         foundFiles.push({ group: group, key: base, rel: rel, size: size });
+        if (size > 500 * 1024) {
+          console.warn('[assets] WARNING: ' + rel + ' is ' + (size / 1024).toFixed(1) + ' KB (>500 KB), consider compressing.');
+        }
+      } else if (group === 'foods' && manifest.foodEvolutions && Object.prototype.hasOwnProperty.call(manifest.foodEvolutions, base)) {
+        manifest.foodEvolutions[base] = rel;
+        avail['foodEvolutions:' + base] = rel;
+        foundFiles.push({ group: 'foodEvolutions', key: base, rel: rel, size: size });
         if (size > 500 * 1024) {
           console.warn('[assets] WARNING: ' + rel + ' is ' + (size / 1024).toFixed(1) + ' KB (>500 KB), consider compressing.');
         }
@@ -144,6 +151,9 @@ function buildTarget(targetName, platformConst, projectConfigFile) {
     var content = fs.readFileSync(path.join(ROOT, 'js', file), 'utf8');
     if (file === 'config.js') {
       content = content.replace("PLATFORM: 'AUTO'", "PLATFORM: '" + platformConst + "'");
+    }
+    if (file === 'main.js') {
+      content = content.replace(/\/\* DEBUG_STRIP_START \*\/[\s\S]*?\/\* DEBUG_STRIP_END \*\//g, '');
     }
     fs.writeFileSync(path.join(outDir, 'js', file), content, 'utf8');
   });

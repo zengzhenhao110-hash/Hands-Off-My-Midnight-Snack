@@ -30,13 +30,28 @@ function build() {
   if (relMod && typeof relMod.scanAndSyncAssets === 'function') {
     relMod.scanAndSyncAssets();
   }
+  var cfgPath = path.join(ROOT, 'js/config.js');
+  delete require.cache[require.resolve(cfgPath)];
+  var cfg = require(cfgPath);
+  var avail = cfg.AvailableExternalAssets || {};
+  var inlineAssets = {};
+  Object.keys(avail).forEach(function (fullKey) {
+    var rel = avail[fullKey];
+    var absImg = path.join(ROOT, rel);
+    if (fs.existsSync(absImg)) {
+      var ext = path.extname(absImg).toLowerCase().replace('.', '');
+      var mime = ext === 'jpg' ? 'jpeg' : ext;
+      inlineAssets[fullKey] = 'data:image/' + mime + ';base64,' + fs.readFileSync(absImg).toString('base64');
+    }
+  });
   var html = fs.readFileSync(PREVIEW_HTML, 'utf8');
 
-  var inlineBlocks = MODULE_ORDER.map(function (relPath) {
+  var inlineAssetScript = '  <!-- inline: external assets base64 -->\n  <script>\n    window.__INLINE_ASSET_DATA__ = ' + JSON.stringify(inlineAssets) + ';\n  </script>';
+  var inlineBlocks = [inlineAssetScript].concat(MODULE_ORDER.map(function (relPath) {
     var abs = path.join(ROOT, relPath);
     var code = fs.readFileSync(abs, 'utf8');
     return '  <!-- inline: ' + relPath + ' -->\n  <script>\n' + escapeInlineScript(code) + '\n  </script>';
-  }).join('\n');
+  })).join('\n');
 
   var scriptBlockRegex = /(?:[ \t]*<script\s+src="js\/[^"]+"\s*><\/script>\s*\r?\n?)+/;
   if (!scriptBlockRegex.test(html)) {

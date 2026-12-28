@@ -60,6 +60,14 @@
     if (state.pauseOpen) this._renderPauseModal(ctx, state);
     if (state.mockAd && state.mockAd.active) this._renderMockAdModal(ctx, state.mockAd);
 
+    if (state.toast && state.toast.timer > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, state.toast.timer * 3);
+      Art.fillRoundRect(ctx, 85, 138, 580, 62, 20, 'rgba(30, 15, 8, 0.94)', state.toast.color || '#FACC15', 3.5);
+      Art.drawStrokedText(ctx, state.toast.text, 375, 169, 'bold 23px sans-serif', state.toast.color || '#FEF08A', TEXT_STROKE, 3.5);
+      ctx.restore();
+    }
+
     var insets = NS.Platform ? NS.Platform.getSafeInsets() : { simulated: false };
     if (insets && insets.simulated) {
       Art.fillRoundRect(ctx, insets.capsuleLeft, insets.top, insets.capsuleWidth, insets.capsuleHeight, 26, 'rgba(15, 23, 42, 0.72)', '#94A3B8', 2.5);
@@ -103,18 +111,24 @@
     Art.drawCandyButton(ctx, 620, safeTop, 110, 58, { label: '设置', font: 'bold 22px sans-serif', topColor: '#F8FAFC', botColor: '#CBD5E1', bevelColor: '#64748B', textColor: '#4A2C1D', pressed: this.isPressed('btn_settings') });
     this.addHit('btn_settings', 620, safeTop, 110, 58);
 
-    // Title sign
+    // Title sign (external commercial logo if loaded, fallback vector)
     var titleY = Math.max(116, safeTop + 84);
-    Art.fillRoundRect(ctx, 85, titleY, 580, 170, 28, '#FEF08A', OUTLINE, 6);
-    Art.fillRoundRect(ctx, 98, titleY + 10, 554, 150, 22, '#FFFBEB', '#F59E0B', 3);
-    Art.drawStrokedText(ctx, '别动我的夜宵', 375, titleY + 68, 'bold 60px sans-serif', '#F97316', TEXT_STROKE, 8);
-    Art.drawStrokedText(ctx, '深夜厨房 · 美食军团守卫战', 375, titleY + 128, 'bold 24px sans-serif', '#FFFBEB', TEXT_STROKE, 4.5);
+    if (!Art.drawLogoTitle || !Art.drawLogoTitle(ctx, 375, titleY + 84, 580, 195, this.time)) {
+      Art.fillRoundRect(ctx, 85, titleY, 580, 170, 28, '#FEF08A', OUTLINE, 6);
+      Art.fillRoundRect(ctx, 98, titleY + 10, 554, 150, 22, '#FFFBEB', '#F59E0B', 3);
+      Art.drawStrokedText(ctx, '别动我的夜宵', 375, titleY + 68, 'bold 60px sans-serif', '#F97316', TEXT_STROKE, 8);
+      Art.drawStrokedText(ctx, '深夜厨房 · 美食军团守卫战', 375, titleY + 128, 'bold 24px sans-serif', '#FFFBEB', TEXT_STROKE, 4.5);
+    }
 
-    // Hero dynamic Captain Burger & peeking rat
-    Art.drawFoodUnit(ctx, 'food_01', 350, 495, 2.35, 5, this.time, false, false);
-    Art.drawFoodUnit(ctx, 'food_02', 170, 540, 1.55, 3, this.time + 0.8, false, false);
-    Art.drawFoodUnit(ctx, 'food_03', 535, 540, 1.55, 3, this.time + 1.6, false, false);
-    Art.drawEnemy(ctx, { id: 'rat', x: 635, y: 615, radius: 26, walkPhase: this.time * 5, hp: 30, maxHp: 30, shield: 0, carryingSnackIdx: -1 }, this.time);
+    // Hero dynamic Captain Burger & peeking greedy cat mascot (clean Lv1 hero art)
+    Art.drawFoodUnit(ctx, 'food_01', 350, 495, 2.35, 1, this.time, false, false);
+    Art.drawFoodUnit(ctx, 'food_02', 165, 540, 1.55, 1, this.time + 0.8, false, false);
+    Art.drawFoodUnit(ctx, 'food_03', 530, 540, 1.55, 1, this.time + 1.6, false, false);
+    if (Art.drawGreedyCatMascot) {
+      Art.drawGreedyCatMascot(ctx, 636, 610, 1.05, this.time);
+    } else {
+      Art.drawEnemy(ctx, { id: 'rat', x: 635, y: 615, radius: 26, walkPhase: this.time * 5, hp: 30, maxHp: 30, shield: 0, carryingSnackIdx: -1 }, this.time);
+    }
 
     var titleStr = save.achievements.equippedTitle ? ('【' + save.achievements.equippedTitle + '】') : '';
     Art.drawStrokedText(ctx, titleStr + ' “夜宵在，我在！老鼠退散！”', 375, 678, 'bold 26px sans-serif', '#FEF08A', TEXT_STROKE, 5);
@@ -187,10 +201,12 @@
     var ch = state.selectedChapter || 1;
     var save = state.save;
 
+    var insets = NS.Platform ? NS.Platform.getSafeInsets() : { capsuleBottom: 0, capsuleLeft: 750 };
+    var hasCap = insets.capsuleBottom > 0;
     ctx.fillStyle = '#FFFBEB';
     ctx.fillRect(0, 0, W, H);
     Art.fillRoundRect(ctx, 0, 0, W, 112, 0, Config.CHAPTERS[ch - 1].themeColor, OUTLINE, 4);
-    Art.drawStrokedText(ctx, Config.CHAPTERS[ch - 1].name, 415, 58, 'bold 32px sans-serif', '#FFFFFF', TEXT_STROKE, 5);
+    Art.drawStrokedText(ctx, Config.CHAPTERS[ch - 1].name, hasCap ? 335 : 415, 58, hasCap ? 'bold 28px sans-serif' : 'bold 32px sans-serif', '#FFFFFF', TEXT_STROKE, 5);
     Art.drawCandyButton(ctx, 20, 26, 116, 58, { label: '← 返回', font: 'bold 22px sans-serif', topColor: '#FFFFFF', botColor: '#E2E8F0', bevelColor: '#94A3B8', textColor: '#4A2C1D', pressed: this.isPressed('btn_back_home') });
     this.addHit('btn_back_home', 20, 26, 116, 58);
 
@@ -267,77 +283,146 @@
     var tab = state.codexTab || 'foods';
     var save = state.save;
 
-    ctx.fillStyle = '#FFFBEB';
-    ctx.fillRect(0, 0, W, H);
-    Art.fillRoundRect(ctx, 0, 0, W, 112, 0, '#F59E0B', OUTLINE, 4);
-    Art.drawStrokedText(ctx, '深夜美食图鉴', 355, 58, 'bold 34px sans-serif', '#FFFFFF', TEXT_STROKE, 5);
-    Art.drawCandyButton(ctx, 20, 26, 116, 58, { label: '← 返回', font: 'bold 22px sans-serif', topColor: '#FFFFFF', botColor: '#E2E8F0', bevelColor: '#94A3B8', textColor: '#4A2C1D' });
-    this.addHit('btn_back_home', 20, 26, 116, 58);
+    var insets = NS.Platform ? NS.Platform.getSafeInsets() : { capsuleBottom: 0, capsuleLeft: 750 };
+    var hasCap = insets.capsuleBottom > 0;
     var codexDots = NS.Storage ? NS.Storage.getRedDots().codex : false;
+
+    ctx.fillStyle = '#FEF3C7';
+    ctx.fillRect(0, 0, W, H);
+    Art.fillRoundRect(ctx, 0, 0, W, 108, 0, '#D97706', OUTLINE, 4);
+    Art.drawCandyButton(ctx, 20, 24, 110, 56, { label: '← 返回', font: 'bold 22px sans-serif', topColor: '#FFFFFF', botColor: '#E2E8F0', bevelColor: '#94A3B8', textColor: '#4A2C1D', lightStyle: true });
+    this.addHit('btn_back_home', 20, 24, 110, 56);
+    var titleX = hasCap ? (codexDots ? 258 : 330) : (codexDots ? 345 : 395);
+    var titleFont = hasCap ? 'bold 26px sans-serif' : 'bold 34px sans-serif';
+    Art.drawStrokedText(ctx, '深夜美食养成架', titleX, 54, titleFont, '#FFFFFF', TEXT_STROKE, 4.5);
     if (codexDots) {
-      Art.drawCandyButton(ctx, 560, 26, 166, 58, { label: '一键领取', font: 'bold 21px sans-serif', topColor: '#4ADE80', botColor: '#16A34A', bevelColor: '#14532D' });
-      this.addHit('btn_codex_claim_all', 560, 26, 166, 58);
+      var claimW = 148;
+      var claimX = hasCap ? Math.min(560, insets.capsuleLeft - claimW - 14) : 574;
+      Art.drawCandyButton(ctx, claimX, 24, claimW, 56, { label: '一键领取', font: 'bold 20px sans-serif', topColor: '#4ADE80', botColor: '#16A34A', bevelColor: '#14532D' });
+      this.addHit('btn_codex_claim_all', claimX, 24, claimW, 56);
     }
 
-    var tabs = [{ k: 'foods', l: '美食 (12)' }, { k: 'enemies', l: '敌人 (12)' }, { k: 'bosses', l: '首领 (5)' }];
+    var tabs = [{ k: 'foods', l: '美食军团 (12)' }, { k: 'enemies', l: '偷吃敌人 (12)' }, { k: 'bosses', l: '章节首领 (5)' }];
     for (var i = 0; i < tabs.length; i++) {
       var act = tab === tabs[i].k;
-      Art.drawCandyButton(ctx, 30 + i * 235, 128, 220, 58, {
-        label: tabs[i].l, font: 'bold 22px sans-serif',
-        topColor: act ? '#F97316' : '#E2E8F0', botColor: act ? '#EA580C' : '#CBD5E1', bevelColor: '#7C2D12',
-        textColor: act ? '#FFFFFF' : '#4A2C1D'
+      Art.drawCandyButton(ctx, 30 + i * 235, 120, 220, 52, {
+        label: tabs[i].l, font: 'bold 21px sans-serif',
+        topColor: act ? '#F97316' : '#FFFFFF', botColor: act ? '#EA580C' : '#E2E8F0', bevelColor: '#7C2D12',
+        textColor: act ? '#FFFFFF' : '#4A2C1D', lightStyle: !act
       });
-      this.addHit('btn_codex_tab', 30 + i * 235, 128, 220, 58, tabs[i].k);
+      this.addHit('btn_codex_tab', 30 + i * 235, 120, 220, 52, tabs[i].k);
     }
 
     var keys = tab === 'foods' ? Object.keys(Config.FOODS) : (tab === 'enemies' ? Config.ENEMY_CODEX_KEYS : Config.BOSS_CODEX_KEYS);
     var selKey = state.codexSelected || keys[0];
     if (keys.indexOf(selKey) === -1) selKey = keys[0];
 
+    var gridTopY = 210;
+    var rowStep = 180;
+
+    if (tab === 'foods') {
+      // Concept-art Chef Mascot + Chalkboard + Blue Countertop above wooden shelves
+      Art.fillRoundRect(ctx, 20, 184, W - 40, 188, 22, '#FDE68A', OUTLINE, 3.5);
+      var critBonusPct = NS.Storage && NS.Storage.getMetaCritDmgBonus ? Math.round(NS.Storage.getMetaCritDmgBonus() * 100) : 6;
+      if (Art.drawChalkboard) Art.drawChalkboard(ctx, 44, 212, 160, 118, '暴击伤害', '+' + critBonusPct + '%');
+      if (Art.drawChefMascot) Art.drawChefMascot(ctx, 366, 268, this.time);
+      Art.fillRoundRect(ctx, 186, 326, 360, 44, 10, '#3B82F6', OUTLINE, 3);
+      Art.fillRoundRect(ctx, 196, 330, 340, 10, 4, '#60A5FA', null, 0);
+      Art.drawStrokedText(ctx, '✨ 永久暴伤 +' + critBonusPct + '% · 已收录 ' + save.unlockedFoods.length + '/12', 366, 352, 'bold 17px sans-serif', '#FFFBEB', '#1E3A8A', 2.5);
+      if (Art.drawSpeechBubble) Art.drawSpeechBubble(ctx, 578, 226, '升级美食永久加暴伤！', 1);
+
+      gridTopY = 392;
+      rowStep = 166;
+      if (!Art.drawWoodShelfBackdrop || !Art.drawWoodShelfBackdrop(ctx, 18, gridTopY - 12, W - 36, rowStep * 3 + 14)) {
+        for (var sr = 0; sr < 3; sr++) {
+          if (Art.drawWoodShelfTier) Art.drawWoodShelfTier(ctx, 18, gridTopY + sr * rowStep + 106, W - 36, 30);
+        }
+      }
+    }
+
     for (var idx = 0; idx < keys.length; idx++) {
       var k = keys[idx];
       var col = idx % 4, row = Math.floor(idx / 4);
-      var x = 28 + col * 176, y = 210 + row * 180;
+      var x = 28 + col * 176, y = gridTopY + row * rowStep;
       var unlocked = tab === 'foods' ? save.unlockedFoods.indexOf(k) !== -1 : (tab === 'enemies' ? save.seenEnemies.indexOf(k) !== -1 : save.seenBosses.indexOf(k) !== -1);
       var isSel = k === selKey;
 
-      Art.fillRoundRect(ctx, x, y, 162, 164, 18, isSel ? '#FEF3C7' : '#FFFFFF', isSel ? '#F97316' : OUTLINE, isSel ? 5 : 3.5);
-      if (unlocked) {
-        if (tab === 'foods') Art.drawFoodUnit(ctx, k, x + 81, y + 72, 1.05, 1, this.time, false, false);
-        else Art.drawEnemy(ctx, { id: k, x: x + 81, y: y + 72, radius: tab === 'bosses' ? 36 : 26, walkPhase: this.time * 3, flying: Config.ENEMIES[k].flying, isBoss: tab === 'bosses', hp: 100, maxHp: 100, shield: 0, carryingSnackIdx: -1 }, this.time);
-        var nm = tab === 'foods' ? Config.FOODS[k].shortName : Config.ENEMIES[k].name;
-        Art.drawStrokedText(ctx, nm, x + 81, y + 136, 'bold 20px sans-serif', '#4A2C1D', null, 0);
+      if (tab === 'foods') {
+        if (isSel) Art.fillRoundRect(ctx, x + 4, y - 4, 154, 142, 18, 'rgba(250, 204, 21, 0.25)', '#FACC15', 4);
+        if (Art.drawCeramicBowl) Art.drawCeramicBowl(ctx, x + 81, y + 88, 1.1);
+        if (unlocked) {
+          var mLv = NS.Storage && NS.Storage.getFoodMetaLevel ? NS.Storage.getFoodMetaLevel(k) : 1;
+          Art.drawFoodUnit(ctx, k, x + 81, y + 60, 1.02, Math.min(5, mLv), this.time, false, false);
+          Art.fillRoundRect(ctx, x + 12, y + 108, 138, 30, 10, '#4A2C1D', isSel ? '#FACC15' : '#92400E', 2.5);
+          Art.drawStrokedText(ctx, mLv + '  ' + Config.FOODS[k].shortName, x + 81, y + 123, 'bold 17px sans-serif', '#FEF3C7', null, 0);
+        } else {
+          Art.drawStrokedText(ctx, '🔒', x + 81, y + 58, 'bold 34px sans-serif', '#78716C', null, 0);
+          Art.fillRoundRect(ctx, x + 18, y + 108, 126, 30, 10, '#57534E', '#292524', 2);
+          Art.drawStrokedText(ctx, '未解锁', x + 81, y + 123, 'bold 16px sans-serif', '#E7E5E4', null, 0);
+        }
+        this.addHit('btn_codex_pick', x, y, 162, 142, k);
       } else {
-        Art.drawStrokedText(ctx, '?', x + 81, y + 70, 'bold 46px sans-serif', '#9CA3AF', null, 0);
-        Art.drawStrokedText(ctx, '未解锁', x + 81, y + 136, 'bold 18px sans-serif', '#9CA3AF', null, 0);
+        Art.fillRoundRect(ctx, x, y, 162, 164, 18, isSel ? '#FEF3C7' : '#FFFFFF', isSel ? '#F97316' : OUTLINE, isSel ? 5 : 3.5);
+        if (unlocked) {
+          Art.drawEnemy(ctx, { id: k, x: x + 81, y: y + 72, radius: tab === 'bosses' ? 36 : 26, walkPhase: this.time * 3, flying: Config.ENEMIES[k].flying, isBoss: tab === 'bosses', hp: 100, maxHp: 100, shield: 0, carryingSnackIdx: -1 }, this.time);
+          Art.drawStrokedText(ctx, Config.ENEMIES[k].name, x + 81, y + 136, 'bold 20px sans-serif', '#4A2C1D', null, 0);
+        } else {
+          Art.drawStrokedText(ctx, '?', x + 81, y + 70, 'bold 46px sans-serif', '#9CA3AF', null, 0);
+          Art.drawStrokedText(ctx, '未解锁', x + 81, y + 136, 'bold 18px sans-serif', '#9CA3AF', null, 0);
+        }
+        this.addHit('btn_codex_pick', x, y, 162, 164, k);
       }
-      this.addHit('btn_codex_pick', x, y, 162, 164, k);
     }
 
     // Detail card
     var info = tab === 'foods' ? Config.FOODS[selKey] : Config.ENEMIES[selKey];
     var selUnlocked = tab === 'foods' ? save.unlockedFoods.indexOf(selKey) !== -1 : (tab === 'enemies' ? save.seenEnemies.indexOf(selKey) !== -1 : save.seenBosses.indexOf(selKey) !== -1);
-    Art.fillRoundRect(ctx, 28, 860, 694, 420, 26, '#FFFFFF', OUTLINE, 5);
+    var cardY = tab === 'foods' ? 916 : 860;
+    var cardH = tab === 'foods' ? 386 : 420;
+    Art.fillRoundRect(ctx, 28, cardY, 694, cardH, 26, '#FFFFFF', OUTLINE, 5);
     if (info && selUnlocked) {
-      Art.drawStrokedText(ctx, info.name + (info.role ? (' · ' + info.role) : ''), 375, 916, 'bold 30px sans-serif', '#EA580C', null, 0);
+      var curMetaLv = tab === 'foods' && NS.Storage && NS.Storage.getFoodMetaLevel ? NS.Storage.getFoodMetaLevel(selKey) : 1;
+      Art.drawStrokedText(ctx, info.name + (tab === 'foods' ? (' Lv.' + curMetaLv + ' · ' + info.role) : ''), 375, cardY + 48, 'bold 28px sans-serif', '#EA580C', null, 0);
       var sub1 = tab === 'foods' ? ('性格：' + info.personality + ' | 1级攻' + info.baseAtk + ' 攻速' + info.baseAspd) : ('说明：' + info.desc);
       var sub2 = tab === 'foods' ? ('技能：' + info.skillDesc) : ('克制：' + info.weakness);
-      var sub3 = tab === 'foods' ? ('台词：“' + info.lines[0] + '”') : ('掉落金币：' + info.gold);
-      Art.drawWrappedText(ctx, sub1, 375, 976, 630, 28, 'bold 21px sans-serif', '#4A2C1D');
-      Art.drawWrappedText(ctx, sub2, 375, 1038, 630, 28, 'bold 21px sans-serif', '#0369A1');
-      Art.drawStrokedText(ctx, sub3, 375, 1100, 'bold 22px sans-serif', '#B45309', null, 0);
+      var sub3 = tab === 'foods' ? ('台词：“' + info.lines[0] + '” | 拥有食材：🥩 ' + save.totalIngredients) : ('掉落金币：' + info.gold);
+      Art.drawWrappedText(ctx, sub1, 375, cardY + 104, 630, 28, 'bold 20px sans-serif', '#4A2C1D');
+      Art.drawWrappedText(ctx, sub2, 375, cardY + 162, 630, 28, 'bold 20px sans-serif', '#0369A1');
+      Art.drawStrokedText(ctx, sub3, 375, cardY + 220, 'bold 21px sans-serif', '#B45309', null, 0);
 
       var claimed = save.codexClaimed[tab + ':' + selKey];
-      Art.drawCandyButton(ctx, 205, 1164, 340, 76, {
-        label: claimed ? '已领图鉴奖励' : '领取解锁奖励 (+40币)',
-        font: 'bold 24px sans-serif',
-        topColor: claimed ? '#9CA3AF' : '#4ADE80',
-        botColor: claimed ? '#6B7280' : '#16A34A',
-        bevelColor: '#14532D'
-      });
-      if (!claimed) this.addHit('btn_codex_claim', 205, 1164, 340, 76, { group: tab, id: selKey });
+      if (tab === 'foods') {
+        var upCost = curMetaLv * 5;
+        var canUp = curMetaLv < 10 && save.totalIngredients >= upCost;
+        Art.drawCandyButton(ctx, 64, cardY + 278, 290, 74, {
+          label: curMetaLv >= 10 ? '已满级' : ('食材升级 (-' + upCost + '🥩)'),
+          font: 'bold 22px sans-serif',
+          topColor: canUp ? '#FBBF24' : '#9CA3AF',
+          botColor: canUp ? '#D97706' : '#6B7280',
+          bevelColor: '#78350F'
+        });
+        if (curMetaLv < 10) this.addHit('btn_codex_upgrade', 64, cardY + 278, 290, 74, selKey);
+
+        Art.drawCandyButton(ctx, 394, cardY + 278, 290, 74, {
+          label: claimed ? '已领图鉴奖励' : '领图鉴奖励 (+40币)',
+          font: 'bold 22px sans-serif',
+          topColor: claimed ? '#9CA3AF' : '#4ADE80',
+          botColor: claimed ? '#6B7280' : '#16A34A',
+          bevelColor: '#14532D'
+        });
+        if (!claimed) this.addHit('btn_codex_claim', 394, cardY + 278, 290, 74, { group: tab, id: selKey });
+      } else {
+        Art.drawCandyButton(ctx, 205, cardY + 304, 340, 76, {
+          label: claimed ? '已领图鉴奖励' : '领取解锁奖励 (+40币)',
+          font: 'bold 24px sans-serif',
+          topColor: claimed ? '#9CA3AF' : '#4ADE80',
+          botColor: claimed ? '#6B7280' : '#16A34A',
+          bevelColor: '#14532D'
+        });
+        if (!claimed) this.addHit('btn_codex_claim', 205, cardY + 304, 340, 76, { group: tab, id: selKey });
+      }
     } else {
-      Art.drawStrokedText(ctx, '通关对应章节或击败敌人即可解锁图鉴！', 375, 1060, 'bold 26px sans-serif', '#6B7280', null, 0);
+      Art.drawStrokedText(ctx, '通关对应章节或击败敌人即可解锁图鉴！', 375, cardY + 190, 'bold 26px sans-serif', '#6B7280', null, 0);
     }
   };
 
@@ -347,9 +432,11 @@
     var stars = NS.Storage.getTotalStars();
     var bonusPct = Math.round(NS.Storage.getGlobalDecorAtkBonus() * 100);
 
+    var insets = NS.Platform ? NS.Platform.getSafeInsets() : { capsuleBottom: 0 };
+    var hasCap = insets.capsuleBottom > 0;
     ctx.fillStyle = '#FFFBEB'; ctx.fillRect(0, 0, W, H);
     Art.fillRoundRect(ctx, 0, 0, W, 112, 0, '#EC4899', OUTLINE, 4);
-    Art.drawStrokedText(ctx, '厨房温馨装修', 400, 58, 'bold 34px sans-serif', '#FFFFFF', TEXT_STROKE, 5);
+    Art.drawStrokedText(ctx, '厨房温馨装修', hasCap ? 335 : 400, 58, hasCap ? 'bold 30px sans-serif' : 'bold 34px sans-serif', '#FFFFFF', TEXT_STROKE, 5);
     Art.drawCandyButton(ctx, 20, 26, 116, 58, { label: '← 返回', font: 'bold 22px sans-serif', topColor: '#FFFFFF', botColor: '#E2E8F0', bevelColor: '#94A3B8', textColor: '#4A2C1D' });
     this.addHit('btn_back_home', 20, 26, 116, 58);
 
@@ -384,9 +471,11 @@
     var save = state.save;
     var dCfg = Config.getDailyChallengeConfig();
 
+    var insets = NS.Platform ? NS.Platform.getSafeInsets() : { capsuleBottom: 0 };
+    var hasCap = insets.capsuleBottom > 0;
     ctx.fillStyle = '#FFFBEB'; ctx.fillRect(0, 0, W, H);
     Art.fillRoundRect(ctx, 0, 0, W, 112, 0, '#10B981', OUTLINE, 4);
-    Art.drawStrokedText(ctx, '每日菜单挑战', 400, 58, 'bold 34px sans-serif', '#FFFFFF', TEXT_STROKE, 5);
+    Art.drawStrokedText(ctx, '每日菜单挑战', hasCap ? 335 : 400, 58, hasCap ? 'bold 30px sans-serif' : 'bold 34px sans-serif', '#FFFFFF', TEXT_STROKE, 5);
     Art.drawCandyButton(ctx, 20, 26, 116, 58, { label: '← 返回', font: 'bold 22px sans-serif', topColor: '#FFFFFF', botColor: '#E2E8F0', bevelColor: '#94A3B8', textColor: '#4A2C1D' });
     this.addHit('btn_back_home', 20, 26, 116, 58);
 
@@ -419,19 +508,28 @@
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
     var list = NS.Platform.getFriendRankList(state.save);
 
+    var insets = NS.Platform ? NS.Platform.getSafeInsets() : { capsuleBottom: 0 };
+    var hasCap = insets.capsuleBottom > 0;
     ctx.fillStyle = '#FFFBEB'; ctx.fillRect(0, 0, W, H);
     Art.fillRoundRect(ctx, 0, 0, W, 112, 0, '#F97316', OUTLINE, 4);
-    Art.drawStrokedText(ctx, '好友守夜排行榜', 400, 58, 'bold 34px sans-serif', '#FFFFFF', TEXT_STROKE, 5);
-    Art.drawCandyButton(ctx, 20, 26, 116, 58, { label: '← 返回', font: 'bold 22px sans-serif', topColor: '#FFFFFF', botColor: '#E2E8F0', bevelColor: '#94A3B8', textColor: '#4A2C1D' });
+    Art.drawStrokedText(ctx, '深夜守夜排行榜', hasCap ? 335 : 400, 58, hasCap ? 'bold 29px sans-serif' : 'bold 34px sans-serif', '#FFFFFF', TEXT_STROKE, 5);
+    Art.drawCandyButton(ctx, 20, 26, 116, 58, { label: '← 返回', font: 'bold 22px sans-serif', topColor: '#FFFFFF', botColor: '#E2E8F0', bevelColor: '#94A3B8', textColor: '#4A2C1D', lightStyle: true });
     this.addHit('btn_back_home', 20, 26, 116, 58);
+
+    Art.fillRoundRect(ctx, 36, 126, 678, 42, 12, '#FEF3C7', '#D97706', 2.5);
+    Art.drawStrokedText(ctx, '本地电脑对手示例（接入微信/抖音真机后显示真实好友）', 375, 147, 'bold 19px sans-serif', '#92400E', null, 0);
 
     for (var i = 0; i < list.length; i++) {
       var item = list[i];
-      var y = 160 + i * 146;
+      var y = 184 + i * 144;
       Art.fillRoundRect(ctx, 36, y, 678, 124, 22, item.isSelf ? '#FEF3C7' : '#FFFFFF', item.isSelf ? '#F59E0B' : OUTLINE, item.isSelf ? 5 : 3.5);
       Art.drawStrokedText(ctx, '#' + (i + 1), 86, y + 62, 'bold 34px sans-serif', i === 0 ? '#EF4444' : '#F59E0B', TEXT_STROKE, 4);
       Art.drawStrokedText(ctx, item.name + (item.title ? (' [' + item.title + ']') : ''), 148, y + 42, 'bold 24px sans-serif', '#4A2C1D', null, 0, 'left');
       Art.drawStrokedText(ctx, '主线：第' + item.level + '关   |   无尽：第' + item.endless + '波', 148, y + 86, 'bold 21px sans-serif', '#78350F', null, 0, 'left');
+      if (item.tag) {
+        Art.fillRoundRect(ctx, 540, y + 14, 152, 30, 10, item.isSelf ? '#DCFCE7' : '#E2E8F0', null, 0);
+        Art.drawStrokedText(ctx, item.tag, 616, y + 29, 'bold 15px sans-serif', item.isSelf ? '#166534' : '#475569', null, 0);
+      }
     }
 
     Art.drawCandyButton(ctx, 175, 1140, 400, 90, {
@@ -458,7 +556,7 @@
     Art.drawChapterBackground(ctx, eng.chapter, this.time, quality, state.save ? state.save.decor : {});
     Art.drawTerrainPathsAndObstacles(ctx, eng.chapter, this.time, eng.waveGuideTimer);
 
-    // Layer 1: 4x3 Integrated Placemats / Coasters with Level Auras
+    // Layer 1: Strategic 6x7 Slots & Range Preview
     for (var i = 0; i < eng.cells.length; i++) {
       var cell = eng.cells[i];
       var rect = EngineMod.getCellRect(cell.row, cell.col);
@@ -466,6 +564,31 @@
       var dragUnit = (isHover && eng.cells[state.drag.fromIdx]) ? eng.cells[state.drag.fromIdx].unit : null;
       var canMergeHover = Boolean(dragUnit && cell.unit && cell.unit.id === dragUnit.id && cell.unit.level === dragUnit.level && cell.unit.level < 5);
       Art.drawGridCell3D(ctx, rect, cell, isHover, canMergeHover, this.time, eng.chapter);
+    }
+
+    var terrain = Config.CHAPTER_TERRAIN && Config.CHAPTER_TERRAIN[eng.chapter];
+    if (Art.drawRangePreview) {
+      var previewUnit = null, previewX = 0, previewY = 0;
+      if (state.drag && state.drag.active && eng.cells[state.drag.fromIdx] && eng.cells[state.drag.fromIdx].unit) {
+        previewUnit = eng.cells[state.drag.fromIdx].unit;
+        var hovCell = state.drag.hoverIdx >= 0 ? eng.cells[state.drag.hoverIdx] : null;
+        if (hovCell && hovCell.unlocked) {
+          var hp = EngineMod.getCellCenter(hovCell.row, hovCell.col);
+          previewX = hp.x; previewY = hp.y;
+        } else {
+          previewX = state.drag.x; previewY = state.drag.y;
+        }
+      } else if (state.selectedCellIdx >= 0 && eng.cells[state.selectedCellIdx] && eng.cells[state.selectedCellIdx].unit) {
+        var selCell = eng.cells[state.selectedCellIdx];
+        previewUnit = selCell.unit;
+        var sp = EngineMod.getCellCenter(selCell.row, selCell.col);
+        previewX = sp.x; previewY = sp.y;
+      }
+      if (previewUnit) {
+        var uCfg = Config.FOODS[previewUnit.id] || {};
+        var uRange = (uCfg.range || 280) * (1 + (previewUnit.level - 1) * 0.05);
+        Art.drawRangePreview(ctx, previewX, previewY, uRange, terrain, this.time);
+      }
     }
 
     // Synergy dashed lines
@@ -482,12 +605,6 @@
       ctx.restore();
     }
 
-    if (eng.activeSynergies.length > 0) {
-      var synText = eng.activeSynergies.map(function (sy) { return '✨' + sy.name; }).join('  ');
-      Art.fillRoundRect(ctx, 115, 682, 520, 34, 14, 'rgba(74, 44, 29, 0.88)', '#FACC15', 2.5);
-      Art.drawStrokedText(ctx, synText, 375, 699, 'bold 20px sans-serif', '#FEF08A', null, 0);
-    }
-
     // Layer 2: Wooden Platter + 5 Mini Snack Icons + Foods + Enemies
     Art.drawSnackPlatter(ctx, eng.snacks, this.time, eng.chapter);
 
@@ -501,17 +618,28 @@
       if (eng.isCellMergeable(uIdx)) {
         ctx.save();
         ctx.strokeStyle = '#FACC15';
-        ctx.lineWidth = 4.5;
-        ctx.setLineDash([10, 6]);
+        ctx.lineWidth = 4;
+        ctx.setLineDash([9, 5]);
         ctx.lineDashOffset = -this.time * 30;
-        ctx.beginPath(); ctx.ellipse(center.x, center.y + 5, 64, 42, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(center.x, center.y + 4, 52, 33, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
+      if (unit.mergeAnim > 0.34 && unit.mergeFrom) {
+        var gp = 1 - (unit.mergeAnim - 0.34) / 0.16;
+        var gx = unit.mergeFrom.x + (center.x - unit.mergeFrom.x) * gp;
+        var gy = unit.mergeFrom.y + (center.y - unit.mergeFrom.y) * gp;
+        ctx.save();
+        ctx.globalAlpha = 0.75 * (1 - gp * 0.4);
+        Art.drawFoodUnit(ctx, unit.id, gx, gy - 6, 0.90, Math.max(1, unit.level - 1), this.time, false, false);
         ctx.restore();
       }
 
       unit.expr = eng.phase === 'WIN' ? 'victory' : (eng.wokHeiTimer > 0 ? 'frenzy' : (unit.attackAnim > 0 ? 'attack' : 'idle'));
-      Art.drawFoodUnit(ctx, unit.id, center.x, center.y - 8, 1.18, unit.level, this.time, unit, true);
+      Art.drawFoodUnit(ctx, unit.id, center.x, center.y - 6, 0.96, unit.level, this.time, unit, true);
       if (unit.muzzleFlash > 0) {
-        Art.drawMuzzleFlash(ctx, center.x, center.y - 34, 1 - unit.muzzleFlash / 0.08);
+        var mAng = unit.aimAngle !== undefined ? unit.aimAngle : -Math.PI * 0.5;
+        Art.drawMuzzleFlash(ctx, center.x + Math.cos(mAng) * 28, center.y - 6 + Math.sin(mAng) * 28, 1 - unit.muzzleFlash / 0.10);
       }
 
       if (unit.stunTimer > 0) Art.drawStrokedText(ctx, '💫晕', center.x, center.y - 40, 'bold 18px sans-serif', '#F43F5E', TEXT_STROKE, 3);
@@ -526,7 +654,12 @@
     }
 
     for (var eIdx = 0; eIdx < eng.enemies.length; eIdx++) {
+      if (eng.enemies[eIdx].inTunnel) continue;
       Art.drawEnemy(ctx, eng.enemies[eIdx], this.time);
+    }
+
+    if (terrain && terrain.tunnel && Art.drawTunnelArch) {
+      Art.drawTunnelArch(ctx, terrain.tunnel, this.time);
     }
 
     for (var fIdx = 0; fIdx < eng.fleeingEnemies.length; fIdx++) {
@@ -557,11 +690,18 @@
     Art.drawAdditiveParticles(ctx, eng.particles, true);
 
     if (eng.spatulaAnim > 0) {
+      var spProg = 1 - Math.min(1, eng.spatulaAnim / 0.85);
+      var slamY = spProg < 0.35 ? (120 + (spProg / 0.35) * 260) : 380;
+      var slamScale = spProg < 0.35 ? 1.25 : 1.0;
       ctx.save();
-      ctx.globalAlpha = Math.min(1, (eng.spatulaAnim / 0.75) * 1.6);
-      Art.fillRoundRect(ctx, 180, 320, 390, 260, 30, '#CBD5E1', OUTLINE, 6);
-      Art.fillRoundRect(ctx, 345, 580, 60, 220, 18, '#F97316', OUTLINE, 5);
-      Art.drawStrokedText(ctx, '大厨锅铲！', 375, 450, 'bold 46px sans-serif', '#FACC15', TEXT_STROKE, 7);
+      ctx.globalAlpha = Math.min(1, (eng.spatulaAnim / 0.85) * 1.8);
+      ctx.translate(375, slamY);
+      ctx.scale(slamScale, slamScale);
+      ctx.rotate(spProg < 0.35 ? -0.25 * (1 - spProg / 0.35) : 0);
+      Art.fillRoundRect(ctx, -190, -110, 380, 220, 32, '#E2E8F0', OUTLINE, 6);
+      Art.fillRoundRect(ctx, -155, -80, 310, 24, 10, '#FFFFFF', null, 0);
+      Art.fillRoundRect(ctx, -28, 110, 56, 200, 18, '#F97316', OUTLINE, 5);
+      Art.drawStrokedText(ctx, '大厨锅铲！', 0, 10, 'bold 46px sans-serif', '#FACC15', TEXT_STROKE, 7);
       ctx.restore();
     }
 
@@ -608,7 +748,7 @@
       if (dragCell && dragCell.unit) {
         ctx.save();
         ctx.globalAlpha = 0.85;
-        Art.drawFoodUnit(ctx, dragCell.unit.id, state.drag.x, state.drag.y, 1.28, dragCell.unit.level, this.time, false, true);
+        Art.drawFoodUnit(ctx, dragCell.unit.id, state.drag.x, state.drag.y, 1.08, dragCell.unit.level, this.time, false, true);
         ctx.restore();
       }
     }
@@ -675,20 +815,28 @@
 
     var boss = eng.getBossEnemy();
     if (boss) {
-      var bossBarY = hudH + 6;
-      Art.fillRoundRect(ctx, 75, bossBarY, 600, 44, 16, '#3B1F0E', '#EF4444', 4);
-      Art.fillRoundRect(ctx, 81, bossBarY + 6, 588 * Math.max(0, boss.hp / boss.maxHp), 32, 12, '#EF4444', null, 0);
-      Art.drawStrokedText(ctx, '👑 ' + boss.name + '  ' + Math.max(0, Math.ceil(boss.hp)) + ' / ' + boss.maxHp, 375, bossBarY + 22, 'bold 22px sans-serif', '#FFFFFF', TEXT_STROKE, 3.5);
+      var bossBarY = hudH + 3;
+      Art.fillRoundRect(ctx, 24, bossBarY, 520, 28, 12, '#3B1F0E', '#EF4444', 3);
+      Art.fillRoundRect(ctx, 28, bossBarY + 4, 512 * Math.max(0, boss.hp / boss.maxHp), 20, 9, '#EF4444', null, 0);
+      Art.drawStrokedText(ctx, '👑 ' + boss.name + '  ' + Math.max(0, Math.ceil(boss.hp)) + '/' + boss.maxHp, 284, bossBarY + 14, 'bold 17px sans-serif', '#FFFFFF', TEXT_STROKE, 3);
     }
 
-    // Dynamic Combo Counter on right side
+    if (eng.activeSynergies.length > 0) {
+      var synText = eng.activeSynergies.map(function (sy) { return '✨' + sy.name; }).join(' ');
+      var synY = boss ? 968 : (hudH + 3);
+      var synW = boss ? 340 : 460;
+      Art.fillRoundRect(ctx, 24, synY, synW, 26, 12, 'rgba(74, 44, 29, 0.90)', '#FACC15', 2.2);
+      Art.drawStrokedText(ctx, synText, 24 + synW * 0.5, synY + 13, 'bold 16px sans-serif', '#FEF08A', null, 0);
+    }
+
+    // Dynamic Combo Counter anchored in top-right safe strip (outside 6x7 grid)
     if (eng.combo >= 2 && eng.phase === 'PLAYING') {
-      var cScale = 1 + (eng.comboBounce > 0 ? Math.sin((eng.comboBounce / 0.25) * Math.PI) * 0.28 : 0);
+      var cScale = 1 + (eng.comboBounce > 0 ? Math.sin((eng.comboBounce / 0.25) * Math.PI) * 0.24 : 0);
       ctx.save();
-      ctx.translate(642, 540);
+      ctx.translate(646, hudH + 16);
       ctx.scale(cScale, cScale);
-      Art.fillRoundRect(ctx, -90, -28, 180, 54, 18, 'rgba(153, 27, 27, 0.88)', '#FACC15', 3.5);
-      Art.drawStrokedText(ctx, '🔥 ' + eng.combo + ' 连击!', 0, -1, 'bold 24px sans-serif', '#FEF08A', TEXT_STROKE, 4);
+      Art.fillRoundRect(ctx, -78, -14, 156, 28, 12, 'rgba(153, 27, 27, 0.90)', '#FACC15', 2.5);
+      Art.drawStrokedText(ctx, '🔥 ' + eng.combo + ' 连击!', 0, 0, 'bold 17px sans-serif', '#FEF08A', TEXT_STROKE, 3);
       ctx.restore();
     }
 
@@ -712,25 +860,26 @@
     }
     for (var cIdx = 0; cIdx < catList.length; cIdx++) {
       var cMeta = Config.CATEGORY_META[catList[cIdx]];
-      var iy = 240 + cIdx * 64;
-      Art.fillRoundRect(ctx, 674, iy, 60, 52, 14, cMeta.color, OUTLINE, 3);
-      Art.drawStrokedText(ctx, cMeta.icon + seenCat[catList[cIdx]], 704, iy + 26, 'bold 20px sans-serif', '#FFFFFF', TEXT_STROKE, 3);
+      var ix = 668 - cIdx * 62;
+      var iy = 968;
+      Art.fillRoundRect(ctx, ix, iy, 56, 32, 10, cMeta.color, OUTLINE, 2.5);
+      Art.drawStrokedText(ctx, cMeta.icon + seenCat[catList[cIdx]], ix + 28, iy + 16, 'bold 17px sans-serif', '#FFFFFF', TEXT_STROKE, 2.5);
     }
 
     if (!eng.trialUsed && eng.phase === 'PLAYING' && eng.getUnlockedEmptyCells().length > 0 && NS.Ad.canWatch('AD_05')) {
-      var tx = 10, ty = 634, tw = 74, th = 74;
+      var tx = 14, ty = 1020, tw = 78, th = 78;
       var tPressed = this.isPressed('btn_trial_durian');
       Art.drawCandyButton(ctx, tx, ty, tw, th, {
         topColor: '#A3E635', botColor: '#65A30D', bevelColor: '#365314', radius: 18,
         pressed: tPressed
       });
       var dy = tPressed ? 4 : 0;
-      Art.drawFoodUnit(ctx, 'food_12', tx + 37, ty + 31 + dy, 0.56, 3, this.time, false, false);
-      Art.fillRoundRect(ctx, tx + 10, ty + 50 + dy, tw - 20, 20, 8, '#365314', null, 0);
-      Art.drawStrokedText(ctx, '试用', tx + 37, ty + 60 + dy, 'bold 14px sans-serif', '#FEF08A', null, 0);
+      Art.drawFoodUnit(ctx, 'food_12', tx + 39, ty + 32 + dy, 0.56, 3, this.time, false, false);
+      Art.fillRoundRect(ctx, tx + 10, ty + 54 + dy, tw - 20, 19, 7, '#365314', null, 0);
+      Art.drawStrokedText(ctx, '试用', tx + 39, ty + 64 + dy, 'bold 14px sans-serif', '#FEF08A', null, 0);
       ctx.fillStyle = '#FACC15'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(tx + 64, ty + 12 + dy, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      Art.drawStrokedText(ctx, '▶', tx + 65, ty + 12 + dy, 'bold 11px sans-serif', '#4A2C1D', null, 0);
+      ctx.beginPath(); ctx.arc(tx + 66, ty + 12 + dy, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      Art.drawStrokedText(ctx, '▶', tx + 67, ty + 12 + dy, 'bold 10px sans-serif', '#4A2C1D', null, 0);
       this.addHit('btn_trial_durian', tx, ty, tw, th);
     }
 
@@ -747,8 +896,14 @@
     // Bottom 3 3D Candy Buttons
     Art.fillRoundRect(ctx, 0, 1124, W, 210, 0, '#4A2C1D', null, 0);
     var sumCost = eng.getSummonCost(), canSum = eng.canSummon();
+    var hasEmptySlot = eng.getUnlockedEmptyCells().length > 0;
+    var diffCoins = Math.max(0, sumCost - eng.gold);
+    var sumSubLabel;
+    if (!hasEmptySlot) sumSubLabel = '阵地已满';
+    else if (eng.phase !== 'PLAYING' || diffCoins === 0) sumSubLabel = (eng.summonCount === 0 ? ('🪙 ' + sumCost + ' 首召优惠') : ('🪙 ' + sumCost + ' 金币'));
+    else sumSubLabel = '差 ' + diffCoins + ' 币';
     Art.drawCandyButton(ctx, 26, 1138, 224, 144, {
-      label: '召唤美食', subLabel: canSum ? ('🪙 ' + sumCost + ' 金币') : ('差 ' + Math.max(0, sumCost - eng.gold) + ' 币'),
+      label: '召唤美食', subLabel: sumSubLabel,
       topColor: canSum ? '#4ADE80' : '#9CA3AF', botColor: canSum ? '#16A34A' : '#6B7280', bevelColor: canSum ? '#14532D' : '#374151',
       pressed: this.isPressed('btn_summon')
     });
@@ -771,23 +926,24 @@
     this.addHit('btn_spatula', 500, 1138, 224, 144);
 
     if (eng.tutorial && eng.tutorial.active && !eng.tutorial.done && eng.phase === 'PLAYING') {
-      var bob = Math.sin(this.time * 6) * 6;
-      if (eng.tutorial.step === 'wait_summon' && eng.gold >= eng.getSummonCost()) {
-        Art.fillRoundRect(ctx, 18, 1044 + bob, 276, 56, 18, 'rgba(42, 22, 10, 0.94)', '#FACC15', 4);
-        Art.drawStrokedText(ctx, '花50金币召唤伙伴 ↓', 156, 1072 + bob, 'bold 24px sans-serif', '#FEF08A', TEXT_STROKE, 3.5);
+      var bob = Math.sin(this.time * 6) * 4;
+      if (eng.tutorial.step === 'wait_summon' && eng.gold >= sumCost) {
+        Art.fillRoundRect(ctx, 20, 964 + bob, 276, 46, 16, 'rgba(42, 22, 10, 0.94)', '#FACC15', 3.5);
+        Art.drawStrokedText(ctx, '花' + sumCost + '金币召唤伙伴 ↓', 158, 987 + bob, 'bold 21px sans-serif', '#FEF08A', TEXT_STROKE, 3);
       } else if (eng.tutorial.step === 'wait_merge' && pairs.length > 0) {
-        Art.fillRoundRect(ctx, 215, 1044 + bob, 320, 56, 18, 'rgba(42, 22, 10, 0.94)', '#FACC15', 4);
-        Art.drawStrokedText(ctx, '同款可合成变强 ↓', 375, 1072 + bob, 'bold 24px sans-serif', '#FEF08A', TEXT_STROKE, 3.5);
+        Art.fillRoundRect(ctx, 215, 964 + bob, 320, 46, 16, 'rgba(42, 22, 10, 0.94)', '#FACC15', 3.5);
+        Art.drawStrokedText(ctx, '同款可合成变强 ↓', 375, 987 + bob, 'bold 22px sans-serif', '#FEF08A', TEXT_STROKE, 3);
       }
     }
 
     if (eng.phase === 'ROGUELIKE') this._renderRoguelikeModal(ctx, eng);
-    else if (eng.phase === 'WIN' || eng.phase === 'FAIL') this._renderResultModal(ctx, eng);
+    else if (eng.phase === 'WIN' || eng.phase === 'FAIL') this._renderResultModal(ctx, eng, state);
   };
 
   // ==================== MODALS ====================
   Renderer.prototype._renderRoguelikeModal = function (ctx, eng) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
+    this.addHit('modal_backdrop', 0, 0, W, H);
     ctx.fillStyle = 'rgba(20, 10, 5, 0.72)'; ctx.fillRect(0, 0, W, H);
     Art.drawStrokedText(ctx, '夜宵流派 · 三选一', 375, 210, 'bold 46px sans-serif', '#FACC15', TEXT_STROKE, 7);
     Art.drawStrokedText(ctx, '点击选择一项强化（数值立刻生效）', 375, 266, 'bold 24px sans-serif', '#FFFBEB', TEXT_STROKE, 4);
@@ -823,9 +979,15 @@
     }
   };
 
-  Renderer.prototype._renderResultModal = function (ctx, eng) {
+  Renderer.prototype._renderResultModal = function (ctx, eng, state) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
+    this.addHit('modal_backdrop', 0, 0, W, H);
     var sum = eng.getSummary();
+    var isDoubled = Boolean((state && state.doubleClaimed) || (NS.Storage && NS.Storage.isRunDoubled && NS.Storage.isRunDoubled(eng.runId)));
+    var mult = isDoubled ? 2 : 1;
+    var dispCoins = sum.rewardCoins * mult;
+    var dispIng = sum.rewardIngredients * mult;
+
     ctx.fillStyle = 'rgba(20, 10, 5, 0.78)'; ctx.fillRect(0, 0, W, H);
     Art.fillRoundRect(ctx, 65, 210, 620, 860, 32, '#FFFBEB', OUTLINE, 6);
 
@@ -837,41 +999,57 @@
     } else {
       Art.drawStrokedText(ctx, eng.mode === 'endless' ? ('无尽守夜 第' + sum.waveReached + '波') : '夜宵被偷光啦！', 375, 286, 'bold 44px sans-serif', '#EF4444', TEXT_STROKE, 7);
       Art.drawStrokedText(ctx, '汉堡队长：下次一定守住！', 375, 354, 'bold 24px sans-serif', '#78350F', null, 0);
+      if (Art.drawGreedyCatMascot) Art.drawGreedyCatMascot(ctx, 626, 266, 0.85, this.time);
     }
 
     Art.fillRoundRect(ctx, 110, 412, 530, 200, 20, '#FEF3C7', OUTLINE, 3.5);
     Art.drawStrokedText(ctx, '击退敌人: ' + sum.kills + '   |   合成次数: ' + sum.mergeCount, 375, 456, 'bold 24px sans-serif', '#4A2C1D', null, 0);
-    Art.drawStrokedText(ctx, '奖励金币: +' + sum.rewardCoins + '   |   食材: +' + sum.rewardIngredients, 375, 504, 'bold 24px sans-serif', '#B45309', null, 0);
+    var coinAnimScale = (state && state.doubleAnim > 0) ? (1 + Math.sin((state.doubleAnim / 0.85) * Math.PI) * 0.18) : 1;
+    ctx.save();
+    ctx.translate(375, 504);
+    ctx.scale(coinAnimScale, coinAnimScale);
+    Art.drawStrokedText(ctx, '奖励金币: +' + dispCoins + '   |   食材: +' + dispIng + (isDoubled ? ' (已翻倍)' : ''), 0, 0, 'bold 23px sans-serif', isDoubled ? '#16A34A' : '#B45309', null, 0);
+    ctx.restore();
     Art.drawWrappedText(ctx, sum.message, 375, 564, 480, 30, 'bold 22px sans-serif', '#78350F');
 
     if (sum.win) {
-      Art.drawCandyButton(ctx, 125, 650, 500, 82, { label: '🎬 看广告奖励翻倍 (×2)', font: 'bold 28px sans-serif', topColor: '#FBBF24', botColor: '#D97706', bevelColor: '#78350F' });
-      this.addHit('btn_res_double', 125, 650, 500, 82);
+      var doubleState = NS.Ad.getSlotState ? NS.Ad.getSlotState('AD_02', { claimed: isDoubled }) : { canClick: !isDoubled };
+      Art.drawCandyButton(ctx, 125, 650, 500, 82, {
+        label: isDoubled ? '✅ 已翻倍领取' : (doubleState.canClick ? '🎬 看广告奖励翻倍 (×2)' : doubleState.label),
+        font: 'bold 28px sans-serif',
+        topColor: isDoubled || !doubleState.canClick ? '#9CA3AF' : '#FBBF24',
+        botColor: isDoubled || !doubleState.canClick ? '#6B7280' : '#D97706',
+        bevelColor: isDoubled ? '#374151' : '#78350F'
+      });
+      if (!isDoubled && doubleState.canClick) this.addHit('btn_res_double', 125, 650, 500, 82);
+
       Art.drawCandyButton(ctx, 125, 756, 238, 76, { label: '炫耀战绩', font: 'bold 26px sans-serif', topColor: '#38BDF8', botColor: '#0284C7', bevelColor: '#0C4A6E' });
       this.addHit('btn_res_share', 125, 756, 238, 76);
       var hasNext = eng.mode === 'campaign' && eng.levelId < 50;
       Art.drawCandyButton(ctx, 387, 756, 238, 76, { label: hasNext ? '下一关 →' : '再来一局', font: 'bold 26px sans-serif', topColor: '#4ADE80', botColor: '#16A34A', bevelColor: '#14532D' });
       this.addHit(hasNext ? 'btn_res_next' : 'btn_res_retry', 387, 756, 238, 76);
-      Art.drawCandyButton(ctx, 225, 862, 300, 68, { label: '返回主页', font: 'bold 24px sans-serif', topColor: '#FFFFFF', botColor: '#E2E8F0', bevelColor: '#94A3B8', textColor: '#4A2C1D' });
+      Art.drawCandyButton(ctx, 225, 862, 300, 68, { label: '返回主页', font: 'bold 24px sans-serif', topColor: '#FFFFFF', botColor: '#E2E8F0', bevelColor: '#94A3B8', textColor: '#4A2C1D', lightStyle: true });
       this.addHit('btn_res_home', 225, 862, 300, 68);
     } else {
-      var canRevive = eng.reviveCount < 2 && NS.Ad.canWatch('AD_01');
+      var revState = NS.Ad.getSlotState ? NS.Ad.getSlotState('AD_01', { claimed: eng.reviveCount >= 1 }) : { canClick: eng.reviveCount < 1 };
+      var canRevive = eng.reviveCount < 1 && revState.canClick;
       if (canRevive) {
-        Art.drawCandyButton(ctx, 115, 650, 250, 90, { label: '🎬 请大厨复活', font: 'bold 24px sans-serif', topColor: '#4ADE80', botColor: '#16A34A', bevelColor: '#14532D' });
-        this.addHit('btn_res_revive', 115, 650, 250, 90);
-        Art.drawCandyButton(ctx, 385, 650, 250, 90, { label: '免费重开', font: 'bold 26px sans-serif', topColor: '#FBBF24', botColor: '#D97706', bevelColor: '#78350F' });
-        this.addHit('btn_res_retry', 385, 650, 250, 90);
+        Art.drawCandyButton(ctx, 105, 650, 276, 90, { label: '🎬 复活继续守(剩1次)', font: 'bold 21px sans-serif', topColor: '#4ADE80', botColor: '#16A34A', bevelColor: '#14532D' });
+        this.addHit('btn_res_revive', 105, 650, 276, 90);
+        Art.drawCandyButton(ctx, 395, 650, 250, 90, { label: '免费重开', font: 'bold 26px sans-serif', topColor: '#FBBF24', botColor: '#D97706', bevelColor: '#78350F' });
+        this.addHit('btn_res_retry', 395, 650, 250, 90);
       } else {
         Art.drawCandyButton(ctx, 175, 650, 400, 90, { label: '免费重开本关', font: 'bold 30px sans-serif', topColor: '#FBBF24', botColor: '#D97706', bevelColor: '#78350F' });
         this.addHit('btn_res_retry', 175, 650, 400, 90);
       }
-      Art.drawCandyButton(ctx, 225, 780, 300, 72, { label: '返回主页', font: 'bold 26px sans-serif', topColor: '#FFFFFF', botColor: '#E2E8F0', bevelColor: '#94A3B8', textColor: '#4A2C1D' });
+      Art.drawCandyButton(ctx, 225, 780, 300, 72, { label: '返回主页', font: 'bold 26px sans-serif', topColor: '#FFFFFF', botColor: '#E2E8F0', bevelColor: '#94A3B8', textColor: '#4A2C1D', lightStyle: true });
       this.addHit('btn_res_home', 225, 780, 300, 72);
     }
   };
 
   Renderer.prototype._renderSigninModal = function (ctx, state) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
+    this.addHit('modal_backdrop', 0, 0, W, H);
     var si = state.save.signin;
     var today = new Date().toISOString().slice(0, 10);
     var canClaim = si.lastClaimDate !== today && si.daysClaimed < 7;
@@ -901,6 +1079,7 @@
 
   Renderer.prototype._renderAchieveModal = function (ctx, state) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
+    this.addHit('modal_backdrop', 0, 0, W, H);
     var achState = state.save.achievements;
     ctx.fillStyle = 'rgba(20, 10, 5, 0.72)'; ctx.fillRect(0, 0, W, H);
     Art.fillRoundRect(ctx, 50, 160, 650, 1000, 28, '#FFFBEB', OUTLINE, 5);
@@ -941,6 +1120,7 @@
 
   Renderer.prototype._renderShareCardModal = function (ctx, state) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
+    this.addHit('modal_backdrop', 0, 0, W, H);
     ctx.fillStyle = 'rgba(15, 23, 42, 0.85)'; ctx.fillRect(0, 0, W, H);
     Art.drawStrokedText(ctx, '专属守夜战报', 375, 110, 'bold 38px sans-serif', '#FACC15', TEXT_STROKE, 6);
 
@@ -962,6 +1142,7 @@
 
   Renderer.prototype._renderOfflineModal = function (ctx, state) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
+    this.addHit('modal_backdrop', 0, 0, W, H);
     var coins = state.offlineCoins || 0;
     ctx.fillStyle = 'rgba(20, 10, 5, 0.72)'; ctx.fillRect(0, 0, W, H);
     Art.fillRoundRect(ctx, 95, 360, 560, 520, 28, '#FFFBEB', OUTLINE, 5);
@@ -977,6 +1158,7 @@
 
   Renderer.prototype._renderPauseModal = function (ctx) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
+    this.addHit('modal_backdrop', 0, 0, W, H);
     ctx.fillStyle = 'rgba(20, 10, 5, 0.72)'; ctx.fillRect(0, 0, W, H);
     Art.fillRoundRect(ctx, 135, 340, 480, 560, 28, '#FFFBEB', OUTLINE, 5);
     Art.drawStrokedText(ctx, '游戏暂停', 375, 410, 'bold 40px sans-serif', '#4A2C1D', null, 0);
@@ -992,6 +1174,7 @@
 
   Renderer.prototype._renderSettingsModal = function (ctx, state) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
+    this.addHit('modal_backdrop', 0, 0, W, H);
     var st = state.save.settings;
     ctx.fillStyle = 'rgba(20, 10, 5, 0.72)'; ctx.fillRect(0, 0, W, H);
     Art.fillRoundRect(ctx, 115, 250, 520, 740, 28, '#FFFBEB', OUTLINE, 5);
@@ -1019,6 +1202,7 @@
 
   Renderer.prototype._renderLegalModal = function (ctx, legalType) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
+    this.addHit('modal_backdrop', 0, 0, W, H);
     var isPrivacy = legalType === 'privacy';
     ctx.fillStyle = 'rgba(15, 23, 42, 0.82)'; ctx.fillRect(0, 0, W, H);
     Art.fillRoundRect(ctx, 65, 200, 620, 860, 28, '#FFFBEB', OUTLINE, 5);
@@ -1047,18 +1231,19 @@
 
   Renderer.prototype._renderMockAdModal = function (ctx, mockAd) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
+    this.addHit('modal_backdrop', 0, 0, W, H);
     ctx.fillStyle = 'rgba(15, 23, 42, 0.9)'; ctx.fillRect(0, 0, W, H);
     Art.fillRoundRect(ctx, 75, 340, 600, 560, 28, '#1E293B', '#FACC15', 5);
-    Art.drawStrokedText(ctx, '📺 激励视频试玩模拟', 375, 412, 'bold 34px sans-serif', '#FACC15', TEXT_STROKE, 5);
-    Art.drawStrokedText(ctx, mockAd.title, 375, 490, 'bold 30px sans-serif', '#FFFFFF', null, 0);
-    Art.drawWrappedText(ctx, '奖励内容：' + mockAd.desc, 375, 570, 500, 34, 'bold 24px sans-serif', '#A7F3D0');
+    Art.drawStrokedText(ctx, '📺 激励视频试玩模拟', 375, 444, 'bold 34px sans-serif', '#FACC15', TEXT_STROKE, 5);
+    Art.drawStrokedText(ctx, mockAd.title, 375, 506, 'bold 30px sans-serif', '#FFFFFF', null, 0);
+    Art.drawWrappedText(ctx, '奖励内容：' + mockAd.desc, 375, 582, 500, 34, 'bold 24px sans-serif', '#A7F3D0');
     var sec = Math.max(0, mockAd.remaining).toFixed(1);
     var pct = 1 - Math.max(0, mockAd.remaining / mockAd.duration);
-    Art.fillRoundRect(ctx, 135, 650, 480, 38, 16, '#0F172A', '#38BDF8', 3);
-    Art.fillRoundRect(ctx, 141, 656, 468 * pct, 26, 12, '#38BDF8', null, 0);
-    Art.drawStrokedText(ctx, '倒计时 ' + sec + ' 秒后自动发放奖励', 375, 728, 'bold 24px sans-serif', '#FEF08A', null, 0);
-    Art.drawCandyButton(ctx, 495, 360, 156, 50, { label: '跳过关闭', font: 'bold 20px sans-serif', topColor: '#64748B', botColor: '#475569', bevelColor: '#1E293B', radius: 14 });
-    this.addHit('btn_mock_ad_cancel', 495, 360, 156, 50);
+    Art.fillRoundRect(ctx, 135, 662, 480, 38, 16, '#0F172A', '#38BDF8', 3);
+    Art.fillRoundRect(ctx, 141, 668, 468 * pct, 26, 12, '#38BDF8', null, 0);
+    Art.drawStrokedText(ctx, '倒计时 ' + sec + ' 秒后自动发放奖励', 375, 738, 'bold 24px sans-serif', '#FEF08A', null, 0);
+    Art.drawCandyButton(ctx, 508, 354, 146, 44, { label: '跳过关闭', font: 'bold 19px sans-serif', topColor: '#64748B', botColor: '#475569', bevelColor: '#1E293B', radius: 14 });
+    this.addHit('btn_mock_ad_cancel', 508, 354, 146, 44);
   };
 
   return { Renderer: Renderer, drawStrokedText: Art.drawStrokedText };

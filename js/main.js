@@ -36,9 +36,12 @@
     this.shareCardCanvas = null;
     this.pressedHit = null;
     this.doubleClaimed = false;
+    this.doubleAnim = 0;
+    this.toast = null;
     this.time = 0;
     this.lastTs = 0;
     this.drag = { pending: false, active: false, fromIdx: -1, hoverIdx: -1, startX: 0, startY: 0, x: 0, y: 0 };
+    this.selectedCellIdx = -1;
   }
 
   NightSnackApp.prototype.start = function (canvasEl) {
@@ -85,6 +88,7 @@
 
   NightSnackApp.prototype.startLevel = function (levelId, mode) {
     var self = this;
+    this.selectedCellIdx = -1;
     Ad.resetSession();
     this.doubleClaimed = false;
     this.pauseOpen = false;
@@ -99,6 +103,7 @@
 
     this.engine = new EngineMod.BattleEngine(levelId, {
       mode: mode || 'campaign',
+      metaCritDmgBonus: Storage.getMetaCritDmgBonus ? Storage.getMetaCritDmgBonus() : 0,
       callbacks: {
         summon: function (d) { Audio.playSummon(); Platform.track('summon', d); },
         merge: function (d) { Audio.playMerge(d.level); Platform.vibrate('light'); Platform.track('merge', d); },
@@ -161,6 +166,11 @@
 
   NightSnackApp.prototype._update = function (dt) {
     this.time += dt;
+    if (this.toast) {
+      this.toast.timer -= dt;
+      if (this.toast.timer <= 0) this.toast = null;
+    }
+    if (this.doubleAnim > 0) this.doubleAnim = Math.max(0, this.doubleAnim - dt);
     var mockAd = Ad.getMockAdState();
     if (mockAd && mockAd.active) {
       Ad.updateMockAd(dt);
@@ -198,8 +208,12 @@
       shareCardOpen: this.shareCardOpen,
       shareCardCanvas: this.shareCardCanvas,
       pressedHit: this.pressedHit,
+      doubleClaimed: this.doubleClaimed,
+      doubleAnim: this.doubleAnim,
+      toast: this.toast,
       mockAd: Ad.getMockAdState(),
-      drag: this.drag
+      drag: this.drag,
+      selectedCellIdx: this.selectedCellIdx
     });
   };
 
@@ -220,6 +234,18 @@
     this.drag.hoverIdx = -1;
   };
 
+  NightSnackApp.prototype.showToast = function (text, color, duration) {
+    this.toast = { text: text, color: color || '#FEF08A', timer: duration || 2.0, maxTimer: duration || 2.0 };
+  };
+
+  NightSnackApp.prototype._hasActiveModal = function () {
+    var mockAd = Ad.getMockAdState();
+    if (mockAd && mockAd.active) return true;
+    if (this.signinOpen || this.achieveOpen || this.offlineOpen || this.shareCardOpen || this.settingsOpen || this.legalType || this.pauseOpen) return true;
+    if (this.screen === 'BATTLE' && this.engine && (this.engine.phase === 'ROGUELIKE' || this.engine.phase === 'WIN' || this.engine.phase === 'FAIL')) return true;
+    return false;
+  };
+
   NightSnackApp.prototype._onPointerDown = function (x, y) {
     Audio.unlock();
     var mockAd = Ad.getMockAdState();
@@ -230,9 +256,9 @@
     }
 
     var hit = this.renderer.hitTest(x, y);
-    if (hit) this.pressedHit = { id: hit.id, data: hit.data };
+    if (hit && hit.id !== 'modal_backdrop') this.pressedHit = { id: hit.id, data: hit.data };
 
-    if (this.screen === 'BATTLE' && this.engine && this.engine.phase === 'PLAYING' && !this.pauseOpen && !this.settingsOpen) {
+    if (!this._hasActiveModal() && this.screen === 'BATTLE' && this.engine && this.engine.phase === 'PLAYING') {
       var cellIdx = this._findCellAt(x, y);
       if (cellIdx >= 0 && this.engine.cells[cellIdx].unit) {
         this.drag.pending = true;
@@ -253,6 +279,7 @@
     this.drag.y = y;
     if (!this.drag.active && Math.hypot(x - this.drag.startX, y - this.drag.startY) >= 12) {
       this.drag.active = true;
+      this.selectedCellIdx = -1;
       this.pressedHit = null;
     }
     if (this.drag.active) this.drag.hoverIdx = this._findCellAt(x, y);
@@ -274,7 +301,19 @@
     }
 
     var hit = this.renderer.hitTest(x, y);
-    if (!hit) return;
+    if (!hit || hit.id === 'modal_backdrop') {
+      if (!this._hasActiveModal() && this.screen === 'BATTLE' && this.engine && this.engine.phase === 'PLAYING') {
+        var cIdx = this._findCellAt(x, y);
+        if (cIdx >= 0 && this.engine.cells[cIdx].unit) {
+          this.selectedCellIdx = (this.selectedCellIdx === cIdx ? -1 : cIdx);
+          Audio.playButton();
+        } else {
+          this.selectedCellIdx = -1;
+        }
+      }
+      return;
+    }
+    this.selectedCellIdx = -1;
     this._handleButton(hit.id, hit.data);
   };
 
@@ -300,6 +339,16 @@
       case 'btn_codex_pick': this.codexSelected = data; break;
       case 'btn_codex_claim': Storage.claimCodexReward(data.group, data.id); break;
       case 'btn_codex_claim_all': Storage.claimAllCodex(); break;
+      case 'btn_codex_upgrade':
+        var upRes = Storage.upgradeFoodMeta(data);
+        if (upRes.ok) {
+          this.showToast('升至Lv.' + upRes.level + '！永久暴击伤害 +' + upRes.critBonusPct + '%', '#4ADE80', 2.2);
+        } else if (upRes.reason === 'NO_ING') {
+          this.showToast('还差 ' + upRes.need + ' 份食材！闯关可获取', '#F59E0B', 2.0);
+        } else if (upRes.reason === 'MAX_LEVEL') {
+          this.showToast('该美食已达满级！', '#FACC15', 1.8);
+        }
+        break;
       case 'btn_decor': this.screen = 'DECOR'; break;
       case 'btn_decor_upgrade': Storage.upgradeDecor(data); break;
       case 'btn_daily': this.screen = 'DAILY'; break;
@@ -336,6 +385,10 @@
             d.skinShards += 2;
             d.totalCoins += 80;
             Storage.save();
+            self.showToast('补给箱已领取：+80金币 +1召唤券 +2碎片！', '#4ADE80', 2.4);
+          },
+          onCancel: function () {
+            self.showToast('未完整观看广告，暂未发放奖励', '#F59E0B', 2.0);
           }
         });
         break;
@@ -390,18 +443,23 @@
         }
         break;
       case 'btn_res_double':
-        if (this.engine && !this.doubleClaimed) {
+        if (this.engine && !this.doubleClaimed && !Storage.isRunDoubled(this.engine.runId)) {
           var sum = this.engine.getSummary();
           Ad.showRewardedAd('AD_02', {
             onReward: function () {
               self.doubleClaimed = true;
+              self.doubleAnim = 0.85;
+              Storage.markRunDoubled(self.engine.runId);
               var s = Storage.get();
               s.totalCoins += sum.rewardCoins;
               s.totalIngredients += sum.rewardIngredients;
               Storage.save();
-              self.engine.pushBanner('奖励已翻倍到账！', '#F59E0B', 2.2);
+              self.showToast('+' + sum.rewardCoins + '金币 +' + sum.rewardIngredients + '食材 已翻倍到账！', '#FACC15', 2.5);
             },
-            onFallback: function (msg) { self.engine.pushBanner(msg, '#38BDF8', 2.2); }
+            onCancel: function () {
+              self.showToast('未完整观看广告，暂未发放奖励', '#F59E0B', 2.0);
+            },
+            onFallback: function (msg) { self.showToast(msg, '#38BDF8', 2.2); }
           });
         }
         break;
@@ -435,7 +493,8 @@
         if (this.engine) {
           Ad.showRewardedAd('AD_01', {
             onReward: function () { self.engine.reviveWithChef(); },
-            onFallback: function (msg) { self.engine.pushBanner(msg, '#38BDF8', 2.2); }
+            onCancel: function () { self.showToast('未完整观看广告，暂未复活', '#F59E0B', 2.0); },
+            onFallback: function (msg) { self.showToast(msg, '#38BDF8', 2.2); }
           });
         }
         break;
@@ -448,6 +507,7 @@
   function bootstrap(canvasEl) {
     var app = new NightSnackApp();
     app.start(canvasEl);
+    /* DEBUG_STRIP_START */
     if (Platform.env === 'WEB_DEBUG') {
       root.NightSnackDebug = {
         jumpLevel: function (lv) { app.startLevel(lv || 1, 'campaign'); },
@@ -480,6 +540,7 @@
         }
       };
     }
+    /* DEBUG_STRIP_END */
     return app;
   }
 

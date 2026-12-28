@@ -80,6 +80,19 @@ function createMockCtx() {
   var battleOverlap = renderer.hitRegions.filter(overlapsCapsule);
   assert(battleOverlap.length === 0, 'BATTLE buttons have zero overlap with platform capsule');
 
+  Storage.reset();
+  var freshSave = Storage.get();
+  renderer.render(mockCtx, { screen: 'CODEX', codexTab: 'foods', codexSelected: 'food_01', time: 1.0, save: freshSave });
+  var codexClaimBtn = renderer.hitRegions.filter(function (r) { return r.id === 'btn_codex_claim_all'; })[0];
+  var codexOverlap = renderer.hitRegions.filter(overlapsCapsule);
+  assert(Boolean(codexClaimBtn) && codexOverlap.length === 0, 'CODEX claim-all button renders cleanly with zero overlap with platform capsule');
+
+  ['LEVEL_SELECT', 'DECOR', 'DAILY', 'RANK'].forEach(function (scr) {
+    renderer.render(mockCtx, { screen: scr, selectedChapter: 1, time: 1.0, save: freshSave });
+    var scrOverlap = renderer.hitRegions.filter(overlapsCapsule);
+    assert(scrOverlap.length === 0, scr + ' buttons have zero overlap with platform capsule');
+  });
+
   Platform.setSimulateCapsule(false);
 })();
 

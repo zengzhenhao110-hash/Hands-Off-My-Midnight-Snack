@@ -48,6 +48,8 @@
       endlessBestWave: 0,
       endlessBestTime: 0,
       unlockedFoods: ['food_01', 'food_02', 'food_03', 'food_04'],
+      foodLevels: { food_01: 1, food_02: 1, food_03: 1, food_04: 1 },
+      doubledRuns: {},
       seenEnemies: ['rat'],
       seenBosses: [],
       codexClaimed: {},
@@ -130,6 +132,8 @@
       _data.levelStars = p.levelStars || {};
       _data.claimedStarChests = p.claimedStarChests || {};
       _data.unlockedFoods = p.unlockedFoods || def.unlockedFoods;
+      _data.foodLevels = Object.assign(def.foodLevels, p.foodLevels || {});
+      _data.doubledRuns = p.doubledRuns || {};
       _data.seenEnemies = p.seenEnemies || def.seenEnemies;
       _data.seenBosses = p.seenBosses || [];
       _data.codexClaimed = p.codexClaimed || {};
@@ -464,6 +468,50 @@
     return { count: count, coins: coins };
   }
 
+  function getFoodMetaLevel(foodId) {
+    var d = get();
+    if (!d.foodLevels) d.foodLevels = {};
+    return Math.max(1, d.foodLevels[foodId] || 1);
+  }
+
+  function getMetaCritDmgBonus() {
+    var d = get();
+    var extraLevels = 0;
+    var foods = d.unlockedFoods || [];
+    for (var i = 0; i < foods.length; i++) {
+      var lv = getFoodMetaLevel(foods[i]);
+      if (lv > 1) extraLevels += (lv - 1);
+    }
+    return Number((0.06 + extraLevels * 0.02).toFixed(4));
+  }
+
+  function upgradeFoodMeta(foodId) {
+    var d = get();
+    if ((d.unlockedFoods || []).indexOf(foodId) === -1) return { ok: false, reason: 'LOCKED' };
+    var curLv = getFoodMetaLevel(foodId);
+    if (curLv >= 10) return { ok: false, reason: 'MAX_LEVEL' };
+    var cost = curLv * 5;
+    if (d.totalIngredients < cost) return { ok: false, reason: 'NO_ING', need: cost - d.totalIngredients };
+    d.totalIngredients -= cost;
+    if (!d.foodLevels) d.foodLevels = {};
+    d.foodLevels[foodId] = curLv + 1;
+    save();
+    return { ok: true, level: curLv + 1, cost: cost, critBonusPct: Math.round(getMetaCritDmgBonus() * 100) };
+  }
+
+  function isRunDoubled(runId) {
+    var d = get();
+    return Boolean(runId && d.doubledRuns && d.doubledRuns[runId]);
+  }
+
+  function markRunDoubled(runId) {
+    if (!runId) return;
+    var d = get();
+    if (!d.doubledRuns) d.doubledRuns = {};
+    d.doubledRuns[runId] = true;
+    save();
+  }
+
   return {
     get: get,
     load: load,
@@ -486,6 +534,11 @@
     unlockAllForDebug: unlockAllForDebug,
     getRedDots: getRedDots,
     claimStarChest: claimStarChest,
+    getFoodMetaLevel: getFoodMetaLevel,
+    getMetaCritDmgBonus: getMetaCritDmgBonus,
+    upgradeFoodMeta: upgradeFoodMeta,
+    isRunDoubled: isRunDoubled,
+    markRunDoubled: markRunDoubled,
     isMemoryFallback: isMemoryFallback
   };
 });

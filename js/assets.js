@@ -31,10 +31,15 @@
     var manifest = Config.AssetManifest || {};
     var avail = Config.AvailableExternalAssets;
     var hasAvailMap = Boolean(avail && typeof avail === 'object');
-    ['bg', 'foods', 'enemies'].forEach(function (group) {
+    var inlineData = root.__INLINE_ASSET_DATA__ || null;
+    ['bg', 'foods', 'foodEvolutions', 'enemies', 'ui'].forEach(function (group) {
       var map = manifest[group] || {};
       Object.keys(map).forEach(function (key) {
         var fullKey = group + ':' + key;
+        if (inlineData && inlineData[fullKey]) {
+          entries.push({ key: fullKey, src: inlineData[fullKey] });
+          return;
+        }
         if (hasAvailMap && !avail[fullKey]) return;
         entries.push({ key: fullKey, src: (hasAvailMap && typeof avail[fullKey] === 'string') ? avail[fullKey] : map[key] });
       });
@@ -77,8 +82,28 @@
     return null;
   }
 
+  function getFoodImage(id, level) {
+    if (!Config.MonetizationConfig.ENABLE_EXTERNAL_ASSETS) return null;
+    var lv = level || 1;
+    if (lv >= 5) {
+      var img5 = getImage('foodEvolutions', id + '_lv5');
+      if (img5) return img5;
+    }
+    if (lv >= 3) {
+      var img3 = getImage('foodEvolutions', id + '_lv3');
+      if (img3) return img3;
+    }
+    return getImage('foods', id);
+  }
+
+  function getLoadedKeys() {
+    return Object.keys(_cache);
+  }
+
   return {
     preloadAll: preloadAll,
-    getImage: getImage
+    getImage: getImage,
+    getFoodImage: getFoodImage,
+    getLoadedKeys: getLoadedKeys
   };
 });
