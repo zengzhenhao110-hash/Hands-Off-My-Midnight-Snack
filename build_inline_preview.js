@@ -12,6 +12,7 @@ var MODULE_ORDER = [
   'js/platform.js',
   'js/analytics.js',
   'js/storage.js',
+  'js/cloud_sync.js',
   'js/assets.js',
   'js/audio.js',
   'js/ad_ids.js',
@@ -47,7 +48,10 @@ function build() {
   });
   var html = fs.readFileSync(PREVIEW_HTML, 'utf8');
 
-  var inlineAssetScript = '  <!-- inline: external assets base64 -->\n  <script>\n    window.__INLINE_ASSET_DATA__ = ' + JSON.stringify(inlineAssets) + ';\n  </script>';
+  var assetLines = Object.keys(inlineAssets).map(function (k) {
+    return JSON.stringify(k) + ':' + JSON.stringify(inlineAssets[k]);
+  });
+  var inlineAssetScript = '  <!-- inline: external assets base64 -->\n  <script>\n    window.__INLINE_ASSET_DATA__ = {\n' + assetLines.join(',\n') + '\n    };\n  </script>';
   var inlineBlocks = [inlineAssetScript].concat(MODULE_ORDER.map(function (relPath) {
     var abs = path.join(ROOT, relPath);
     var code = fs.readFileSync(abs, 'utf8');
@@ -59,7 +63,7 @@ function build() {
     throw new Error('Could not locate external js/*.js script tags in preview.html');
   }
 
-  var outHtml = html.replace(scriptBlockRegex, inlineBlocks + '\n');
+  var outHtml = html.replace(scriptBlockRegex, function () { return inlineBlocks + '\n'; });
   fs.writeFileSync(OUTPUT_HTML, outHtml, 'utf8');
   var kb = (Buffer.byteLength(outHtml, 'utf8') / 1024).toFixed(1);
   console.log('Generated ' + OUTPUT_HTML + ' (' + kb + ' KB, 0 external script deps).');

@@ -12,6 +12,8 @@
   var _logs = [];
   var _lastTouchTs = 0;
   var _simulateCapsule = false;
+  var _simulatedDevice = null;
+  var _lastViewportMetrics = null;
 
   function detectEnv() {
     if (Config && Config.MonetizationConfig && Config.MonetizationConfig.PLATFORM !== 'AUTO') {
@@ -31,99 +33,200 @@
     return null;
   }
 
+  function getDeviceTier() {
+    var sys = _simulatedDevice;
+    if (!sys) {
+      var api = getMiniGameApi();
+      if (api && typeof api.getSystemInfoSync === 'function') {
+        try { sys = api.getSystemInfoSync(); } catch (e) { sys = null; }
+      }
+    }
+    if (sys) {
+      if (typeof sys.benchmarkLevel === 'number' && sys.benchmarkLevel > 0) {
+        if (sys.benchmarkLevel < 15) return 'low';
+        if (sys.benchmarkLevel < 30) return 'medium';
+        return 'high';
+      }
+      if (typeof sys.memorySize === 'number' && sys.memorySize > 0) {
+        if (sys.memorySize <= 2048) return 'low';
+        if (sys.memorySize <= 4096) return 'medium';
+      }
+      if (sys.platform === 'devtools') return 'high';
+      return 'medium';
+    }
+    if (typeof navigator !== 'undefined' && navigator) {
+      if (typeof navigator.deviceMemory === 'number') {
+        if (navigator.deviceMemory <= 2) return 'low';
+        if (navigator.deviceMemory <= 4) return 'medium';
+      }
+      if (typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 4) {
+        return 'low';
+      }
+    }
+    return 'high';
+  }
+
+  function getRecommendedDprCap() {
+    return getDeviceTier() === 'low' ? 1.5 : 2.0;
+  }
+
+  function getDefaultViewportMetrics() {
+    var w = Config && Config.CANVAS ? Config.CANVAS.WIDTH : 750;
+    var h = Config && Config.CANVAS ? Config.CANVAS.HEIGHT : 1334;
+    return {
+      logicalW: w, logicalH: h, cssW: w, cssH: h, dpr: 1, scale: 1, offsetX: 0, offsetY: 0,
+      viewLeft: 0, viewTop: 0, viewRight: w, viewBottom: h, viewW: w, viewH: h,
+      aspectRatio: w / h, deviceClass: 'standard'
+    };
+  }
+
+  function getViewportMetrics() {
+    return _lastViewportMetrics || getDefaultViewportMetrics();
+  }
+
   function createMainCanvas(canvasEl) {
     var api = getMiniGameApi();
     var canvas = canvasEl;
     var logicalW = Config.CANVAS.WIDTH;
     var logicalH = Config.CANVAS.HEIGHT;
+    var dprCap = getRecommendedDprCap();
     var dpr = 1;
     var cssW = logicalW;
     var cssH = logicalH;
+    var cachedRect = { left: 0, top: 0, width: logicalW, height: logicalH };
+    var scale = 1;
+    var offsetX = 0;
+    var offsetY = 0;
 
-    if (api) {
-      var sys = api.getSystemInfoSync ? api.getSystemInfoSync() : { windowWidth: 375, windowHeight: 667, pixelRatio: 2 };
-      dpr = Math.min(sys.pixelRatio || 2, 2);
-      cssW = sys.windowWidth || 375;
-      cssH = sys.windowHeight || 667;
-      canvas = canvas || api.createCanvas();
-      canvas.width = Math.round(cssW * dpr);
-      canvas.height = Math.round(cssH * dpr);
-    } else if (typeof document !== 'undefined') {
+    if (!api && typeof document !== 'undefined') {
       canvas = canvas || document.getElementById('gameCanvas');
-      dpr = Math.min(root.devicePixelRatio || 1, 2);
-      var rect = canvas && canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : { width: 0, height: 0 };
-      cssW = rect.width > 10 ? rect.width : 375;
-      cssH = rect.height > 10 ? rect.height : 667;
-      if (canvas) {
-        canvas.width = Math.max(1, Math.round(cssW * dpr));
-        canvas.height = Math.max(1, Math.round(cssH * dpr));
-      }
+    } else if (api && !canvas && typeof api.createCanvas === 'function') {
+      canvas = api.createCanvas();
     }
 
-    var scale = Math.max(0.01, Math.min((cssW * dpr) / logicalW, (cssH * dpr) / logicalH));
-    var offsetX = (cssW * dpr - logicalW * scale) * 0.5;
-    var offsetY = (cssH * dpr - logicalH * scale) * 0.5;
+    function readSysOrRect() {
+      var sys = _simulatedDevice;
+      if (!sys && api && typeof api.getSystemInfoSync === 'function') {
+        try { sys = api.getSystemInfoSync(); } catch (e) { sys = null; }
+      }
+      if (sys && sys.windowWidth > 0 && sys.windowHeight > 0) {
+        return {
+          left: 0,
+          top: 0,
+          width: sys.windowWidth,
+          height: sys.windowHeight,
+          rawDpr: sys.pixelRatio || 2
+        };
+      }
+      if (canvas && typeof canvas.getBoundingClientRect === 'function') {
+        var r = canvas.getBoundingClientRect();
+        if (r && r.width > 10 && r.height > 10) {
+          return {
+            left: r.left || 0,
+            top: r.top || 0,
+            width: r.width,
+            height: r.height,
+            rawDpr: root.devicePixelRatio || 1
+          };
+        }
+      }
+      return { left: 0, top: 0, width: 375, height: 667, rawDpr: root.devicePixelRatio || 1 };
+    }
 
     function updateMetrics() {
-      if (api) {
-        var sysInfo = api.getSystemInfoSync ? api.getSystemInfoSync() : null;
-        if (sysInfo && sysInfo.windowWidth > 0 && sysInfo.windowHeight > 0) {
-          dpr = Math.min(sysInfo.pixelRatio || 2, 2);
-          cssW = sysInfo.windowWidth;
-          cssH = sysInfo.windowHeight;
-          canvas.width = Math.max(1, Math.round(cssW * dpr));
-          canvas.height = Math.max(1, Math.round(cssH * dpr));
-        }
-      } else if (typeof document !== 'undefined' && canvas && canvas.getBoundingClientRect) {
-        var r = canvas.getBoundingClientRect();
-        if (r.width > 10 && r.height > 10) {
-          dpr = Math.min(root.devicePixelRatio || 1, 2);
-          if (Math.abs(r.width - cssW) > 0.5 || Math.abs(r.height - cssH) > 0.5) {
-            cssW = r.width;
-            cssH = r.height;
-            canvas.width = Math.max(1, Math.round(cssW * dpr));
-            canvas.height = Math.max(1, Math.round(cssH * dpr));
-          }
-        }
-      }
-      scale = Math.max(0.01, Math.min((cssW * dpr) / logicalW, (cssH * dpr) / logicalH));
-      offsetX = (cssW * dpr - logicalW * scale) * 0.5;
-      offsetY = (cssH * dpr - logicalH * scale) * 0.5;
-    }
+      var info = readSysOrRect();
+      var nextDpr = Math.max(1, Math.min(info.rawDpr || 1, dprCap));
+      var nextCssW = info.width;
+      var nextCssH = info.height;
+      cachedRect.left = info.left;
+      cachedRect.top = info.top;
+      cachedRect.width = nextCssW;
+      cachedRect.height = nextCssH;
 
-    if (!api && typeof root.ResizeObserver === 'function' && canvas) {
-      try {
-        new root.ResizeObserver(function () { updateMetrics(); }).observe(canvas);
-      } catch (e) {}
-    }
-    if (!api && typeof setTimeout === 'function') {
-      setTimeout(updateMetrics, 80);
-    }
-
-    function screenToLogical(clientX, clientY) {
-      var left = 0;
-      var top = 0;
-      if (!api && canvas && canvas.getBoundingClientRect) {
-        var rectNow = canvas.getBoundingClientRect();
-        left = rectNow.left;
-        top = rectNow.top;
+      var targetW = Math.max(1, Math.round(nextCssW * nextDpr));
+      var targetH = Math.max(1, Math.round(nextCssH * nextDpr));
+      dpr = nextDpr;
+      cssW = nextCssW;
+      cssH = nextCssH;
+      if (canvas && (canvas.width !== targetW || canvas.height !== targetH)) {
+        canvas.width = targetW;
+        canvas.height = targetH;
       }
-      return {
-        x: ((clientX - left) * dpr - offsetX) / scale,
-        y: ((clientY - top) * dpr - offsetY) / scale
+
+      var physW = canvas ? canvas.width : targetW;
+      var physH = canvas ? canvas.height : targetH;
+      scale = Math.max(0.01, Math.min(physW / logicalW, physH / logicalH));
+      offsetX = (physW - logicalW * scale) * 0.5;
+      offsetY = (physH - logicalH * scale) * 0.5;
+
+      var viewLeft = -offsetX / scale;
+      var viewTop = -offsetY / scale;
+      var viewRight = (physW - offsetX) / scale;
+      var viewBottom = (physH - offsetY) / scale;
+      var aspect = cssW / Math.max(1, cssH);
+      _lastViewportMetrics = {
+        logicalW: logicalW,
+        logicalH: logicalH,
+        cssW: cssW,
+        cssH: cssH,
+        dpr: dpr,
+        scale: scale,
+        offsetX: offsetX,
+        offsetY: offsetY,
+        viewLeft: viewLeft,
+        viewTop: viewTop,
+        viewRight: viewRight,
+        viewBottom: viewBottom,
+        viewW: viewRight - viewLeft,
+        viewH: viewBottom - viewTop,
+        aspectRatio: aspect,
+        deviceClass: aspect < 0.52 ? 'tall' : (aspect > 0.64 ? 'wide' : 'standard')
       };
     }
 
-    function beginFrame(ctx) {
-      if (!api && canvas && canvas.getBoundingClientRect) {
-        var curRect = canvas.getBoundingClientRect();
-        if (curRect.width > 10 && curRect.height > 10 &&
-          (Math.abs(curRect.width - cssW) > 1 || Math.abs(curRect.height - cssH) > 1)) {
-          updateMetrics();
-        }
+    updateMetrics();
+
+    if (api && typeof api.onWindowResize === 'function') {
+      try { api.onWindowResize(function () { updateMetrics(); }); } catch (e) {}
+    } else if (!api) {
+      if (typeof root.ResizeObserver === 'function' && canvas) {
+        try { new root.ResizeObserver(function () { updateMetrics(); }).observe(canvas); } catch (e2) {}
       }
+      if (typeof root.addEventListener === 'function') {
+        try {
+          root.addEventListener('orientationchange', function () {
+            if (typeof setTimeout === 'function') setTimeout(updateMetrics, 80);
+            else updateMetrics();
+          });
+        } catch (e3) {}
+      }
+      if (root.visualViewport && typeof root.visualViewport.addEventListener === 'function') {
+        try { root.visualViewport.addEventListener('resize', function () { updateMetrics(); }); } catch (e4) {}
+      }
+      if (typeof setTimeout === 'function') {
+        setTimeout(updateMetrics, 80);
+      }
+    }
+
+    function setDprCap(cap) {
+      var clamped = Math.max(1.0, Math.min(2.0, Number(cap) || 2.0));
+      if (Math.abs(clamped - dprCap) < 0.01) return;
+      dprCap = clamped;
+      updateMetrics();
+    }
+
+    function screenToLogical(clientX, clientY) {
+      return {
+        x: ((clientX - cachedRect.left) * dpr - offsetX) / scale,
+        y: ((clientY - cachedRect.top) * dpr - offsetY) / scale
+      };
+    }
+
+    function beginFrame(ctx, overscanColor) {
+      if (!ctx || !canvas) return;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = overscanColor || '#2D160B';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(scale, 0, 0, scale, offsetX, offsetY);
     }
 
@@ -131,29 +234,62 @@
       canvas: canvas,
       ctx: canvas ? canvas.getContext('2d') : null,
       updateMetrics: updateMetrics,
+      setDprCap: setDprCap,
+      getViewportMetrics: getViewportMetrics,
       screenToLogical: screenToLogical,
       beginFrame: beginFrame
     };
   }
 
+  function getTouchCoord(t) {
+    return {
+      x: t.clientX !== undefined ? t.clientX : (t.pageX || 0),
+      y: t.clientY !== undefined ? t.clientY : (t.pageY || 0)
+    };
+  }
+
+  function findTouchById(list, id) {
+    if (!list || !list.length) return null;
+    if (id === null || id === undefined) return list[0];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].identifier === id) return list[i];
+    }
+    return null;
+  }
+
   function bindPointerEvents(canvasHelper, handlers) {
     var api = getMiniGameApi();
     var canvas = canvasHelper.canvas;
+    var activeTouchId = null;
 
     if (api) {
       api.onTouchStart(function (e) {
-        var t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
-        if (t && handlers.onDown) { var p = canvasHelper.screenToLogical(t.clientX, t.clientY); handlers.onDown(p.x, p.y); }
+        var t = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]);
+        if (!t) return;
+        if (activeTouchId !== null) return;
+        activeTouchId = t.identifier !== undefined ? t.identifier : 0;
+        var tc = getTouchCoord(t);
+        if (handlers.onDown) { var p = canvasHelper.screenToLogical(tc.x, tc.y); handlers.onDown(p.x, p.y); }
       });
       api.onTouchMove(function (e) {
-        var t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
-        if (t && handlers.onMove) { var p = canvasHelper.screenToLogical(t.clientX, t.clientY); handlers.onMove(p.x, p.y); }
+        var t = findTouchById(e.touches, activeTouchId) || findTouchById(e.changedTouches, activeTouchId);
+        if (!t) return;
+        var tc = getTouchCoord(t);
+        if (handlers.onMove) { var p = canvasHelper.screenToLogical(tc.x, tc.y); handlers.onMove(p.x, p.y); }
       });
       api.onTouchEnd(function (e) {
-        var t = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]);
-        if (t && handlers.onUp) { var p = canvasHelper.screenToLogical(t.clientX, t.clientY); handlers.onUp(p.x, p.y); }
+        var t = findTouchById(e.changedTouches, activeTouchId);
+        if (!t) return;
+        activeTouchId = null;
+        var tc = getTouchCoord(t);
+        if (handlers.onUp) { var p = canvasHelper.screenToLogical(tc.x, tc.y); handlers.onUp(p.x, p.y); }
       });
-      if (api.onTouchCancel) api.onTouchCancel(function () { if (handlers.onCancel) handlers.onCancel(); });
+      if (api.onTouchCancel) {
+        api.onTouchCancel(function () {
+          activeTouchId = null;
+          if (handlers.onCancel) handlers.onCancel();
+        });
+      }
       return;
     }
 
@@ -163,23 +299,32 @@
     canvas.addEventListener('touchstart', function (e) {
       e.preventDefault();
       _lastTouchTs = Date.now();
-      var t = e.touches && e.touches[0];
-      if (t && handlers.onDown) { var p = canvasHelper.screenToLogical(t.clientX, t.clientY); handlers.onDown(p.x, p.y); }
+      var t = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]);
+      if (!t || activeTouchId !== null) return;
+      activeTouchId = t.identifier !== undefined ? t.identifier : 0;
+      var tc = getTouchCoord(t);
+      if (handlers.onDown) { var p = canvasHelper.screenToLogical(tc.x, tc.y); handlers.onDown(p.x, p.y); }
     }, { passive: false });
     canvas.addEventListener('touchmove', function (e) {
       e.preventDefault();
       _lastTouchTs = Date.now();
-      var t = e.touches && e.touches[0];
-      if (t && handlers.onMove) { var p = canvasHelper.screenToLogical(t.clientX, t.clientY); handlers.onMove(p.x, p.y); }
+      var t = findTouchById(e.touches, activeTouchId) || findTouchById(e.changedTouches, activeTouchId);
+      if (!t) return;
+      var tc = getTouchCoord(t);
+      if (handlers.onMove) { var p = canvasHelper.screenToLogical(tc.x, tc.y); handlers.onMove(p.x, p.y); }
     }, { passive: false });
     canvas.addEventListener('touchend', function (e) {
       e.preventDefault();
       _lastTouchTs = Date.now();
-      var t = e.changedTouches && e.changedTouches[0];
-      if (t && handlers.onUp) { var p = canvasHelper.screenToLogical(t.clientX, t.clientY); handlers.onUp(p.x, p.y); }
+      var t = findTouchById(e.changedTouches, activeTouchId);
+      if (!t) return;
+      activeTouchId = null;
+      var tc = getTouchCoord(t);
+      if (handlers.onUp) { var p = canvasHelper.screenToLogical(tc.x, tc.y); handlers.onUp(p.x, p.y); }
     }, { passive: false });
     canvas.addEventListener('touchcancel', function () {
       _lastTouchTs = Date.now();
+      activeTouchId = null;
       if (handlers.onCancel) handlers.onCancel();
     });
 
@@ -209,10 +354,14 @@
     if (NS.Storage && !NS.Storage.get().settings.vibration) return;
     var api = getMiniGameApi();
     if (api && api.vibrateShort) {
-      try { api.vibrateShort({ type: type === 'heavy' ? 'heavy' : 'light' }); } catch (err) {}
+      try { api.vibrateShort({ type: type === 'heavy' ? 'heavy' : (type === 'medium' ? 'medium' : 'light') }); } catch (err) {}
     } else if (typeof navigator !== 'undefined' && navigator.vibrate) {
-      try { navigator.vibrate(type === 'heavy' ? 35 : 15); } catch (err2) {}
+      try { navigator.vibrate(type === 'heavy' ? 35 : (type === 'medium' ? 24 : 15)); } catch (err2) {}
     }
+  }
+
+  function vibrateShort(type) {
+    vibrate(type || 'light');
   }
 
   function setSimulateCapsule(flag) {
@@ -223,35 +372,75 @@
     return _simulateCapsule;
   }
 
+  function setSimulatedDevice(profile) {
+    _simulatedDevice = profile || null;
+    if (!profile) _lastViewportMetrics = null;
+  }
+
+  function getSimulatedDevice() {
+    return _simulatedDevice;
+  }
+
+  function computeDeviceSafeInsets(sys, menu, isSim) {
+    var logicalW = Config.CANVAS.WIDTH;
+    var logicalH = Config.CANVAS.HEIGHT;
+    var winW = (sys && sys.windowWidth > 0) ? sys.windowWidth : 375;
+    var winH = (sys && sys.windowHeight > 0) ? sys.windowHeight : 667;
+    var scale = Math.max(0.01, Math.min(winW / logicalW, winH / logicalH));
+    var offsetX = (winW - logicalW * scale) * 0.5;
+    var offsetY = (winH - logicalH * scale) * 0.5;
+
+    var safeTopCss = (sys && sys.safeArea && typeof sys.safeArea.top === 'number')
+      ? sys.safeArea.top
+      : ((sys && typeof sys.statusBarHeight === 'number') ? sys.statusBarHeight : 0);
+    var safeBottomCss = (sys && sys.safeArea && typeof sys.safeArea.bottom === 'number' && winH > sys.safeArea.bottom)
+      ? (winH - sys.safeArea.bottom)
+      : 0;
+
+    var top = Math.min(90, Math.max(0, Math.round((safeTopCss - offsetY) / scale)));
+    var bottom = Math.min(64, Math.max(0, Math.round((safeBottomCss - offsetY) / scale)));
+
+    if (menu && menu.width > 0) {
+      var capLeft = Math.min(logicalW, Math.max(400, Math.round((menu.left - offsetX) / scale)));
+      var capBottom = Math.max(0, Math.round((menu.bottom - offsetY) / scale));
+      var capTop = Math.max(top, Math.round((menu.top - offsetY) / scale));
+      return {
+        top: top,
+        bottom: bottom,
+        capsuleLeft: capLeft,
+        capsuleBottom: capBottom,
+        capsuleTop: capTop,
+        capsuleWidth: Math.round(menu.width / scale),
+        capsuleHeight: Math.round(menu.height / scale),
+        simulated: Boolean(isSim)
+      };
+    }
+
+    return {
+      top: Math.max(top, 20),
+      bottom: bottom,
+      capsuleLeft: 540,
+      capsuleBottom: Math.max(112, top + 68),
+      capsuleWidth: 174,
+      capsuleHeight: 60,
+      simulated: Boolean(isSim)
+    };
+  }
+
   function getSafeInsets() {
+    if (_simulatedDevice) {
+      return computeDeviceSafeInsets(_simulatedDevice, _simulatedDevice.menuRect || null, true);
+    }
     var api = getMiniGameApi();
     if (api) {
-      if (typeof api.getMenuButtonBoundingClientRect === 'function') {
-        try {
-          var sys = api.getSystemInfoSync ? api.getSystemInfoSync() : { windowWidth: 375, windowHeight: 667 };
-          var menu = api.getMenuButtonBoundingClientRect();
-          if (menu && menu.width > 0) {
-            var logicalW = Config.CANVAS.WIDTH;
-            var logicalH = Config.CANVAS.HEIGHT;
-            var scale = Math.min(sys.windowWidth / logicalW, sys.windowHeight / logicalH);
-            var offsetX = (sys.windowWidth - logicalW * scale) * 0.5;
-            var offsetY = (sys.windowHeight - logicalH * scale) * 0.5;
-            var capLeft = Math.round((menu.left - offsetX) / scale);
-            var capBottom = Math.round((menu.bottom - offsetY) / scale);
-            var capTop = Math.max(0, Math.round((menu.top - offsetY) / scale));
-            return {
-              top: capTop,
-              capsuleLeft: Math.min(logicalW, Math.max(400, capLeft)),
-              capsuleBottom: Math.max(0, capBottom),
-              capsuleWidth: Math.round(menu.width / scale),
-              capsuleHeight: Math.round(menu.height / scale),
-              simulated: false
-            };
-          }
-        } catch (e) {}
-      }
+      try {
+        var sys = api.getSystemInfoSync ? api.getSystemInfoSync() : { windowWidth: 375, windowHeight: 667 };
+        var menu = typeof api.getMenuButtonBoundingClientRect === 'function' ? api.getMenuButtonBoundingClientRect() : null;
+        return computeDeviceSafeInsets(sys, menu, false);
+      } catch (e) {}
       return {
         top: 44,
+        bottom: 0,
         capsuleLeft: 540,
         capsuleBottom: 112,
         capsuleWidth: 174,
@@ -262,6 +451,7 @@
     if (_simulateCapsule) {
       return {
         top: 44,
+        bottom: 0,
         capsuleLeft: 550,
         capsuleBottom: 112,
         capsuleWidth: 174,
@@ -271,6 +461,7 @@
     }
     return {
       top: 0,
+      bottom: 0,
       capsuleLeft: 750,
       capsuleBottom: 0,
       capsuleWidth: 0,
@@ -392,11 +583,17 @@
   return {
     env: env,
     getMiniGameApi: getMiniGameApi,
+    getDeviceTier: getDeviceTier,
+    getRecommendedDprCap: getRecommendedDprCap,
+    getViewportMetrics: getViewportMetrics,
     createMainCanvas: createMainCanvas,
     bindPointerEvents: bindPointerEvents,
     vibrate: vibrate,
+    vibrateShort: vibrateShort,
     setSimulateCapsule: setSimulateCapsule,
     isSimulatingCapsule: isSimulatingCapsule,
+    setSimulatedDevice: setSimulatedDevice,
+    getSimulatedDevice: getSimulatedDevice,
     getSafeInsets: getSafeInsets,
     shareReport: shareReport,
     downloadCanvasPng: downloadCanvasPng,

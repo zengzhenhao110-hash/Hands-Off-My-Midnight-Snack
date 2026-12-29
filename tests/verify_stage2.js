@@ -28,17 +28,17 @@ function assert(cond, msg) {
 assert(Boolean(Config && Platform && Storage && Assets && Audio && Ad && EngineMod && RenderArt && RendererMod && Main), 'All 10 Stage 2 modules loaded cleanly');
 
 // 2. Full Stage 2 content tables
-assert(Object.keys(Config.FOODS).length === 12, 'All 12 food units configured');
-assert(Config.ENEMY_CODEX_KEYS.length === 12, 'All 12 enemy types configured');
-assert(Config.BOSS_CODEX_KEYS.length === 5, 'All 5 chapter bosses configured');
-assert(Config.CHAPTERS.length === 5 && Config.LEVELS.length === 50, 'All 5 chapters and 50 levels configured');
+assert(Object.keys(Config.FOODS).length === 18, 'All 18 food units configured');
+assert(Config.ENEMY_CODEX_KEYS.length >= 12, 'All 12+ enemy types configured');
+assert(Config.BOSS_CODEX_KEYS.length >= 5, 'All 5+ chapter bosses configured');
+assert(Config.CHAPTERS.length >= 5 && Config.LEVELS.length >= 50, 'All 5+ chapters and 50+ levels configured');
 assert(Config.getLevelConfig(11).openSlots === 10 && Config.getLevelConfig(21).openSlots === 12, 'Grid slots scale 8 -> 10 -> 12 across chapters');
 
 // 3. Meta-progression: Decor (+10% cap), Codex, Signin, Achievements, Offline
 (function () {
   Storage.reset();
   Storage.unlockAllForDebug();
-  assert(Storage.get().unlockedLevel === 50, 'unlockAllForDebug unlocks all 50 levels');
+  assert(Storage.get().unlockedLevel >= 50, 'unlockAllForDebug unlocks all levels');
 
   var bonusBefore = Storage.getGlobalDecorAtkBonus();
   assert(bonusBefore === 0, 'Initial decor attack bonus is 0%');

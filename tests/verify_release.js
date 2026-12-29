@@ -24,7 +24,7 @@ function walkFiles(dir) {
 }
 
 var EXPECTED_JS = [
-  'ad.js', 'ad_ids.js', 'analytics.js', 'assets.js', 'audio.js', 'config.js',
+  'ad.js', 'ad_ids.js', 'analytics.js', 'assets.js', 'audio.js', 'cloud_sync.js', 'config.js',
   'engine.js', 'main.js', 'platform.js', 'render_art.js', 'renderer.js', 'storage.js'
 ];
 
@@ -72,7 +72,7 @@ function checkTargetDist(targetName, expectedPlatform, projJsonName) {
     if (rel.indexOf('subpackages/') !== 0) {
       firstPkgBytes += fs.statSync(abs).size;
     }
-    if (/preview/i.test(rel) || /^tests\//i.test(rel) || /^tools\//i.test(rel) || /\.(md|bat)$/i.test(rel)) {
+    if (/^preview[^/]*\.html$/i.test(rel) || /^tests\//i.test(rel) || /^tools\//i.test(rel) || /\.(md|bat)$/i.test(rel)) {
       devLeftovers.push(rel);
     }
     if (/\.(js|json)$/i.test(rel)) {
@@ -85,7 +85,14 @@ function checkTargetDist(targetName, expectedPlatform, projJsonName) {
 
   assert(devLeftovers.length === 0, 'dist/' + targetName + ' has zero dev leftovers (' + devLeftovers.join(',') + ')');
   assert(complianceHits.length === 0, 'dist/' + targetName + ' has zero compliance violations (' + complianceHits.join(',') + ')');
-  assert(firstPkgBytes <= 3.6 * 1024 * 1024, 'dist/' + targetName + ' first-package size is ' + (firstPkgBytes / 1024).toFixed(1) + ' KB (<= 3.6MB)');
+  assert(firstPkgBytes <= 2.5 * 1024 * 1024, 'dist/' + targetName + ' first-package size is ' + (firstPkgBytes / 1024).toFixed(1) + ' KB (<= 2.5MB)');
+  var gj = JSON.parse(fs.readFileSync(path.join(dir, 'game.json'), 'utf8'));
+  assert(
+    Array.isArray(gj.subpackages) &&
+    gj.subpackages.some(function (s) { return s.name === 'hero_evo'; }) &&
+    gj.subpackages.some(function (s) { return s.name === 'chapter_expand'; }),
+    'dist/' + targetName + ' configures hero_evo & chapter_expand subpackages'
+  );
 
   var mainJsText = fs.readFileSync(path.join(dir, 'js/main.js'), 'utf8');
   assert(

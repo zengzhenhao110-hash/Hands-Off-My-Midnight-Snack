@@ -10,21 +10,47 @@
 
   var ALL_TRACKS = [
     'bgm_home', 'bgm_battle', 'bgm_boss',
-    'sfx_button', 'sfx_summon', 'sfx_merge_1', 'sfx_merge_3', 'sfx_merge_5',
-    'sfx_punch', 'sfx_arrow', 'sfx_cannon', 'sfx_magic',
-    'sfx_crit', 'sfx_coin', 'sfx_spatula', 'sfx_boss_warn', 'sfx_wokhei',
-    'sfx_win', 'sfx_fail', 'sfx_star', 'sfx_chest', 'sfx_card_flip', 'sfx_steal', 'sfx_recover'
+    'bgm_ch1_fridge', 'bgm_ch2_stove', 'bgm_ch3_table', 'bgm_ch4_night',
+    'bgm_ch5_izakaya', 'bgm_ch6_bbq', 'bgm_ch7_market', 'bgm_ch8_hotpot', 'bgm_endless',
+    'sfx_button', 'sfx_summon', 'sfx_merge_1', 'sfx_merge_3', 'sfx_merge_5', 'sfx_evolve_tier',
+    'sfx_punch', 'sfx_arrow', 'sfx_cannon', 'sfx_magic', 'sfx_flame_roar', 'sfx_ice_chime', 'sfx_pizza_spin', 'sfx_blade_slash',
+    'sfx_claw_snap', 'sfx_sizzle_grill', 'sfx_skewer_whoosh', 'sfx_bubble_poison', 'sfx_laser_charge',
+    'sfx_frog_boing', 'sfx_oil_splash', 'sfx_shield_clang', 'sfx_portal_warp',
+    'sfx_crit', 'sfx_coin', 'sfx_spatula', 'sfx_boss_warn', 'sfx_wokhei', 'sfx_combo_tier', 'sfx_synergy_boom',
+    'sfx_win', 'sfx_fail', 'sfx_star', 'sfx_chest', 'sfx_card_flip', 'sfx_steal', 'sfx_recover',
+    'sfx_step_patter', 'sfx_wing_flap', 'sfx_slime_squish', 'sfx_roll_rumble',
+    'sfx_enemy_chomp', 'sfx_enemy_pounce', 'sfx_enemy_web_spit', 'sfx_boss_roar',
+    'sfx_hit_thud', 'sfx_hit_burn', 'sfx_hit_freeze', 'sfx_enemy_flee',
+    'sfx_shop_buy', 'sfx_upgrade_power', 'sfx_shop_coins_fly', 'sfx_error_buzz',
+    'sfx_skin_neon', 'sfx_skin_frost', 'sfx_skin_dragon', 'sfx_skin_galaxy', 'sfx_skin_equip',
+    'sfx_eskin_pirate', 'sfx_eskin_ninja', 'sfx_eskin_wealth', 'sfx_eskin_mecha', 'sfx_prop_break',
+    'sfx_firework_pop', 'sfx_victory_fanfare', 'sfx_star_pop'
   ];
 
   var _ctx = null;
   var _bgmTimer = null;
   var _bgmStep = 0;
-  var _bgmMode = 'home'; // 'home' | 'battle' | 'wokhei' | 'boss'
+  var _bgmMode = 'home'; // 'home' | 'battle' | 'wokhei' | 'boss' | 'endless'
+  var _bgmChapter = 1;
   var _bgmPausedByHide = false;
+
+  var CHAPTER_BGM_MAP = {
+    1: 'bgm_ch1_fridge',
+    2: 'bgm_ch2_stove',
+    3: 'bgm_ch3_table',
+    4: 'bgm_ch4_night',
+    5: 'bgm_ch5_izakaya',
+    6: 'bgm_ch6_bbq',
+    7: 'bgm_ch7_market',
+    8: 'bgm_ch8_hotpot'
+  };
 
   var _bufferCache = {};
   var _loadingTracks = {};
   var _lastSfxTs = {};
+  var _sfxWindowStart = 0;
+  var _sfxWindowCount = 0;
+  var _audioPreloadStarted = false;
   var _webBgmSource = null;
   var _webBgmGain = null;
   var _webBgmTrack = '';
@@ -32,8 +58,23 @@
   var _miniBgmTrack = '';
   var _miniSfxPool = [];
   var _miniPoolIdx = 0;
+  var _fileBgm = null;
+  var _fileBgmTrack = '';
+  var _fileSfxPool = [];
+  var _fileSfxIdx = 0;
+
+  function isHttpWeb() {
+    return Boolean(root.location && (root.location.protocol === 'http:' || root.location.protocol === 'https:'));
+  }
+
+  function isFileWeb() {
+    return Boolean(root.location && root.location.protocol === 'file:' && typeof root.Audio === 'function');
+  }
 
   function getTrackSrc(name) {
+    if (NS.Config && NS.Config.SubpackageAudio && NS.Config.SubpackageAudio[name]) {
+      return NS.Config.SubpackageAudio[name];
+    }
     return 'assets/audio/' + name + '.mp3';
   }
 
@@ -54,6 +95,7 @@
   }
 
   function loadWebBuffer(name) {
+    if (!isHttpWeb()) return;
     if (_bufferCache[name] || _loadingTracks[name]) return;
     if (typeof root.fetch !== 'function') return;
     var ctx = ensureContext();
@@ -67,7 +109,7 @@
         return ctx.decodeAudioData(buf);
       }).then(function (decoded) {
         _bufferCache[name] = decoded;
-        if ((name === 'bgm_home' || name === 'bgm_battle' || name === 'bgm_boss') && getTargetBgmTrack() === name) {
+        if (name.indexOf('bgm_') === 0 && getTargetBgmTrack() === name) {
           startBgmLoop();
         }
       }).catch(function () {
@@ -78,11 +120,28 @@
     }
   }
 
+  var CORE_TRACKS = ['bgm_home', 'sfx_button', 'sfx_summon', 'sfx_merge_1', 'sfx_punch'];
+
   function preloadAllWeb() {
-    if (NS.Platform && NS.Platform.getMiniGameApi()) return;
-    for (var i = 0; i < ALL_TRACKS.length; i++) {
-      loadWebBuffer(ALL_TRACKS[i]);
+    if ((NS.Platform && NS.Platform.getMiniGameApi()) || !isHttpWeb()) return;
+    if (_audioPreloadStarted) return;
+    _audioPreloadStarted = true;
+    for (var i = 0; i < CORE_TRACKS.length; i++) {
+      loadWebBuffer(CORE_TRACKS[i]);
     }
+    var rest = [];
+    for (var j = 0; j < ALL_TRACKS.length; j++) {
+      if (CORE_TRACKS.indexOf(ALL_TRACKS[j]) === -1) rest.push(ALL_TRACKS[j]);
+    }
+    if (typeof setTimeout !== 'function') return;
+    var idx = 0;
+    function loadNextBatch() {
+      if (idx >= rest.length) return;
+      loadWebBuffer(rest[idx++]);
+      if (idx < rest.length) loadWebBuffer(rest[idx++]);
+      if (idx < rest.length) setTimeout(loadNextBatch, 180);
+    }
+    setTimeout(loadNextBatch, 220);
   }
 
   function unlock() {
@@ -98,6 +157,9 @@
     if (_miniBgm && typeof _miniBgm.pause === 'function') {
       try { _miniBgm.pause(); } catch (e) {}
     }
+    if (_fileBgm && typeof _fileBgm.pause === 'function') {
+      try { _fileBgm.pause(); } catch (eF) {}
+    }
     stopWebBgmSource();
     if (_bgmTimer) {
       clearInterval(_bgmTimer);
@@ -111,6 +173,13 @@
     if (!isMusicOn()) return;
     if (_miniBgm && typeof _miniBgm.play === 'function') {
       try { _miniBgm.play(); return; } catch (e) {}
+    }
+    if (_fileBgm && typeof _fileBgm.play === 'function') {
+      try {
+        var fp = _fileBgm.play();
+        if (fp && typeof fp.catch === 'function') fp.catch(function () {});
+        return;
+      } catch (eF) {}
     }
     startBgmLoop();
   }
@@ -155,17 +224,31 @@
     }
   }
 
-  function isThrottled(name) {
+  var WALK_SFX = { sfx_step_patter: 1, sfx_wing_flap: 1, sfx_slime_squish: 1, sfx_roll_rumble: 1 };
+  var HIT_SFX = { sfx_hit_thud: 1, sfx_hit_burn: 1, sfx_hit_freeze: 1, sfx_shield_clang: 1 };
+  var PRIORITY_UI_SFX = { sfx_shop_buy: 1, sfx_upgrade_power: 1, sfx_shop_coins_fly: 1, sfx_error_buzz: 1, sfx_boss_roar: 1, sfx_firework_pop: 1, sfx_victory_fanfare: 1, sfx_star_pop: 1, sfx_coin: 1 };
+
+  function isThrottled(name, customMinGap) {
     var now = Date.now();
-    var minGap = name === 'sfx_arrow' ? 75 : 50;
+    var minGap = customMinGap !== undefined ? customMinGap : (WALK_SFX[name] ? 150 : (HIT_SFX[name] ? 70 : (name === 'sfx_arrow' ? 75 : 50)));
     if (_lastSfxTs[name] && now - _lastSfxTs[name] < minGap) return true;
+    if (PRIORITY_UI_SFX[name]) {
+      _lastSfxTs[name] = now;
+      return false;
+    }
+    if (now - _sfxWindowStart > 60) {
+      _sfxWindowStart = now;
+      _sfxWindowCount = 0;
+    }
+    if (_sfxWindowCount >= 4) return true;
+    _sfxWindowCount++;
     _lastSfxTs[name] = now;
     return false;
   }
 
   function playMp3Sfx(name, opts) {
-    if (!isSfxOn() || isThrottled(name)) return true;
     opts = opts || {};
+    if (!isSfxOn() || isThrottled(name, opts.minGap)) return true;
     var rate = opts.rate || 1.0;
 
     var api = NS.Platform ? NS.Platform.getMiniGameApi() : null;
@@ -174,6 +257,9 @@
         if (_miniSfxPool.length < 6) {
           var inst = api.createInnerAudioContext();
           inst.volume = 0.65;
+          if (typeof inst.onError === 'function') {
+            inst.onError(function () {});
+          }
           _miniSfxPool.push(inst);
         }
         var ctxMini = _miniSfxPool[_miniPoolIdx % _miniSfxPool.length];
@@ -184,6 +270,25 @@
         ctxMini.play();
         return true;
       } catch (e) {
+        return false;
+      }
+    }
+
+    if (isFileWeb()) {
+      try {
+        if (_fileSfxPool.length < 4) {
+          var fInst = new root.Audio();
+          fInst.volume = opts.gain || 0.65;
+          _fileSfxPool.push(fInst);
+        }
+        var fEl = _fileSfxPool[_fileSfxIdx % _fileSfxPool.length];
+        _fileSfxIdx++;
+        fEl.src = getTrackSrc(name);
+        if (typeof fEl.playbackRate === 'number') fEl.playbackRate = rate;
+        var fPlay = fEl.play();
+        if (fPlay && typeof fPlay.catch === 'function') fPlay.catch(function () {});
+        return true;
+      } catch (eFile) {
         return false;
       }
     }
@@ -269,7 +374,7 @@
   function playMerge(level) {
     unlock();
     var lv = level || 2;
-    var track = lv >= 5 ? 'sfx_merge_5' : (lv >= 3 ? 'sfx_merge_3' : 'sfx_merge_1');
+    var track = lv >= 5 ? 'sfx_merge_5' : (lv === 3 ? 'sfx_merge_3' : (lv === 2 || lv === 4 ? 'sfx_evolve_tier' : 'sfx_merge_1'));
     if (!playMp3Sfx(track)) {
       var base = 440 + lv * 55;
       playTone(base, 0.11, 'triangle', 0.14);
@@ -278,11 +383,19 @@
     }
   }
 
-  function playShoot(foodId) {
-    var track = 'sfx_punch';
-    if (foodId === 'food_02' || foodId === 'food_08') track = 'sfx_arrow';
-    else if (foodId === 'food_03' || foodId === 'food_12') track = 'sfx_cannon';
-    else if (foodId === 'food_04' || foodId === 'food_06' || foodId === 'food_11') track = 'sfx_magic';
+  function playShoot(foodId, skinId) {
+    var effSkin = skinId || (NS.Storage && NS.Storage.getEquippedFoodSkin ? NS.Storage.getEquippedFoodSkin(foodId) : 'default');
+    if (effSkin && effSkin !== 'default') {
+      if (playMp3Sfx('sfx_skin_' + effSkin, { gain: 0.45 })) return;
+    }
+    var trackMap = {
+      food_01: 'sfx_punch', food_02: 'sfx_arrow', food_03: 'sfx_magic', food_04: 'sfx_cannon',
+      food_05: 'sfx_flame_roar', food_06: 'sfx_ice_chime', food_07: 'sfx_pizza_spin', food_08: 'sfx_blade_slash',
+      food_09: 'sfx_magic', food_10: 'sfx_blade_slash', food_11: 'sfx_magic', food_12: 'sfx_cannon',
+      food_13: 'sfx_claw_snap', food_14: 'sfx_sizzle_grill', food_15: 'sfx_skewer_whoosh',
+      food_16: 'sfx_bubble_poison', food_17: 'sfx_ice_chime', food_18: 'sfx_laser_charge'
+    };
+    var track = trackMap[foodId] || 'sfx_punch';
     if (playMp3Sfx(track, { gain: 0.42 })) return;
 
     if (foodId === 'food_02') playTone(720, 0.045, 'square', 0.04, 460);
@@ -291,8 +404,107 @@
     else playTone(560, 0.055, 'triangle', 0.055, 380);
   }
 
+  function playHitKind(kind) {
+    var track = kind === 'shield' ? 'sfx_shield_clang' : (kind === 'freeze' || kind === 'ice' ? 'sfx_hit_freeze' : (kind === 'burn' || kind === 'poison' ? 'sfx_hit_burn' : 'sfx_hit_thud'));
+    if (playMp3Sfx(track, { gain: 0.45 })) return;
+    if (kind === 'shield') playTone(920, 0.08, 'square', 0.08, 620);
+    else if (kind === 'freeze' || kind === 'ice') playTone(980, 0.12, 'sine', 0.07, 1480);
+    else if (kind === 'burn' || kind === 'poison') playTone(260, 0.07, 'sawtooth', 0.05, 190);
+    else playTone(220, 0.04, 'triangle', 0.04, 140);
+  }
+
   function playHit() {
-    playTone(220, 0.04, 'triangle', 0.04, 140);
+    playHitKind('phys');
+  }
+
+  function playEnemyWalk(kind) {
+    var track = kind === 'fly' ? 'sfx_wing_flap' : (kind === 'slime' ? 'sfx_slime_squish' : (kind === 'roll' ? 'sfx_roll_rumble' : 'sfx_step_patter'));
+    if (playMp3Sfx(track, { gain: 0.34 })) return;
+    if (kind === 'fly') playTone(460, 0.04, 'sine', 0.03, 540);
+    else if (kind === 'slime') playTone(190, 0.06, 'sine', 0.035, 130);
+    else if (kind === 'roll') playTone(120, 0.07, 'triangle', 0.04, 95);
+    else playTone(280, 0.03, 'triangle', 0.025, 220);
+  }
+
+  function playEnemyAttack(kind) {
+    var track = kind === 'pounce' ? 'sfx_enemy_pounce' : (kind === 'web' || kind === 'ink' ? 'sfx_enemy_web_spit' : (kind === 'boss_roar' ? 'sfx_boss_roar' : 'sfx_enemy_chomp'));
+    if (playMp3Sfx(track, { gain: kind === 'boss_roar' ? 0.72 : 0.50 })) return;
+    if (kind === 'boss_roar') playTone(150, 0.34, 'sawtooth', 0.18, 85);
+    else if (kind === 'pounce') playTone(420, 0.12, 'sawtooth', 0.10, 210);
+    else if (kind === 'web' || kind === 'ink') playTone(640, 0.09, 'sine', 0.07, 320);
+    else playTone(240, 0.08, 'square', 0.08, 160);
+  }
+
+  function playEnemyFlee() {
+    if (!playMp3Sfx('sfx_enemy_flee', { gain: 0.48 })) {
+      playTone(540, 0.14, 'triangle', 0.10, 860);
+    }
+  }
+
+  function playShopBuy() {
+    unlock();
+    if (!playMp3Sfx('sfx_shop_buy', { gain: 0.65 })) {
+      playTone(587, 0.09, 'triangle', 0.12, 880);
+      playTone(880, 0.14, 'sine', 0.12, 1175, 0.06);
+    }
+  }
+
+  function playUpgradePower() {
+    unlock();
+    if (!playMp3Sfx('sfx_upgrade_power', { gain: 0.68 })) {
+      playTone(523, 0.1, 'triangle', 0.12);
+      playTone(659, 0.1, 'triangle', 0.12, null, 0.06);
+      playTone(784, 0.16, 'sine', 0.15, 1046, 0.12);
+    }
+  }
+
+  function playShopCoinsFly() {
+    if (!playMp3Sfx('sfx_shop_coins_fly', { gain: 0.55 })) {
+      playTone(1046, 0.07, 'sine', 0.08, 1568);
+    }
+  }
+
+  function playErrorBuzz() {
+    unlock();
+    if (!playMp3Sfx('sfx_error_buzz', { gain: 0.58 })) {
+      playTone(170, 0.14, 'sawtooth', 0.12, 125);
+    }
+  }
+
+  function playFoodSkinSfx(skinId) {
+    unlock();
+    var sk = skinId || 'neon';
+    if (sk === 'default') return playButton();
+    if (!playMp3Sfx('sfx_skin_' + sk, { gain: 0.65 })) {
+      var freqMap = { neon: 740, frost: 920, dragon: 440, galaxy: 660 };
+      playTone(freqMap[sk] || 600, 0.16, 'triangle', 0.14, (freqMap[sk] || 600) * 1.25);
+    }
+  }
+
+  function playEnemySkinSfx(skinId) {
+    unlock();
+    var sk = skinId || 'pirate';
+    if (sk === 'default') return;
+    if (!playMp3Sfx('sfx_eskin_' + sk, { gain: 0.62 })) {
+      var freqMap = { pirate: 520, ninja: 780, wealth: 880, mecha: 310 };
+      playTone(freqMap[sk] || 500, 0.14, 'sine', 0.12, (freqMap[sk] || 500) * 1.2);
+    }
+  }
+
+  function playSkinEquip() {
+    unlock();
+    if (!playMp3Sfx('sfx_skin_equip', { gain: 0.68 })) {
+      playTone(587, 0.08, 'triangle', 0.12);
+      playTone(880, 0.14, 'sine', 0.14, 1175, 0.06);
+    }
+  }
+
+  function playPropBreak() {
+    unlock();
+    if (!playMp3Sfx('sfx_prop_break', { gain: 0.68 })) {
+      playTone(280, 0.08, 'square', 0.14, 120);
+      playTone(920, 0.12, 'sine', 0.12, 1320, 0.06);
+    }
   }
 
   function playCrit() {
@@ -332,11 +544,11 @@
   }
 
   function playFreeze() {
-    playTone(980, 0.14, 'sine', 0.08, 1480);
+    playHitKind('freeze');
   }
 
   function playBurn() {
-    playTone(260, 0.08, 'sawtooth', 0.05, 190);
+    playHitKind('burn');
   }
 
   function playSpatula() {
@@ -410,16 +622,64 @@
     }
   }
 
+  function playFireworkPop() {
+    unlock();
+    var rate = 0.95 + Math.random() * 0.13;
+    if (!playMp3Sfx('sfx_firework_pop', { rate: rate, gain: 0.7 })) {
+      playTone(420, 0.12, 'triangle', 0.12, 980);
+      playTone(1040, 0.18, 'sine', 0.1, 1480, 0.06);
+    }
+  }
+
+  function playVictoryFanfare() {
+    unlock();
+    if (!playMp3Sfx('sfx_victory_fanfare', { gain: 0.75 })) {
+      var notes = [523, 659, 784, 1046];
+      notes.forEach(function (n, idx) {
+        playTone(n, 0.2, 'triangle', 0.15, n * 1.02, idx * 0.09);
+      });
+    }
+  }
+
+  function playStarPop(starIdx) {
+    unlock();
+    var rates = [1.00, 1.18, 1.38];
+    var rate = rates[Math.max(0, Math.min(2, starIdx || 0))];
+    if (!playMp3Sfx('sfx_star_pop', { rate: rate, gain: 0.72, minGap: 40 })) {
+      playTone(660 * rate, 0.15, 'triangle', 0.14, 920 * rate);
+    }
+  }
+
+  function playCoinTick(stepIdx) {
+    unlock();
+    var idx = Math.max(0, stepIdx || 0);
+    var rate = Math.min(1.62, 1.00 + idx * 0.045);
+    if (!playMp3Sfx('sfx_coin', { rate: rate, gain: 0.48, minGap: 20 })) {
+      playTone(880 * rate, 0.06, 'sine', 0.09, 1180 * rate);
+    }
+  }
+
   var MELODIES = {
     home: [523, 659, 784, 659, 587, 659, 523, 392],
     battle: [523, 523, 659, 784, 659, 587, 523, 659],
     wokhei: [659, 784, 880, 1046, 880, 784, 880, 1046],
-    boss: [330, 392, 440, 392, 330, 294, 330, 440]
+    boss: [330, 392, 440, 392, 330, 294, 330, 440],
+    endless: [587, 659, 784, 880, 784, 659, 587, 523]
   };
 
   function getTargetBgmTrack() {
+    var userTrack = (NS.Storage && NS.Storage.get().settings && NS.Storage.get().settings.bgmTrack) || 'auto';
+    if (userTrack && userTrack !== 'auto' && ALL_TRACKS.indexOf(userTrack) !== -1) {
+      return userTrack;
+    }
     if (_bgmMode === 'boss') return 'bgm_boss';
-    if (_bgmMode === 'battle' || _bgmMode === 'wokhei') return 'bgm_battle';
+    if (_bgmMode === 'endless') return 'bgm_endless';
+    if (_bgmMode === 'battle' || _bgmMode === 'wokhei') {
+      return CHAPTER_BGM_MAP[_bgmChapter] || 'bgm_battle';
+    }
+    if (_bgmMode === 'home') {
+      return CHAPTER_BGM_MAP[_bgmChapter] || 'bgm_home';
+    }
     return 'bgm_home';
   }
 
@@ -431,19 +691,39 @@
     _webBgmTrack = '';
   }
 
-  function setBgmMode(mode) {
+  function setBgmMode(mode, chapterId) {
     var nextMode = mode || 'home';
-    if (_bgmMode === nextMode && (_bgmTimer || _webBgmSource || _miniBgm)) {
+    var nextCh = chapterId ? Math.max(1, Math.min(8, chapterId)) : _bgmChapter;
+    var prevTrack = getTargetBgmTrack();
+    var sameState = (_bgmMode === nextMode && _bgmChapter === nextCh);
+    _bgmMode = nextMode;
+    _bgmChapter = nextCh;
+    var nextTrack = getTargetBgmTrack();
+    if (sameState && prevTrack === nextTrack && (_bgmTimer || _webBgmSource || _miniBgm || _fileBgm)) {
       if (_webBgmSource && _webBgmSource.playbackRate) {
         _webBgmSource.playbackRate.value = nextMode === 'wokhei' ? 1.12 : 1.0;
       }
       if (_miniBgm && typeof _miniBgm.playbackRate === 'number') {
         _miniBgm.playbackRate = nextMode === 'wokhei' ? 1.12 : 1.0;
       }
+      if (_fileBgm && typeof _fileBgm.playbackRate === 'number') {
+        _fileBgm.playbackRate = nextMode === 'wokhei' ? 1.12 : 1.0;
+      }
       return;
     }
-    _bgmMode = nextMode;
     startBgmLoop();
+  }
+
+  function setUserBgmTrack(trackId) {
+    var chosen = (!trackId || trackId === 'auto' || ALL_TRACKS.indexOf(trackId) === -1) ? 'auto' : trackId;
+    if (NS.Storage) {
+      var st = NS.Storage.get();
+      if (!st.settings) st.settings = {};
+      st.settings.bgmTrack = chosen;
+      NS.Storage.save({ reason: 'bgm_track' });
+    }
+    startBgmLoop();
+    return chosen;
   }
 
   function startBgmLoop() {
@@ -470,6 +750,24 @@
         _miniBgm.play();
       } catch (e) {}
       return;
+    }
+
+    if (isFileWeb()) {
+      try {
+        if (!_fileBgm) {
+          _fileBgm = new root.Audio();
+          _fileBgm.loop = true;
+          _fileBgm.volume = 0.35;
+        }
+        if (_fileBgmTrack !== trackName) {
+          _fileBgmTrack = trackName;
+          _fileBgm.src = getTrackSrc(trackName);
+        }
+        if (typeof _fileBgm.playbackRate === 'number') _fileBgm.playbackRate = rate;
+        var fbPlay = _fileBgm.play();
+        if (fbPlay && typeof fbPlay.catch === 'function') fbPlay.catch(function () {});
+        return;
+      } catch (eFb) {}
     }
 
     var buf = _bufferCache[trackName];
@@ -527,16 +825,34 @@
     if (_miniBgm && typeof _miniBgm.pause === 'function') {
       try { _miniBgm.pause(); } catch (e) {}
     }
+    if (_fileBgm && typeof _fileBgm.pause === 'function') {
+      try { _fileBgm.pause(); } catch (eF) {}
+    }
   }
 
   return {
     unlock: unlock,
     bindAutoUnlock: bindAutoUnlock,
+    pauseForBackground: pauseForBackground,
+    resumeFromBackground: resumeFromBackground,
     playButton: playButton,
     playSummon: playSummon,
     playMerge: playMerge,
     playShoot: playShoot,
     playHit: playHit,
+    playHitKind: playHitKind,
+    playEnemyWalk: playEnemyWalk,
+    playEnemyAttack: playEnemyAttack,
+    playEnemyFlee: playEnemyFlee,
+    playShopBuy: playShopBuy,
+    playUpgradePower: playUpgradePower,
+    playShopCoinsFly: playShopCoinsFly,
+    playErrorBuzz: playErrorBuzz,
+    playFoodSkinSfx: playFoodSkinSfx,
+    playEnemySkinSfx: playEnemySkinSfx,
+    playSkinEquip: playSkinEquip,
+    playPropBreak: playPropBreak,
+    getTrackList: function () { return ALL_TRACKS.slice(); },
     playCrit: playCrit,
     playCoin: playCoin,
     playStar: playStar,
@@ -553,7 +869,15 @@
     playLv5Celebration: playLv5Celebration,
     playWin: playWin,
     playFail: playFail,
+    playFireworkPop: playFireworkPop,
+    playVictoryFanfare: playVictoryFanfare,
+    playStarPop: playStarPop,
+    playCoinTick: playCoinTick,
     setBgmMode: setBgmMode,
+    setUserBgmTrack: setUserBgmTrack,
+    getTargetBgmTrack: getTargetBgmTrack,
+    getBgmState: function () { return { mode: _bgmMode, chapter: _bgmChapter, track: getTargetBgmTrack() }; },
+    CHAPTER_BGM_MAP: CHAPTER_BGM_MAP,
     stopBgm: stopBgm
   };
 });

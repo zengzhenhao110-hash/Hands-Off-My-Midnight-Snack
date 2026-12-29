@@ -30,7 +30,7 @@ function scanAndSyncAssets() {
   var avail = {};
   var foundFiles = [];
 
-  ['bg', 'foods', 'enemies', 'ui', 'props', 'snacks', 'vfx'].forEach(function (group) {
+  ['bg', 'foods', 'enemies', 'ui', 'props', 'snacks', 'vfx', 'skins'].forEach(function (group) {
     var dir = path.join(ROOT, 'assets', group);
     if (!fs.existsSync(dir)) return;
     fs.readdirSync(dir).forEach(function (file) {
@@ -103,33 +103,148 @@ function calcDirStats(dirPath, excludeSubpkg) {
   return { fileCount: fileCount, totalBytes: totalBytes };
 }
 
-function moveCh2To5BgsToSubpackage(outDir) {
-  var bgDir = path.join(outDir, 'assets', 'bg');
-  if (!fs.existsSync(bgDir)) return false;
-  var subDir = path.join(outDir, 'subpackages', 'ch_bg');
-  ensureDir(subDir);
+function splitDualSubpackages(outDir) {
   var moved = {};
-  fs.readdirSync(bgDir).forEach(function (file) {
-    if (/^ch[2-5]_/i.test(file)) {
-      fs.renameSync(path.join(bgDir, file), path.join(subDir, file));
-      moved['assets/bg/' + file] = 'subpackages/ch_bg/' + file;
+  var subAudio = {};
+
+  function moveFile(relFrom, subName) {
+    var src = path.join(outDir, relFrom);
+    if (!fs.existsSync(src)) return;
+    var relSub = 'subpackages/' + subName + '/' + relFrom;
+    var dest = path.join(outDir, relSub);
+    ensureDir(path.dirname(dest));
+    fs.renameSync(src, dest);
+    moved[relFrom] = relSub;
+  }
+
+  // 1. subpackages/hero_evo: all *_lv[2-5].png evolution sprites + late foods & late projectiles
+  var foodsDir = path.join(outDir, 'assets/foods');
+  if (fs.existsSync(foodsDir)) {
+    fs.readdirSync(foodsDir).forEach(function (f) {
+      if (/_lv[2-5]\.png$/i.test(f) || /^food_0[5-9]\.png$/i.test(f) || /^food_1[0-8]\.png$/i.test(f) || f === 'minion_shrimp.png' || f === 'minion_brazier.png') {
+        moveFile('assets/foods/' + f, 'hero_evo');
+      }
+    });
+  }
+  [
+    'proj_claw_snap.png', 'proj_dumpling_twin.png', 'proj_flame_wave.png', 'proj_ice_nova.png',
+    'proj_ice_shard.png', 'proj_noodle_boom.png', 'proj_noodle_whip.png', 'proj_oyster_beam.png',
+    'proj_pizza_disc.png', 'proj_skewer_flame.png', 'proj_sushi_slash.png', 'proj_tofu_cloud.png',
+    'vfx_poison_bubble.png', 'vfx_fire_trail.png',
+    'vfx_skin_aura_neon.png', 'vfx_skin_aura_frost.png', 'vfx_skin_aura_dragon.png', 'vfx_skin_aura_galaxy.png'
+  ].forEach(function (f) { moveFile('assets/vfx/' + f, 'hero_evo'); });
+
+  var skinsDir = path.join(outDir, 'assets/skins');
+  if (fs.existsSync(skinsDir)) {
+    fs.readdirSync(skinsDir).forEach(function (f) {
+      if (IMG_EXT_RE.test(f)) moveFile('assets/skins/' + f, 'hero_evo');
+    });
+  }
+
+  [
+    'sfx_skin_neon.mp3', 'sfx_skin_frost.mp3', 'sfx_skin_dragon.mp3', 'sfx_skin_galaxy.mp3', 'sfx_skin_equip.mp3',
+    'sfx_eskin_pirate.mp3', 'sfx_eskin_ninja.mp3', 'sfx_eskin_wealth.mp3', 'sfx_eskin_mecha.mp3', 'sfx_prop_break.mp3'
+  ].forEach(function (f) {
+    var relFrom = 'assets/audio/' + f;
+    if (fs.existsSync(path.join(outDir, relFrom))) {
+      moveFile(relFrom, 'hero_evo');
+      subAudio[f.replace(/\.mp3$/i, '')] = 'subpackages/hero_evo/' + relFrom;
     }
   });
-  if (Object.keys(moved).length === 0) return false;
-  fs.writeFileSync(path.join(subDir, 'game.js'), "'use strict';\n", 'utf8');
+
+  // 2. subpackages/chapter_expand: ch2~8 + endless BGs, expanded enemies/props/ui/audio
+  var bgDir = path.join(outDir, 'assets/bg');
+  if (fs.existsSync(bgDir)) {
+    fs.readdirSync(bgDir).forEach(function (f) {
+      if (!/^(ch1_fridge)\./i.test(f)) moveFile('assets/bg/' + f, 'chapter_expand');
+    });
+  }
+
+  var expEnemies = [
+    'cat.png', 'snail.png', 'spider.png', 'mosquito.png', 'beetle.png', 'bat.png', 'hedgehog.png', 'crow.png',
+    'gecko.png', 'pigeon.png', 'stray_dog.png', 'moth.png', 'frog.png', 'crab_thief.png',
+    'squirrel.png', 'weasel.png', 'slime_oil.png', 'seagull.png', 'centipede.png', 'hamster_roll.png',
+    'boss_cockroach.png', 'boss_cat.png',
+    'boss_fly.png', 'boss_raccoon.png', 'boss_dog.png', 'boss_seagull.png', 'boss_octopus.png', 'boss_gourmet_king.png'
+  ];
+  expEnemies.forEach(function (f) { moveFile('assets/enemies/' + f, 'chapter_expand'); });
+
+  var expProps = [
+    'prop_pot.png', 'prop_bowl.png', 'road_tex_stove.png',
+    'prop_cake_box.png', 'prop_cheese_block.png', 'prop_cutting_board.png', 'prop_ramen_pot.png',
+    'prop_soda_pack.png', 'prop_soy_jug.png', 'tile_frost_pad.png', 'tile_spice_pad.png',
+    'prop_bbq_grill.png', 'prop_beer_crate.png', 'prop_hotpot_cauldron.png', 'prop_ice_cooler.png',
+    'prop_lantern_post.png', 'prop_spice_rack.png', 'prop_locker.png', 'prop_barrel.png',
+    'tile_conveyor.png', 'tile_oil_slick.png', 'tile_teleport_a.png', 'tile_teleport_b.png',
+    'slot_buff_crit.png', 'slot_buff_range.png', 'road_tex_market.png', 'road_tex_izakaya.png'
+  ];
+  expProps.forEach(function (f) { moveFile('assets/props/' + f, 'chapter_expand'); });
+  moveFile('assets/props/prop_breakable_egg.png', 'chapter_expand');
+
+  [
+    'ui_decor_curtain.png', 'ui_decor_lamp.png', 'ui_decor_magnet.png', 'ui_decor_wall.png',
+    'ui_daily_menu_board.png', 'ui_rank_gold.png', 'ui_rank_silver.png', 'ui_rank_bronze.png',
+    'ui_ch_preview_2.png', 'ui_ch_preview_3.png', 'ui_ch_preview_4.png', 'ui_ch_preview_5.png',
+    'ui_ch_preview_6.png', 'ui_ch_preview_7.png', 'ui_ch_preview_8.png',
+    'ui_chest_bronze.png', 'ui_chest_silver.png', 'ui_chest_gold.png',
+    'ui_card_level_open.png', 'ui_card_level_boss.png', 'ui_card_level_lock.png',
+    'ui_card_epic_wood.png', 'ui_card_legend_wood.png',
+    'icon_pack_starter.png', 'icon_pack_pass.png',
+    'ui_stamp_victory.png', 'ui_stamp_defeat.png', 'ui_boss_alert_frame.png', 'ui_card_legendary_frame.png',
+    'wood_shelf.jpg', 'ui_bgm_bar_frame.png', 'ui_dps_level_tag.png',
+    'ui_reward_slot_normal.png', 'ui_reward_slot_gold.png', 'ui_wardrobe_stage.png',
+    'ui_guide_header.png', 'badge_role_staple.png', 'badge_role_wok.png', 'badge_role_crispy.png', 'badge_role_flavor.png',
+    'ui_mascot_cushion.png',
+    'icon_reward_coins_s.png', 'icon_reward_coins_l.png', 'icon_reward_ticket.png',
+    'icon_reward_ingredients.png', 'icon_reward_shards.png', 'icon_reward_skin_burger.png', 'icon_reward_title_badge.png'
+  ].forEach(function (f) { moveFile('assets/ui/' + f, 'chapter_expand'); });
+
+  ['vfx_enemy_ink.png', 'vfx_enemy_web.png', 'vfx_slime_trail.png'].forEach(function (f) {
+    moveFile('assets/vfx/' + f, 'chapter_expand');
+  });
+
+  ['snack_crayfish.png', 'snack_hotpot.png', 'snack_ramen.png', 'snack_skewer.png'].forEach(function (f) {
+    moveFile('assets/snacks/' + f, 'chapter_expand');
+  });
+
+  var expAudio = [
+    'bgm_battle.mp3', 'bgm_boss.mp3', 'bgm_ch1_fridge.mp3', 'bgm_ch2_stove.mp3', 'bgm_ch3_table.mp3',
+    'bgm_ch4_night.mp3', 'bgm_ch5_izakaya.mp3', 'bgm_ch6_bbq.mp3', 'bgm_ch7_market.mp3', 'bgm_ch8_hotpot.mp3', 'bgm_endless.mp3',
+    'sfx_claw_snap.mp3', 'sfx_sizzle_grill.mp3', 'sfx_skewer_whoosh.mp3', 'sfx_bubble_poison.mp3',
+    'sfx_laser_charge.mp3', 'sfx_frog_boing.mp3', 'sfx_oil_splash.mp3', 'sfx_shield_clang.mp3',
+    'sfx_portal_warp.mp3', 'sfx_flame_roar.mp3', 'sfx_ice_chime.mp3', 'sfx_pizza_spin.mp3',
+    'sfx_blade_slash.mp3', 'sfx_evolve_tier.mp3', 'sfx_combo_tier.mp3', 'sfx_synergy_boom.mp3',
+    'sfx_firework_pop.mp3', 'sfx_victory_fanfare.mp3', 'sfx_star_pop.mp3'
+  ];
+  expAudio.forEach(function (f) {
+    var relFrom = 'assets/audio/' + f;
+    if (fs.existsSync(path.join(outDir, relFrom))) {
+      moveFile(relFrom, 'chapter_expand');
+      subAudio[f.replace(/\.mp3$/i, '')] = 'subpackages/chapter_expand/' + relFrom;
+    }
+  });
+
+  ['hero_evo', 'chapter_expand'].forEach(function (subName) {
+    var subDir = path.join(outDir, 'subpackages', subName);
+    ensureDir(subDir);
+    fs.writeFileSync(path.join(subDir, 'game.js'), "'use strict';\n", 'utf8');
+  });
 
   var cfgPath = path.join(outDir, 'js/config.js');
   var cfgText = fs.readFileSync(cfgPath, 'utf8');
   Object.keys(moved).forEach(function (oldPath) {
     cfgText = cfgText.split(oldPath).join(moved[oldPath]);
   });
+  cfgText = cfgText.replace('CloudConfig: CloudConfig,', 'CloudConfig: CloudConfig,\n    SubpackageAudio: ' + JSON.stringify(subAudio) + ',');
   fs.writeFileSync(cfgPath, cfgText, 'utf8');
 
   var gjPath = path.join(outDir, 'game.json');
   var gj = JSON.parse(fs.readFileSync(gjPath, 'utf8'));
-  gj.subpackages = [{ name: 'ch_bg', root: 'subpackages/ch_bg/' }];
+  gj.subpackages = [
+    { name: 'hero_evo', root: 'subpackages/hero_evo/' },
+    { name: 'chapter_expand', root: 'subpackages/chapter_expand/' }
+  ];
   fs.writeFileSync(gjPath, JSON.stringify(gj, null, 2) + '\n', 'utf8');
-  return true;
 }
 
 function buildTarget(targetName, platformConst, projectConfigFile) {
@@ -158,13 +273,8 @@ function buildTarget(targetName, platformConst, projectConfigFile) {
     fs.writeFileSync(path.join(outDir, 'js', file), content, 'utf8');
   });
 
+  splitDualSubpackages(outDir);
   var stats = calcDirStats(outDir, true);
-  if (stats.totalBytes > FIRST_PKG_LIMIT) {
-    if (moveCh2To5BgsToSubpackage(outDir)) {
-      stats = calcDirStats(outDir, true);
-      console.log('[build_release] ' + targetName + ' exceeded 3.6MB; moved ch2~5 BGs into subpackages/ch_bg/');
-    }
-  }
   console.log('[build_release] ' + targetName + ' -> first-pkg ' + stats.fileCount + ' files, ' + (stats.totalBytes / 1024).toFixed(1) + ' KB');
   return stats;
 }

@@ -155,7 +155,7 @@ assert(typeof Audio.bindAutoUnlock === 'function' && typeof Audio.playLv5Celebra
   assert(inlineHtml.indexOf('generateShareCard') !== -1 && inlineHtml.indexOf('getRedDots') !== -1 && inlineHtml.indexOf('getSafeInsets') !== -1, 'preview_inline.html contains latest Stage 3 features');
 
   var forbidden = ['\u690d\u7269', '\u50f5\u5c38', '\u66b4\u8d70\u690d\u7269\u56ed', '\u9633\u5149', '\u82b1\u56ed', '\u00a5', '\u5145\u503c', '\u8d2d\u4e70', 'VIP', '\u62bd\u5956', '\u5f00\u7bb1', '\u5206\u4eab\u5f97'];
-  var files = ['preview.html', 'preview_inline.html', 'game.js', 'assets/README.md', 'js/config.js', 'js/platform.js', 'js/storage.js', 'js/assets.js', 'js/audio.js', 'js/ad.js', 'js/engine.js', 'js/render_art.js', 'js/renderer.js', 'js/main.js'];
+  var files = ['preview.html', 'preview_inline.html', 'game.js', 'assets/README.md', 'js/config.js', 'js/platform.js', 'js/storage.js', 'js/cloud_sync.js', 'js/assets.js', 'js/audio.js', 'js/ad.js', 'js/engine.js', 'js/render_art.js', 'js/renderer.js', 'js/main.js'];
   var hits = [];
   files.forEach(function (rel) {
     var content = fs.readFileSync(path.join(ROOT, rel), 'utf8');

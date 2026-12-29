@@ -14,7 +14,9 @@
   var _sessionCounts = {};
   var _cooldownUntil = {};
   var _mockAd = null;
-  var DAILY_SLOTS = { AD_06: true, AD_07: true, AD_08: true };
+  var _adInstanceCache = {};
+  var MAX_DAILY_FALLBACK = 2;
+  var DAILY_SLOTS = { AD_06: true, AD_07: true, AD_08: true, AD_10: true };
   var SESSION_ONCE_SLOTS = { AD_01: true, AD_02: true, AD_04: true, AD_05: true, AD_09: true };
   var STATES = {
     READY: 'READY',
@@ -34,14 +36,70 @@
     if (!NS.Storage) return null;
     var data = NS.Storage.get();
     var today = new Date().toISOString().slice(0, 10);
-    if (!data.adStats) data.adStats = { day: today, totalCount: 0, dailySlots: {} };
+    if (!data.adStats) data.adStats = { day: today, totalCount: 0, fallbackCount: 0, dailySlots: {} };
     if (data.adStats.day !== today) {
       data.adStats.day = today;
       data.adStats.totalCount = 0;
+      data.adStats.fallbackCount = 0;
       data.adStats.dailySlots = {};
     }
+    if (typeof data.adStats.fallbackCount !== 'number') data.adStats.fallbackCount = 0;
     if (!data.adStats.dailySlots) data.adStats.dailySlots = {};
     return data.adStats;
+  }
+
+  function getDailyFallbackCount() {
+    var stats = _syncDailyAdStats();
+    return stats ? (stats.fallbackCount || 0) : 0;
+  }
+
+  function _canGrantFallback() {
+    return getDailyFallbackCount() < MAX_DAILY_FALLBACK;
+  }
+
+  function _recordFallback() {
+    var stats = _syncDailyAdStats();
+    if (stats) {
+      stats.fallbackCount = (stats.fallbackCount || 0) + 1;
+      NS.Storage.save({ reason: 'ad_fallback' });
+    }
+  }
+
+  function _resolveUnitId(slotId) {
+    var envKey = Platform && Platform.env === 'DOUYIN' ? 'douyin' : 'wechat';
+    var adIdsTable = (NS.AdIds && NS.AdIds[envKey]) || (Config.MonetizationConfig.AD_UNIT_IDS && Config.MonetizationConfig.AD_UNIT_IDS[envKey]) || {};
+    return adIdsTable[slotId] || '';
+  }
+
+  function getOrCreateVideoAd(api, unitId) {
+    if (!api || typeof api.createRewardedVideoAd !== 'function' || !unitId) return null;
+    if (_adInstanceCache[unitId]) return _adInstanceCache[unitId];
+    try {
+      var inst = api.createRewardedVideoAd({ adUnitId: unitId });
+      if (inst && typeof inst.onError === 'function') {
+        inst.onError(function () {});
+      }
+      _adInstanceCache[unitId] = inst;
+      return inst;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function preloadAds(slotIds) {
+    var api = Platform ? Platform.getMiniGameApi() : null;
+    if (!api || typeof api.createRewardedVideoAd !== 'function') return;
+    var list = slotIds || ['AD_01', 'AD_02', 'AD_03', 'AD_05'];
+    for (var i = 0; i < list.length; i++) {
+      var unitId = _resolveUnitId(list[i]);
+      var inst = getOrCreateVideoAd(api, unitId);
+      if (inst && typeof inst.load === 'function') {
+        try {
+          var p = inst.load();
+          if (p && typeof p.catch === 'function') p.catch(function () {});
+        } catch (e) {}
+      }
+    }
   }
 
   function getUsedCount(slotId) {
@@ -113,6 +171,10 @@
     }
   }
 
+  function trackOpportunity(slotId, extra) {
+    if (NS.Analytics) NS.Analytics.track('ad_opportunity', Object.assign({ slotId: slotId }, extra || {}));
+  }
+
   function showRewardedAd(slotId, callbacks) {
     callbacks = callbacks || {};
     var onReward = callbacks.onReward || function () {};
@@ -124,66 +186,100 @@
       return false;
     }
 
-    if (NS.Analytics) NS.Analytics.track('ad_trigger', { slotId: slotId });
-    else if (Platform) Platform.track('ad_show', { slotId: slotId });
+    if (NS.Analytics) {
+      NS.Analytics.track('ad_click', { slotId: slotId });
+      NS.Analytics.track('ad_trigger', { slotId: slotId });
+    } else if (Platform) Platform.track('ad_show', { slotId: slotId });
 
-    // Privilege ad-free instant claim when IAP privilege is active
-    if (IAPService.isEnabled() && NS.Storage) {
+    // Ad-free ticket works in both IAA & IAP states; permanent ad-free requires IAP enabled
+    if (NS.Storage) {
       var priv = NS.Storage.get().privilege || {};
-      if (priv.adFreeForever || priv.adFreeTickets > 0) {
-        if (!priv.adFreeForever) {
+      var useForever = IAPService.isEnabled() && priv.adFreeForever;
+      var useTicket = !useForever && (priv.adFreeTickets || 0) > 0;
+      if (useForever || useTicket) {
+        if (useTicket) {
           priv.adFreeTickets = Math.max(0, priv.adFreeTickets - 1);
           NS.Storage.save();
         }
         markWatched(slotId);
         if (NS.Audio && NS.Audio.playCoin) NS.Audio.playCoin();
-        if (NS.Analytics) NS.Analytics.track('ad_complete', { slotId: slotId, skippedByPrivilege: true });
-        onReward({ skippedByPrivilege: true });
+        if (NS.Analytics) {
+          NS.Analytics.track('ad_complete', { slotId: slotId, skippedByPrivilege: true });
+          NS.Analytics.track('ad_reward_claimed', { slotId: slotId, skippedByPrivilege: true });
+        }
+        onReward({ skippedByPrivilege: true, usedTicket: useTicket });
         return true;
       }
     }
 
+    function pauseAudioForAd() {
+      if (NS.Audio && typeof NS.Audio.pauseForBackground === 'function') NS.Audio.pauseForBackground();
+    }
+    function resumeAudioAfterAd() {
+      if (NS.Audio && typeof NS.Audio.resumeFromBackground === 'function') NS.Audio.resumeFromBackground();
+    }
+
     var api = Platform ? Platform.getMiniGameApi() : null;
     if (api && typeof api.createRewardedVideoAd === 'function') {
-      var envKey = Platform.env === 'DOUYIN' ? 'douyin' : 'wechat';
-      var adIdsTable = (NS.AdIds && NS.AdIds[envKey]) || (Config.MonetizationConfig.AD_UNIT_IDS && Config.MonetizationConfig.AD_UNIT_IDS[envKey]) || {};
-      var unitId = adIdsTable[slotId] || '';
-      try {
-        var videoAd = api.createRewardedVideoAd({ adUnitId: unitId });
-        var handled = false;
-        var closeHandler = function (res) {
-          if (handled) return;
-          handled = true;
-          if (videoAd.offClose) videoAd.offClose(closeHandler);
-          if (!res || res.isEnded) {
-            markWatched(slotId);
-            if (NS.Analytics) NS.Analytics.track('ad_complete', { slotId: slotId, skippedByPrivilege: false });
-            onReward({ fallback: false });
-          } else {
-            if (NS.Analytics) NS.Analytics.track('ad_cancel', { slotId: slotId });
-            onCancel('未完整观看');
-          }
-        };
-        if (videoAd.onClose) videoAd.onClose(closeHandler);
-        videoAd.show().catch(function () {
-          videoAd.load().then(function () {
-            return videoAd.show();
-          }).catch(function () {
+      var unitId = _resolveUnitId(slotId);
+      var videoAd = getOrCreateVideoAd(api, unitId);
+      if (videoAd) {
+        try {
+          var handled = false;
+          var closeHandler = function (res) {
             if (handled) return;
             handled = true;
+            if (videoAd.offClose) videoAd.offClose(closeHandler);
+            resumeAudioAfterAd();
+            if (!res || res.isEnded) {
+              markWatched(slotId);
+              if (NS.Storage && NS.Storage.recordAdWatchProgress) NS.Storage.recordAdWatchProgress();
+              if (NS.Analytics) {
+                NS.Analytics.track('ad_complete', { slotId: slotId, skippedByPrivilege: false });
+                NS.Analytics.track('ad_reward_claimed', { slotId: slotId, skippedByPrivilege: false });
+              }
+              onReward({ fallback: false });
+            } else {
+              if (NS.Analytics) NS.Analytics.track('ad_cancel', { slotId: slotId });
+              onCancel('未完整观看');
+            }
+          };
+          if (videoAd.offClose) videoAd.offClose(closeHandler);
+          if (videoAd.onClose) videoAd.onClose(closeHandler);
+          pauseAudioForAd();
+          videoAd.show().catch(function () {
+            videoAd.load().then(function () {
+              return videoAd.show();
+            }).catch(function () {
+              if (handled) return;
+              handled = true;
+              if (videoAd.offClose) videoAd.offClose(closeHandler);
+              resumeAudioAfterAd();
+              if (_canGrantFallback()) {
+                _recordFallback();
+                markWatched(slotId);
+                if (NS.Analytics) NS.Analytics.track('ad_fallback', { slotId: slotId });
+                onFallback('网络开小差，大厨免费送你一次！');
+                onReward({ fallback: true });
+              } else {
+                onCancel('当前暂无可用广告，请检查网络后重试');
+              }
+            });
+          });
+          return true;
+        } catch (e) {
+          resumeAudioAfterAd();
+          if (_canGrantFallback()) {
+            _recordFallback();
             markWatched(slotId);
             if (NS.Analytics) NS.Analytics.track('ad_fallback', { slotId: slotId });
             onFallback('网络开小差，大厨免费送你一次！');
             onReward({ fallback: true });
-          });
-        });
-        return true;
-      } catch (e) {
-        markWatched(slotId);
-        if (NS.Analytics) NS.Analytics.track('ad_fallback', { slotId: slotId });
-        onFallback('网络开小差，大厨免费送你一次！');
-        onReward({ fallback: true });
-        return true;
+          } else {
+            onCancel('当前暂无可用广告，请检查网络后重试');
+          }
+          return true;
+        }
       }
     }
 
@@ -192,6 +288,7 @@
       desc: '观看完成即可获得对应奖励'
     };
 
+    pauseAudioForAd();
     _mockAd = {
       active: true,
       slotId: slotId,
@@ -200,11 +297,17 @@
       duration: 3.0,
       remaining: 3.0,
       onReward: function (info) {
+        resumeAudioAfterAd();
         markWatched(slotId);
-        if (NS.Analytics) NS.Analytics.track('ad_complete', { slotId: slotId, mock: true, skippedByPrivilege: false });
+        if (NS.Storage && NS.Storage.recordAdWatchProgress) NS.Storage.recordAdWatchProgress();
+        if (NS.Analytics) {
+          NS.Analytics.track('ad_complete', { slotId: slotId, mock: true, skippedByPrivilege: false });
+          NS.Analytics.track('ad_reward_claimed', { slotId: slotId, mock: true, skippedByPrivilege: false });
+        }
         onReward(info);
       },
       onCancel: function () {
+        resumeAudioAfterAd();
         if (NS.Analytics) NS.Analytics.track('ad_cancel', { slotId: slotId, mock: true });
         onCancel('已取消');
       }
@@ -233,6 +336,8 @@
     return _mockAd;
   }
 
+  var _processedOrders = {};
+
   var IAPService = {
     isEnabled: function () {
       return Boolean(Config.MonetizationConfig && Config.MonetizationConfig.ENABLE_IAP === true);
@@ -241,20 +346,53 @@
       if (!this.isEnabled()) return [];
       return Config.IAP_SKUS || Config.MonetizationConfig.RESERVED_IAP_SKUS || [];
     },
-    requestReservedOrder: function () {
+    requestReservedOrder: function (skuId, callbacks) {
+      callbacks = callbacks || {};
       if (!this.isEnabled()) return { ok: false, reason: 'IAP_DISABLED' };
-      return { ok: false, reason: 'NOT_IMPLEMENTED' };
+      var catalog = this.getCatalog();
+      var sku = null;
+      for (var i = 0; i < catalog.length; i++) {
+        if (catalog[i].id === skuId) { sku = catalog[i]; break; }
+      }
+      if (!sku) return { ok: false, reason: 'SKU_NOT_FOUND' };
+      var orderId = 'ord_' + skuId + '_' + Date.now();
+      if (_processedOrders[orderId]) return { ok: false, reason: 'DUPLICATE_ORDER' };
+      _processedOrders[orderId] = true;
+      var api = Platform ? Platform.getMiniGameApi() : null;
+      if (api && Platform && Platform.env === 'WECHAT' && typeof api.requestMidasPayment === 'function') {
+        api.requestMidasPayment({
+          mode: 'game', env: 0, offerId: 'placeholder-offer', currencyType: 'CNY',
+          buyQuantity: sku.priceCny * 10, platform: 'android',
+          success: function () { if (callbacks.onSuccess) callbacks.onSuccess({ orderId: orderId, sku: sku }); },
+          fail: function (err) { if (callbacks.onFail) callbacks.onFail(err); }
+        });
+        return { ok: true, pending: true, orderId: orderId, channel: 'wx_midas' };
+      }
+      if (api && Platform && Platform.env === 'DOUYIN' && typeof api.requestGamePayment === 'function') {
+        api.requestGamePayment({
+          mode: 'game', env: 0, currencyType: 'CNY', buyQuantity: sku.priceCny * 10,
+          customId: orderId,
+          success: function () { if (callbacks.onSuccess) callbacks.onSuccess({ orderId: orderId, sku: sku }); },
+          fail: function (err) { if (callbacks.onFail) callbacks.onFail(err); }
+        });
+        return { ok: true, pending: true, orderId: orderId, channel: 'tt_payment' };
+      }
+      return { ok: false, reason: 'NO_RUNTIME_PAYMENT_API', orderId: orderId };
     }
   };
 
   return {
     STATES: STATES,
+    MAX_DAILY_FALLBACK: MAX_DAILY_FALLBACK,
     resetSession: resetSession,
     getUsedCount: getUsedCount,
     getLimit: getLimit,
     getDailyGlobalTotal: getDailyGlobalTotal,
+    getDailyFallbackCount: getDailyFallbackCount,
+    preloadAds: preloadAds,
     getSlotState: getSlotState,
     canWatch: canWatch,
+    trackOpportunity: trackOpportunity,
     showRewardedAd: showRewardedAd,
     updateMockAd: updateMockAd,
     cancelMockAd: cancelMockAd,

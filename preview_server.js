@@ -3,9 +3,19 @@
 var http = require('http');
 var fs = require('fs');
 var path = require('path');
+var childProcess = require('child_process');
 
 var BASE_PORT = Number(process.env.PORT) || 8088;
 var ROOT = __dirname;
+var ARGS = process.argv.slice(2);
+var SHOULD_OPEN = ARGS.indexOf('--open') !== -1;
+var OPEN_PAGE = '/index.html';
+for (var ai = 0; ai < ARGS.length; ai++) {
+  if (ARGS[ai].indexOf('--page=') === 0) {
+    OPEN_PAGE = ARGS[ai].slice('--page='.length) || '/index.html';
+    if (OPEN_PAGE.charAt(0) !== '/') OPEN_PAGE = '/' + OPEN_PAGE;
+  }
+}
 
 var MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -17,8 +27,27 @@ var MIME = {
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
-  '.css': 'text/css; charset=utf-8'
+  '.css': 'text/css; charset=utf-8',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.ogg': 'audio/ogg',
+  '.m4a': 'audio/mp4',
+  '.woff2': 'font/woff2'
 };
+
+function openBrowser(url) {
+  try {
+    if (process.platform === 'win32') {
+      childProcess.spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore' }).unref();
+    } else if (process.platform === 'darwin') {
+      childProcess.spawn('open', [url], { detached: true, stdio: 'ignore' }).unref();
+    } else {
+      childProcess.spawn('xdg-open', [url], { detached: true, stdio: 'ignore' }).unref();
+    }
+  } catch (e) {
+    console.warn('[preview_server] Auto-open browser failed:', e && e.message);
+  }
+}
 
 var server = http.createServer(function (req, res) {
   var reqPath = decodeURIComponent((req.url || '/').split('?')[0]);
@@ -32,18 +61,55 @@ var server = http.createServer(function (req, res) {
     return;
   }
 
-  fs.readFile(fullPath, function (err, data) {
-    if (err) {
+  fs.stat(fullPath, function (statErr, stat) {
+    if (statErr || !stat.isFile()) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('Not Found');
       return;
     }
+
     var ext = path.extname(fullPath).toLowerCase();
-    res.writeHead(200, {
-      'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Cache-Control': 'no-cache'
+    var contentType = MIME[ext] || 'application/octet-stream';
+    var totalSize = stat.size;
+    var rangeHeader = req.headers && req.headers.range;
+
+    if (rangeHeader && /^bytes=/i.test(rangeHeader)) {
+      var parts = rangeHeader.replace(/^bytes=/i, '').split('-');
+      var start = parseInt(parts[0], 10);
+      var end = parts[1] ? parseInt(parts[1], 10) : totalSize - 1;
+      if (isNaN(start)) start = 0;
+      if (isNaN(end) || end >= totalSize) end = totalSize - 1;
+      if (start < 0 || start > end || start >= totalSize) {
+        res.writeHead(416, { 'Content-Range': 'bytes */' + totalSize });
+        res.end();
+        return;
+      }
+      var chunkSize = (end - start) + 1;
+      res.writeHead(206, {
+        'Content-Type': contentType,
+        'Content-Range': 'bytes ' + start + '-' + end + '/' + totalSize,
+        'Accept-Ranges': 'bytes',
+        'Content-Length': chunkSize,
+        'Cache-Control': 'no-cache'
+      });
+      fs.createReadStream(fullPath, { start: start, end: end }).pipe(res);
+      return;
+    }
+
+    fs.readFile(fullPath, function (err, data) {
+      if (err) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Not Found');
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': contentType,
+        'Accept-Ranges': 'bytes',
+        'Content-Length': data.length,
+        'Cache-Control': 'no-cache'
+      });
+      res.end(data);
     });
-    res.end(data);
   });
 });
 
@@ -58,8 +124,15 @@ function listenWithFallback(port, retriesLeft) {
     }
   });
   server.listen(port, '127.0.0.1', function () {
-    console.log('Preview server running at http://127.0.0.1:' + port + '/index.html (or /preview.html for debug bar)');
+    var base = 'http://127.0.0.1:' + port;
+    console.log('Preview server ready:');
+    console.log('  - Game (index):   ' + base + '/index.html');
+    console.log('  - Debug (preview):' + base + '/preview.html');
+    console.log('  - Inline:         ' + base + '/preview_inline.html');
+    if (SHOULD_OPEN) {
+      openBrowser(base + OPEN_PAGE);
+    }
   });
 }
 
-listenWithFallback(BASE_PORT, 5);
+listenWithFallback(BASE_PORT, 10);

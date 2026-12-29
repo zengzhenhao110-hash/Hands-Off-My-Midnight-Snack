@@ -10,13 +10,137 @@
 
   var Config = NS.Config;
   var _cache = {};
+  var _loadingKeys = {};
+  var _queued = [];
+  var _queueTimer = null;
   var _loading = false;
+  var _loadedSubpackages = {};
+
+  function loadSubpackage(name, onDone) {
+    if (!name || _loadedSubpackages[name]) {
+      if (onDone) onDone({ ok: true, cached: true });
+      return;
+    }
+    var api = NS.Platform ? NS.Platform.getMiniGameApi() : null;
+    if (api && typeof api.loadSubpackage === 'function') {
+      try {
+        api.loadSubpackage({
+          name: name,
+          success: function () {
+            _loadedSubpackages[name] = true;
+            if (onDone) onDone({ ok: true });
+          },
+          fail: function () {
+            if (onDone) onDone({ ok: false });
+          }
+        });
+        return;
+      } catch (e) {}
+    }
+    _loadedSubpackages[name] = true;
+    if (onDone) onDone({ ok: true, web: true });
+  }
 
   function createImg() {
     var api = NS.Platform ? NS.Platform.getMiniGameApi() : null;
     if (api && api.createImage) return api.createImage();
     if (typeof root.Image !== 'undefined') return new root.Image();
     return null;
+  }
+
+  function resolveEntrySrc(group, key) {
+    var manifest = Config.AssetManifest || {};
+    var avail = Config.AvailableExternalAssets;
+    var hasAvailMap = Boolean(avail && typeof avail === 'object');
+    var inlineData = root.__INLINE_ASSET_DATA__ || null;
+    var fullKey = group + ':' + key;
+    if (inlineData && inlineData[fullKey]) return inlineData[fullKey];
+    if (hasAvailMap) {
+      if (!avail[fullKey]) return null;
+      return typeof avail[fullKey] === 'string' ? avail[fullKey] : (manifest[group] && manifest[group][key]);
+    }
+    return (manifest[group] && manifest[group][key]) || null;
+  }
+
+  function loadOne(group, key, src, onComplete) {
+    var fullKey = group + ':' + key;
+    if (_cache[fullKey] || _loadingKeys[fullKey] || !src) {
+      if (onComplete) onComplete();
+      return;
+    }
+    var img = createImg();
+    if (!img) {
+      if (onComplete) onComplete();
+      return;
+    }
+    _loadingKeys[fullKey] = true;
+    img.onload = function () {
+      _cache[fullKey] = img;
+      delete _loadingKeys[fullKey];
+      if ((group === 'bg' || group === 'props') && NS.RenderArt && typeof NS.RenderArt.invalidateStageCache === 'function') {
+        NS.RenderArt.invalidateStageCache();
+      }
+      if (onComplete) onComplete();
+    };
+    img.onerror = function () {
+      delete _loadingKeys[fullKey];
+      if (onComplete) onComplete();
+    };
+    img.src = src;
+  }
+
+  var P0_KEYS = {
+    'bg:home_lobby_vip': true,
+    'ui:logo_title': true,
+    'ui:home_stage_podium': true,
+    'ui:home_banner_ribbon': true,
+    'ui:home_btn_play': true,
+    'ui:home_dock_bar': true,
+    'ui:chef_girl': true,
+    'ui:icon_nav_guide': true,
+    'ui:ui_ch_preview_1': true,
+    'ui:ui_dps_badge_frame': true,
+    'ui:icon_dps_crown': true,
+    'ui:ui_btn_wood_sq': true,
+    'ui:ui_btn_wood_pill': true,
+    'ui:ui_btn_arrow_left': true,
+    'ui:ui_btn_arrow_right': true,
+    'ui:icon_top_coin': true,
+    'ui:icon_top_star': true,
+    'ui:icon_top_gem': true,
+    'foods:food_01': true,
+    'foods:food_02': true
+  };
+
+  function getPriority0Keys() {
+    return Object.keys(P0_KEYS);
+  }
+
+  function isPriority1(group, key) {
+    return Boolean(P0_KEYS[group + ':' + key]);
+  }
+
+  function drainQueue(onAllDone) {
+    if (_queued.length === 0) {
+      _queueTimer = null;
+      if (onAllDone) onAllDone();
+      return;
+    }
+    var batch = _queued.splice(0, 2);
+    var left = batch.length;
+    for (var i = 0; i < batch.length; i++) {
+      var item = batch[i];
+      loadOne(item.group, item.key, item.src, function () {
+        left--;
+        if (left <= 0) {
+          if (typeof setTimeout === 'function' && _queued.length > 0) {
+            _queueTimer = setTimeout(function () { drainQueue(onAllDone); }, 80);
+          } else {
+            drainQueue(onAllDone);
+          }
+        }
+      });
+    }
   }
 
   function preloadAll(onDone) {
@@ -27,64 +151,83 @@
     if (_loading) return;
     _loading = true;
 
-    var entries = [];
+    var p1 = [];
+    var p2 = [];
     var manifest = Config.AssetManifest || {};
-    var avail = Config.AvailableExternalAssets;
-    var hasAvailMap = Boolean(avail && typeof avail === 'object');
-    var inlineData = root.__INLINE_ASSET_DATA__ || null;
-    ['bg', 'foods', 'foodEvolutions', 'enemies', 'ui', 'props', 'snacks', 'vfx'].forEach(function (group) {
+    ['bg', 'foods', 'foodEvolutions', 'enemies', 'ui', 'props', 'snacks', 'vfx', 'skins'].forEach(function (group) {
       var map = manifest[group] || {};
       Object.keys(map).forEach(function (key) {
-        var fullKey = group + ':' + key;
-        if (inlineData && inlineData[fullKey]) {
-          entries.push({ key: fullKey, src: inlineData[fullKey] });
-          return;
-        }
-        if (hasAvailMap && !avail[fullKey]) return;
-        entries.push({ key: fullKey, src: (hasAvailMap && typeof avail[fullKey] === 'string') ? avail[fullKey] : map[key] });
+        var src = resolveEntrySrc(group, key);
+        if (!src) return;
+        var item = { group: group, key: key, src: src };
+        if (isPriority1(group, key)) p1.push(item);
+        else p2.push(item);
       });
     });
 
-    if (entries.length === 0) {
-      if (onDone) onDone();
+    _queued = p2;
+    if (p1.length === 0) {
+      drainQueue(onDone);
       return;
     }
 
-    var pending = entries.length;
-    function finishOne() {
+    var pending = p1.length;
+    var p1Done = false;
+    function finishP1() {
       pending--;
-      if (pending <= 0 && onDone) onDone();
-    }
-
-    entries.forEach(function (item) {
-      var img = createImg();
-      if (!img) {
-        finishOne();
-        return;
+      if (pending <= 0 && !p1Done) {
+        p1Done = true;
+        if (onDone) onDone();
+        drainQueue();
       }
-      img.onload = function () {
-        _cache[item.key] = img;
-        finishOne();
-      };
-      img.onerror = function () {
-        finishOne();
-      };
-      img.src = item.src;
+    }
+    for (var i = 0; i < p1.length; i++) {
+      loadOne(p1[i].group, p1[i].key, p1[i].src, finishP1);
+    }
+  }
+
+  function preloadChapter(chapterId) {
+    if (!Config.MonetizationConfig.ENABLE_EXTERNAL_ASSETS) return;
+    var ch = Math.max(1, Math.min(8, chapterId || 1));
+    var chCfg = Config.CHAPTERS && Config.CHAPTERS[ch - 1];
+    if (chCfg && chCfg.bgKey) {
+      loadOne('bg', chCfg.bgKey, resolveEntrySrc('bg', chCfg.bgKey));
+    }
+    if (ch === 1) loadOne('bg', 'ch1_fridge_freezer', resolveEntrySrc('bg', 'ch1_fridge_freezer'));
+    if (ch === 2) loadOne('bg', 'ch2_stove_prep', resolveEntrySrc('bg', 'ch2_stove_prep'));
+    loadOne('ui', 'ui_ch_preview_' + ch, resolveEntrySrc('ui', 'ui_ch_preview_' + ch));
+    var propsMap = (Config.AssetManifest && Config.AssetManifest.props) || {};
+    Object.keys(propsMap).forEach(function (pk) {
+      loadOne('props', pk, resolveEntrySrc('props', pk));
+    });
+    var enemyMap = (Config.AssetManifest && Config.AssetManifest.enemies) || {};
+    Object.keys(enemyMap).forEach(function (ek) {
+      loadOne('enemies', ek, resolveEntrySrc('enemies', ek));
     });
   }
 
   function getImage(group, id) {
     if (!Config.MonetizationConfig.ENABLE_EXTERNAL_ASSETS) return null;
-    var img = _cache[group + ':' + id];
+    var fullKey = group + ':' + id;
+    var img = _cache[fullKey];
     if (img && (img.complete === undefined || img.complete) && (img.naturalWidth === undefined || img.naturalWidth > 0)) {
       return img;
+    }
+    if (!img && !_loadingKeys[fullKey]) {
+      var src = resolveEntrySrc(group, id);
+      if (src) loadOne(group, id, src);
     }
     return null;
   }
 
-  function getFoodImage(id, level) {
+  function getFoodImage(id, level, overrideSkinId) {
     if (!Config.MonetizationConfig.ENABLE_EXTERNAL_ASSETS) return null;
     var lv = level || 1;
+    var skinId = overrideSkinId || (NS.Storage && NS.Storage.getEquippedFoodSkin ? NS.Storage.getEquippedFoodSkin(id) : 'default');
+    if (skinId && skinId !== 'default') {
+      var skinImgCustom = getImage('skins', 'skin_' + id + '_' + skinId);
+      if (skinImgCustom) return skinImgCustom;
+    }
     if (id === 'food_01' && NS.Storage && NS.Storage.get().skins && NS.Storage.get().skins.golden_burger) {
       var skinImg = getImage('foodEvolutions', 'food_01_lv5');
       if (skinImg) return skinImg;
@@ -93,11 +236,29 @@
       var img5 = getImage('foodEvolutions', id + '_lv5');
       if (img5) return img5;
     }
+    if (lv === 4) {
+      var img4 = getImage('foodEvolutions', id + '_lv4') || getImage('foodEvolutions', id + '_lv3');
+      if (img4) return img4;
+    }
     if (lv >= 3) {
       var img3 = getImage('foodEvolutions', id + '_lv3');
       if (img3) return img3;
     }
+    if (lv === 2) {
+      var img2 = getImage('foodEvolutions', id + '_lv2');
+      if (img2) return img2;
+    }
     return getImage('foods', id);
+  }
+
+  function getEnemyImage(id, overrideSkinId) {
+    if (!Config.MonetizationConfig.ENABLE_EXTERNAL_ASSETS) return null;
+    var skinId = overrideSkinId || (NS.Storage && NS.Storage.getEquippedEnemySkin ? NS.Storage.getEquippedEnemySkin(id) : 'default');
+    if (skinId && skinId !== 'default' && (id === 'rat' || id === 'elite_rat')) {
+      var ratSkin = getImage('skins', 'skin_enemy_rat_' + skinId);
+      if (ratSkin) return ratSkin;
+    }
+    return getImage('enemies', id);
   }
 
   function getLoadedKeys() {
@@ -106,8 +267,12 @@
 
   return {
     preloadAll: preloadAll,
+    preloadChapter: preloadChapter,
+    loadSubpackage: loadSubpackage,
+    getPriority0Keys: getPriority0Keys,
     getImage: getImage,
     getFoodImage: getFoodImage,
+    getEnemyImage: getEnemyImage,
     getLoadedKeys: getLoadedKeys
   };
 });

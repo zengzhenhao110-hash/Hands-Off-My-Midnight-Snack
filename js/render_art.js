@@ -12,6 +12,60 @@
   var OUTLINE = '#2D160B';
   var TEXT_STROKE = '#2D160B';
 
+  var _gradCache = {};
+  var _gradCacheCount = 0;
+  var _gradCacheCtx = null;
+  var _stageCache = { key: '', canvas: null, ctx: null };
+  var _btnFeedback = { pressTime: 0, flashes: {} };
+
+  function setButtonFeedbackState(st) {
+    _btnFeedback.pressTime = (st && typeof st.pressTime === 'number') ? st.pressTime : 0;
+    _btnFeedback.flashes = (st && st.flashes) || {};
+  }
+
+  function getCachedLinearGrad(ctx, key, x0, y0, x1, y1, stops) {
+    if (_gradCacheCtx !== ctx) {
+      _gradCache = {};
+      _gradCacheCount = 0;
+      _gradCacheCtx = ctx;
+    }
+    var g = _gradCache[key];
+    if (g) return g;
+    g = ctx.createLinearGradient(x0, y0, x1, y1);
+    for (var i = 0; i < stops.length; i++) {
+      g.addColorStop(stops[i][0], stops[i][1]);
+    }
+    if (_gradCacheCount >= 64) {
+      _gradCache = {};
+      _gradCacheCount = 0;
+    }
+    _gradCache[key] = g;
+    _gradCacheCount++;
+    return g;
+  }
+
+  function invalidateStageCache() {
+    _stageCache.key = '';
+  }
+
+  function createStageOffscreen(w, h) {
+    var api = NS.Platform && NS.Platform.getMiniGameApi ? NS.Platform.getMiniGameApi() : null;
+    var c = null;
+    if (api && typeof api.createCanvas === 'function') {
+      try { c = api.createCanvas(); } catch (e) { c = null; }
+    } else if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+      try { c = document.createElement('canvas'); } catch (e2) { c = null; }
+    }
+    if (!c) return null;
+    c.width = w;
+    c.height = h;
+    var cctx = typeof c.getContext === 'function' ? c.getContext('2d') : null;
+    if (!cctx || typeof cctx.fillRect !== 'function' || typeof cctx.drawImage !== 'function' || typeof cctx.arcTo !== 'function') {
+      return null;
+    }
+    return { canvas: c, ctx: cctx };
+  }
+
   function roundRectPath(ctx, x, y, w, h, r) {
     var rad = Math.min(r || 12, w * 0.5, h * 0.5);
     ctx.beginPath();
@@ -46,50 +100,296 @@
     ctx.restore();
   }
 
-  function drawWrappedText(ctx, text, x, y, maxW, lineH, font, color) {
+  var NO_LINE_START_RE = /^[，。！？、；：）》】」』”’.,!?;:)\]｝]+$/;
+  var NO_LINE_END_RE = /^[（《【「『“‘(\[｛]+$/;
+  var TEXT_TOKEN_RE = /[+-]?\d+(?:\.\d+)?(?:%|秒|级|次|币|格|★|倍|x|X)?|[A-Za-z0-9_.'-]+|\s+|./g;
+
+  function wrapTextLines(ctx, text, maxW) {
+    var raw = String(text || '');
+    var paragraphs = raw.split('\n');
+    var lines = [];
+    for (var pi = 0; pi < paragraphs.length; pi++) {
+      var tokens = paragraphs[pi].match(TEXT_TOKEN_RE) || [];
+      var curTokens = [];
+      var curStr = '';
+      for (var ti = 0; ti < tokens.length; ti++) {
+        var tok = tokens[ti];
+        if (curTokens.length === 0 && tok === ' ') continue;
+        var testStr = curStr + tok;
+        if (ctx.measureText(testStr).width > maxW && curTokens.length > 0) {
+          if (NO_LINE_START_RE.test(tok)) {
+            if (ctx.measureText(testStr).width <= maxW + 10) {
+              curTokens.push(tok);
+              lines.push(curTokens.join(''));
+              curTokens = [];
+              curStr = '';
+              continue;
+            }
+            var prevTok = curTokens.pop();
+            if (curTokens.length > 0) {
+              lines.push(curTokens.join(''));
+              curTokens = [prevTok, tok];
+              curStr = prevTok + tok;
+            } else {
+              lines.push(prevTok + tok);
+              curTokens = [];
+              curStr = '';
+            }
+            continue;
+          }
+          var lastTok = curTokens[curTokens.length - 1];
+          if (NO_LINE_END_RE.test(lastTok) && curTokens.length > 1) {
+            curTokens.pop();
+            lines.push(curTokens.join(''));
+            curTokens = [lastTok, tok];
+            curStr = lastTok + tok;
+            continue;
+          }
+          lines.push(curStr);
+          if (tok === ' ') {
+            curTokens = [];
+            curStr = '';
+          } else {
+            curTokens = [tok];
+            curStr = tok;
+          }
+        } else {
+          curTokens.push(tok);
+          curStr = testStr;
+        }
+      }
+      if (curStr) lines.push(curStr);
+      if (tokens.length === 0) lines.push('');
+    }
+    return lines;
+  }
+
+  function drawWrappedText(ctx, text, x, y, maxW, lineH, font, color, align, topAlign) {
     ctx.save();
     ctx.font = font;
     ctx.fillStyle = color;
-    ctx.textAlign = 'center';
+    ctx.textAlign = align || 'center';
     ctx.textBaseline = 'middle';
-    var chars = String(text).split('');
-    var line = '';
-    var lines = [];
-    for (var i = 0; i < chars.length; i++) {
-      var test = line + chars[i];
-      if (ctx.measureText(test).width > maxW && line.length > 0) {
-        lines.push(line);
-        line = chars[i];
-      } else {
-        line = test;
-      }
-    }
-    if (line) lines.push(line);
-    var startY = y - ((lines.length - 1) * lineH) * 0.5;
+    var lines = wrapTextLines(ctx, text, maxW);
+    var startY = topAlign ? y : (y - ((lines.length - 1) * lineH) * 0.5);
     for (var j = 0; j < lines.length; j++) {
       ctx.fillText(lines[j], x, startY + j * lineH);
     }
     ctx.restore();
   }
 
+  function formatCompactNum(n) {
+    var num = Math.max(0, Math.round(Number(n) || 0));
+    if (num >= 100000000) return (num / 100000000).toFixed(1).replace(/\.0$/, '') + '亿';
+    if (num >= 10000) return (num / 10000).toFixed(1).replace(/\.0$/, '') + '万';
+    return String(num);
+  }
+
+  function drawNineSlice(ctx, img, x, y, w, h, border) {
+    if (!img) return false;
+    var iw = img.naturalWidth || img.width || 0;
+    var ih = img.naturalHeight || img.height || 0;
+    if (iw <= 0 || ih <= 0) {
+      try { ctx.drawImage(img, x, y, w, h); return true; } catch (e0) { return false; }
+    }
+    var b = Math.min(border || 24, Math.floor(iw * 0.4), Math.floor(ih * 0.4), Math.floor(w * 0.45), Math.floor(h * 0.45));
+    if (b <= 2 || w <= b * 2 || h <= b * 2) {
+      ctx.drawImage(img, x, y, w, h);
+      return true;
+    }
+    var sb = Math.min(b, Math.floor(iw * 0.38), Math.floor(ih * 0.38));
+    var sw = iw - sb * 2;
+    var sh = ih - sb * 2;
+    var dw = w - b * 2;
+    var dh = h - b * 2;
+    // Top row
+    ctx.drawImage(img, 0, 0, sb, sb, x, y, b, b);
+    ctx.drawImage(img, sb, 0, sw, sb, x + b, y, dw, b);
+    ctx.drawImage(img, iw - sb, 0, sb, sb, x + b + dw, y, b, b);
+    // Middle row
+    ctx.drawImage(img, 0, sb, sb, sh, x, y + b, b, dh);
+    ctx.drawImage(img, sb, sb, sw, sh, x + b, y + b, dw, dh);
+    ctx.drawImage(img, iw - sb, sb, sb, sh, x + b + dw, y + b, b, dh);
+    // Bottom row
+    ctx.drawImage(img, 0, ih - sb, sb, sb, x, y + b + dh, b, b);
+    ctx.drawImage(img, sb, ih - sb, sw, sb, x + b, y + b + dh, dw, b);
+    ctx.drawImage(img, iw - sb, ih - sb, sb, sb, x + b + dw, y + b + dh, b, b);
+    return true;
+  }
+
+  var GUOCHAO_BTN_IMG_MAP = {
+    jade: 'ui_btn_jade',
+    gold: 'ui_btn_gold',
+    crimson: 'ui_btn_crimson',
+    azure: 'ui_btn_azure',
+    wood_sq: 'ui_btn_wood_sq',
+    wood_pill: 'ui_btn_wood_pill',
+    arrow_l: 'ui_btn_arrow_left',
+    arrow_r: 'ui_btn_arrow_right'
+  };
+
+  function inferGuochaoTheme(opts) {
+    if (opts.theme && GUOCHAO_BTN_IMG_MAP[opts.theme]) return opts.theme;
+    if (opts.lightStyle || opts.textColor === '#4A2C1D') return 'wood_pill';
+    var top = String(opts.topColor || '').toUpperCase();
+    if (top === '#9CA3AF' || top === '#6B7280' || top === '#E5E7EB') return null;
+    if (top === '#4ADE80' || top === '#34D399' || top === '#22C55E') return 'jade';
+    if (top === '#FBBF24' || top === '#F59E0B' || top === '#FACC15' || top === '#FDE68A') return 'gold';
+    if (top === '#F87171' || top === '#EF4444' || top === '#DC2626') return 'crimson';
+    if (top === '#38BDF8' || top === '#7DD3FC' || top === '#60A5FA' || top === '#818CF8' || top === '#A78BFA') return 'azure';
+    return null;
+  }
+
+  function resolveBtnPhysics(opts) {
+    var pressed = Boolean(opts.pressed);
+    var pressEase = 1.0;
+    if (pressed) {
+      var pt = opts.pressTime !== undefined ? opts.pressTime : (_btnFeedback.pressTime > 0 ? _btnFeedback.pressTime : 0.06);
+      var pn = Math.max(0, Math.min(1, pt / 0.06));
+      pressEase = 1 - Math.pow(1 - pn, 2);
+    }
+    var bounceSc = (!pressed && opts.bounceScale) ? opts.bounceScale : 1.0;
+    var scale = pressed ? (1 - 0.05 * pressEase) : bounceSc;
+    var flashAlpha = 0;
+    if (opts.flashAlpha !== undefined) {
+      flashAlpha = opts.flashAlpha;
+    } else if (opts.btnKey && _btnFeedback.flashes && _btnFeedback.flashes[opts.btnKey] > 0) {
+      flashAlpha = 0.38 * Math.min(1, _btnFeedback.flashes[opts.btnKey] / 0.12);
+    }
+    return { pressed: pressed, pressEase: pressEase, scale: scale, flashAlpha: flashAlpha };
+  }
+
+  function drawGuochaoButton(ctx, x, y, w, h, opts) {
+    opts = opts || {};
+    var theme = opts.theme || 'jade';
+    var phys = resolveBtnPhysics(opts);
+    var pressed = phys.pressed;
+    var disabled = Boolean(opts.disabled);
+    var hasSub = Boolean(opts.subLabel && String(opts.subLabel).trim().length > 0);
+    var imgKey = GUOCHAO_BTN_IMG_MAP[theme] || 'ui_btn_jade';
+    var btnImg = NS.Assets ? NS.Assets.getImage('ui', imgKey) : null;
+
+    if (!btnImg) {
+      drawCandyButton(ctx, x, y, w, h, Object.assign({}, opts, { legacyCandy: true }));
+      return;
+    }
+
+    var cx = x + w * 0.5;
+    var cy = y + h * 0.5 + (pressed ? (3 * phys.pressEase) : 0);
+    var scaleX = phys.scale;
+    var scaleY = phys.scale;
+
+    ctx.save();
+    if (disabled) ctx.globalAlpha = 0.48;
+    ctx.translate(cx, cy);
+    ctx.scale(scaleX, scaleY);
+    if (theme === 'arrow_l' || theme === 'arrow_r') {
+      drawImageContain(ctx, btnImg, 0, 0, w, h);
+    } else if (theme === 'wood_sq') {
+      drawNineSlice(ctx, btnImg, -w * 0.5, -h * 0.5, w, h, Math.min(22, Math.round(Math.min(w, h) * 0.24)));
+      if (hasSub) {
+        fillRoundRect(ctx, -w * 0.44, h * 0.14, w * 0.88, h * 0.30, 8, 'rgba(45, 22, 11, 0.82)', null, 0);
+      }
+    } else {
+      drawNineSlice(ctx, btnImg, -w * 0.5, -h * 0.5, w, h, Math.min(26, Math.round(Math.min(w, h) * 0.34)));
+    }
+
+    if (opts.label && theme !== 'arrow_l' && theme !== 'arrow_r') {
+      var labelY = hasSub ? (-h * 0.14) : 0;
+      var isWoodPill = theme === 'wood_pill' || (opts.lightStyle && theme !== 'wood_sq');
+      if (isWoodPill) {
+        fillRoundRect(ctx, -w * 0.44, -h * 0.36, w * 0.88, h * 0.72, Math.min(14, h * 0.3), 'rgba(36, 16, 6, 0.56)', null, 0);
+        drawStrokedText(ctx, opts.label, 0, labelY, opts.font || 'bold 24px sans-serif', '#FFFBEB', '#2A1205', 3.8);
+      } else {
+        var tColor = theme === 'wood_sq' ? '#FFFBEB' : (opts.textColor || '#FFFBEB');
+        drawStrokedText(ctx, opts.label, 0, labelY, opts.font || 'bold 28px sans-serif', tColor, '#2A1205', theme === 'wood_sq' ? 3.8 : 4.5);
+      }
+    }
+    if (hasSub && theme !== 'arrow_l' && theme !== 'arrow_r') {
+      drawStrokedText(
+        ctx, opts.subLabel, 0, h * 0.29,
+        opts.subFont || 'bold 16px sans-serif',
+        theme === 'wood_sq' ? '#FFFBEB' : (opts.subColor || '#FEF08A'),
+        '#3B1F0E',
+        theme === 'wood_sq' ? 3.5 : 3
+      );
+    }
+    if (phys.flashAlpha > 0.01 && theme !== 'arrow_l' && theme !== 'arrow_r') {
+      fillRoundRect(ctx, -w * 0.48, -h * 0.46, w * 0.96, h * 0.92, Math.min(20, h * 0.32), 'rgba(255, 255, 245, ' + phys.flashAlpha.toFixed(3) + ')', null, 0);
+    }
+    ctx.restore();
+  }
+
+  function drawRewardSlot(ctx, x, y, w, h, opts) {
+    opts = opts || {};
+    var isGold = Boolean(opts.isGold);
+    var claimed = Boolean(opts.claimed);
+    var slotKey = isGold ? 'ui_reward_slot_gold' : 'ui_reward_slot_normal';
+    var slotImg = NS.Assets ? NS.Assets.getImage('ui', slotKey) : null;
+    if (slotImg) {
+      drawNineSlice(ctx, slotImg, x, y, w, h, Math.min(20, Math.round(Math.min(w, h) * 0.2)));
+    } else {
+      fillRoundRect(ctx, x, y, w, h, 16, claimed ? '#DCFCE7' : (isGold ? '#FEF3C7' : '#FFF8EB'), isGold ? '#F59E0B' : '#92400E', 3.5);
+    }
+    var topOff = opts.topOffset !== undefined ? opts.topOffset : 20;
+    var botOff = opts.bottomOffset !== undefined ? opts.bottomOffset : 18;
+    if (opts.topLabel) {
+      drawStrokedText(ctx, opts.topLabel, x + w * 0.5, y + topOff, opts.topFont || 'bold 16px sans-serif', '#FFFBEB', '#3B1F0E', 3);
+    }
+    var iconGroup = opts.iconGroup || 'ui';
+    var iconImg = (NS.Assets && opts.iconKey) ? NS.Assets.getImage(iconGroup, opts.iconKey) : null;
+    var iconCy = y + h * (opts.topLabel ? 0.52 : 0.44);
+    var maxIconSz = opts.maxIconSize !== undefined ? opts.maxIconSize : Math.min(w * 0.58, h * 0.44);
+    if (iconImg) {
+      drawImageContain(ctx, iconImg, x + w * 0.5, iconCy, maxIconSz, maxIconSz);
+    } else if (opts.fallbackEmoji) {
+      drawStrokedText(ctx, opts.fallbackEmoji, x + w * 0.5, iconCy, 'bold 30px sans-serif', '#FACC15', '#3B1F0E', 3);
+    }
+    if (opts.valueLabel) {
+      drawStrokedText(ctx, opts.valueLabel, x + w * 0.5, y + h - botOff, opts.valFont || 'bold 17px sans-serif', claimed ? '#86EFAC' : '#FEF08A', '#3B1F0E', 3.5);
+    }
+    if (claimed) {
+      drawStrokedText(ctx, '✅', x + w - 18, y + topOff, 'bold 18px sans-serif', '#22C55E', null, 0);
+    }
+  }
+
   function drawCandyButton(ctx, x, y, w, h, opts) {
     opts = opts || {};
-    var pressed = Boolean(opts.pressed);
-    var dy = pressed ? 4 : 0;
+    if (!opts.legacyCandy) {
+      var inferred = inferGuochaoTheme(opts);
+      if (inferred) {
+        var imgKey = GUOCHAO_BTN_IMG_MAP[inferred];
+        if (imgKey && NS.Assets && NS.Assets.getImage('ui', imgKey)) {
+          drawGuochaoButton(ctx, x, y, w, h, Object.assign({}, opts, { theme: inferred }));
+          return;
+        }
+      }
+    }
+    var phys = resolveBtnPhysics(opts);
+    var pressed = phys.pressed;
+    var disabled = Boolean(opts.disabled);
+    var dy = pressed ? (3 * phys.pressEase) : 0;
     var r = opts.radius || 22;
     var topColor = opts.topColor || '#4ADE80';
     var botColor = opts.botColor || '#16A34A';
     var bevelColor = opts.bevelColor || '#14532D';
     var strokeColor = opts.strokeColor || OUTLINE;
 
+    ctx.save();
+    if (disabled) ctx.globalAlpha = 0.48;
+    if (phys.scale !== 1) {
+      ctx.translate(x + w * 0.5, y + h * 0.5);
+      ctx.scale(phys.scale, phys.scale);
+      ctx.translate(-(x + w * 0.5), -(y + h * 0.5));
+    }
+
     // Bottom 3D depth lip
     if (!pressed) {
       fillRoundRect(ctx, x, y + 6, w, h, r, bevelColor, strokeColor, 4.5);
     }
     // Main candy body
-    var grad = ctx.createLinearGradient(x, y + dy, x, y + dy + h);
-    grad.addColorStop(0, topColor);
-    grad.addColorStop(1, botColor);
+    var gKey = 'btn:' + Math.round(y + dy) + ':' + Math.round(h) + ':' + topColor + ':' + botColor;
+    var grad = getCachedLinearGrad(ctx, gKey, x, y + dy, x, y + dy + h, [[0, topColor], [1, botColor]]);
     fillRoundRect(ctx, x, y + dy, w, h, r, grad, strokeColor, 4.5);
 
     // Top glossy highlight
@@ -116,6 +416,10 @@
         opts.subColor || '#FEF08A', TEXT_STROKE, 3.5
       );
     }
+    if (phys.flashAlpha > 0.01) {
+      fillRoundRect(ctx, x + 2, y + dy + 2, w - 4, h - 4, Math.max(6, r - 2), 'rgba(255, 255, 245, ' + phys.flashAlpha.toFixed(3) + ')', null, 0);
+    }
+    ctx.restore();
   }
 
   function drawCuteEyes(ctx, cx, cy, spread, expr, time, seed) {
@@ -232,14 +536,24 @@
     ctx.restore();
   }
 
+  function easeOutBack(t) {
+    var c1 = 1.70158;
+    var c3 = c1 + 1;
+    var x = t - 1;
+    return 1 + c3 * x * x * x + c1 * x * x;
+  }
+
   function computeUnitTransform(anim, time, foodId) {
     var phase = (anim && anim.idlePhase) || 0;
-    var breathe = Math.sin((time || 0) * 4.2 + phase) * 0.06;
-    var scaleX = 1 + breathe;
-    var scaleY = 1 - breathe;
+    var w = (time || 0) * 4.0 + phase;
+    var scaleX = 1 + Math.sin(w) * 0.032;
+    var scaleY = 1 - Math.sin(w) * 0.042;
     var offsetX = 0;
     var offsetY = 0;
-    var rotation = 0;
+    var rotation = Math.sin(w * 0.5) * 0.04;
+    var aim = (anim && anim.aimAngle !== undefined) ? anim.aimAngle : -Math.PI * 0.5;
+    var facingDir = Math.cos(aim) < -0.15 ? -1 : 1;
+    var rawTilt = Math.max(-0.21, Math.min(0.21, Math.cos(aim) * 0.21));
 
     if (anim && anim.spawnAnim > 0) {
       var p = 1 - anim.spawnAnim / 0.45;
@@ -269,47 +583,58 @@
     } else if (anim && anim.attackAnim > 0) {
       var dur = anim.attackDur || 0.34;
       var prog = Math.max(0, Math.min(1, (dur - anim.attackAnim) / dur));
-      var aim = (anim.aimAngle !== undefined) ? anim.aimAngle : -Math.PI * 0.5;
       var cx = Math.cos(aim), sy = Math.sin(aim);
       var fid = foodId || anim.id || '';
+      var rig = (Config.FOODS[fid] && Config.FOODS[fid].animRig) || 'rig_boxer';
+      rotation += rawTilt;
 
-      if (prog < 0.30) {
-        var wp = prog / 0.30;
-        if (fid === 'food_03' || fid === 'food_12') {
-          scaleX = 1 + wp * 0.14; scaleY = 1 - wp * 0.10;
-        } else if (fid === 'food_04') {
-          offsetY = -wp * 8; scaleX = 0.92; scaleY = 1.12;
-        } else if (fid === 'food_07' || fid === 'food_08') {
-          rotation = -0.25 * wp;
-          offsetX = -cx * 6 * wp; offsetY = -sy * 6 * wp;
+      if (prog < 0.25) {
+        // Phase 1: Anticipation squash & counter-lean
+        var wp = prog / 0.25;
+        if (rig === 'rig_cannon' || rig === 'rig_tank') {
+          scaleX = 1 + wp * 0.20; scaleY = 1 - wp * 0.18;
+        } else if (rig === 'rig_mage') {
+          offsetY = -8 * wp; rotation -= 0.14 * wp; scaleX = 0.94; scaleY = 1.08;
+        } else if (rig === 'rig_spinner') {
+          rotation -= 0.45 * wp; scaleX = 1.08; scaleY = 0.92;
         } else {
-          offsetX = -cx * 7 * wp; offsetY = -sy * 7 * wp;
-          scaleX = 1.16; scaleY = 0.86;
+          offsetX = -cx * 6 * wp; offsetY = -sy * 6 * wp;
+          scaleX = 1 + wp * 0.18; scaleY = 1 - wp * 0.16;
         }
-      } else if (prog < 0.55) {
-        var rp = (prog - 0.30) / 0.25;
-        var snap = Math.sin(rp * Math.PI * 0.5);
-        if (fid === 'food_03' || fid === 'food_12') {
-          offsetX = -cx * 11 * snap; offsetY = -sy * 11 * snap;
-          scaleX = 1.18; scaleY = 0.84;
-        } else if (fid === 'food_04') {
-          offsetY = 4 * snap; scaleX = 1.14; scaleY = 0.88;
-        } else if (fid === 'food_07' || fid === 'food_08') {
-          rotation = 0.32 * snap;
+      } else if (prog < 0.42) {
+        // Phase 2: Explosive stretch lunge
+        var sp = (prog - 0.25) / 0.17;
+        var snap = Math.sin(sp * Math.PI * 0.5);
+        if (rig === 'rig_cannon') {
+          offsetX = -cx * 12 * snap; offsetY = -sy * 12 * snap;
+          scaleX = 1.22; scaleY = 0.80;
+        } else if (rig === 'rig_spinner') {
+          rotation += 1.2 * snap;
           offsetX = cx * 12 * snap; offsetY = sy * 12 * snap;
         } else {
-          offsetX = cx * 13 * snap; offsetY = sy * 13 * snap;
-          scaleX = 0.86; scaleY = 1.22;
+          offsetX = cx * 14 * snap; offsetY = sy * 14 * snap;
+          scaleX = 0.84; scaleY = 1.24;
         }
+      } else if (prog < 0.68) {
+        // Phase 3: easeOutBack recoil overshoot
+        var rp = (prog - 0.42) / 0.26;
+        var ov = easeOutBack(rp);
+        offsetX = cx * (14 - 18 * ov);
+        offsetY = sy * (14 - 18 * ov);
+        scaleX = 0.84 + 0.26 * ov;
+        scaleY = 1.24 - 0.30 * ov;
       } else {
-        var ep = (prog - 0.55) / 0.45;
-        var damp = (1 - ep) * Math.cos(ep * Math.PI * 1.4);
-        offsetX = cx * 4 * damp; offsetY = sy * 4 * damp;
-        scaleX = 1 - damp * 0.08; scaleY = 1 + damp * 0.08;
+        // Phase 4: Damped 2nd-order spring settle
+        var ep = (prog - 0.68) / 0.32;
+        var damp = Math.exp(-6 * ep) * Math.cos(12 * ep);
+        offsetX = -cx * 4 * damp;
+        offsetY = -sy * 4 * damp;
+        scaleX = 1 + 0.08 * damp;
+        scaleY = 1 - 0.08 * damp;
       }
     }
 
-    return { scaleX: scaleX, scaleY: scaleY, offsetX: offsetX, offsetY: offsetY, rotation: rotation };
+    return { scaleX: scaleX, scaleY: scaleY, offsetX: offsetX, offsetY: offsetY, rotation: rotation, facingDir: facingDir };
   }
 
   function drawSmallPadlock(ctx, cx, cy, scale) {
@@ -334,99 +659,55 @@
     var ch = chapter || 1;
     var cx = rect.x + rect.w * 0.5;
     var cy = rect.y + rect.h * 0.58;
-    var rx = 48;
-    var ry = 29;
+    var rx = Math.min(44, rect.w * 0.46);
+    var ry = Math.min(28, rect.h * 0.26);
+    var padW = Math.min(72, rect.w * 0.96);
+    var padH = Math.min(54, rect.h * 0.56);
     var lv = cell.unit ? cell.unit.level : 0;
     var t = time || 0;
 
     if (cell.unlocked) {
       ctx.save();
-      ctx.fillStyle = 'rgba(74, 44, 29, 0.18)';
-      ctx.beginPath();
-      ctx.ellipse(cx, cy + 5, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      var matFill = ch === 1 ? 'rgba(255, 255, 255, 0.68)' : (ch === 4 ? 'rgba(199, 210, 254, 0.28)' : 'rgba(254, 243, 199, 0.88)');
-      var matStroke = ch === 1 ? 'rgba(56, 189, 248, 0.85)' : (ch === 4 ? 'rgba(129, 140, 248, 0.85)' : 'rgba(180, 83, 9, 0.55)');
-      var innerStroke = ch === 1 ? 'rgba(255, 255, 255, 0.85)' : 'rgba(217, 119, 6, 0.45)';
-
-      if (lv === 2) {
-        matFill = 'rgba(209, 250, 229, 0.88)';
-        matStroke = '#10B981';
-      } else if (lv === 3) {
-        matFill = 'rgba(224, 231, 255, 0.90)';
-        matStroke = '#6366F1';
-      } else if (lv === 4) {
-        matFill = 'rgba(59, 7, 100, 0.78)';
-        matStroke = '#F59E0B';
-      } else if (lv >= 5) {
-        matFill = 'rgba(120, 53, 15, 0.86)';
-        matStroke = '#FACC15';
-      } else if (cell.buffType === 'aspd') {
-        matStroke = '#F59E0B';
-      } else if (cell.buffType === 'atk') {
-        matStroke = '#EF4444';
-      }
-
-      if (isHover) {
-        matFill = canMergeHover ? 'rgba(254, 240, 138, 0.86)' : 'rgba(186, 230, 253, 0.78)';
-        matStroke = canMergeHover ? '#F59E0B' : '#0284C7';
-      }
+      var padNormalImg = NS.Assets ? NS.Assets.getImage('props', 'slot_pad_normal') : null;
+      var buffKey = cell.buffType === 'aspd' ? 'slot_buff_aspd' : (cell.buffType === 'atk' ? 'slot_buff_atk' : (cell.buffType === 'crit' ? 'slot_buff_crit' : (cell.buffType === 'range' ? 'slot_buff_range' : null)));
+      var bPropImg = (buffKey && NS.Assets) ? NS.Assets.getImage('props', buffKey) : null;
 
       if (lv >= 5) {
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
-        ctx.lineWidth = 3;
-        for (var sr = 0; sr < 8; sr++) {
-          var sa = t * 1.4 + (sr * Math.PI) / 4;
-          ctx.beginPath();
-          ctx.moveTo(Math.cos(sa) * 38, Math.sin(sa) * 22);
-          ctx.lineTo(Math.cos(sa) * 56, Math.sin(sa) * 34);
-          ctx.stroke();
+        var mergeRingImg = NS.Assets ? NS.Assets.getImage('vfx', 'vfx_merge_ring') : null;
+        if (mergeRingImg) {
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(t * 0.8);
+          drawImageContain(ctx, mergeRingImg, 0, 0, padW * 1.15, padH * 1.18);
+          ctx.restore();
         }
-        ctx.restore();
-      } else if (lv >= 4) {
-        var g4 = ctx.createRadialGradient(cx, cy, 8, cx, cy, rx + 8);
-        g4.addColorStop(0, 'rgba(168, 85, 247, 0.45)');
-        g4.addColorStop(1, 'rgba(168, 85, 247, 0)');
-        ctx.fillStyle = g4;
-        ctx.beginPath(); ctx.ellipse(cx, cy, rx + 8, ry + 6, 0, 0, Math.PI * 2); ctx.fill();
       }
 
-      ctx.fillStyle = matFill;
-      ctx.strokeStyle = matStroke;
-      ctx.lineWidth = isHover ? 4.5 : (lv >= 3 ? 4 : 3);
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      if (bPropImg) {
+        drawImageContain(ctx, bPropImg, cx, cy, padW, padH);
+      } else if (padNormalImg) {
+        drawImageContain(ctx, padNormalImg, cx, cy, padW, padH);
+      } else {
+        ctx.fillStyle = 'rgba(74, 44, 29, 0.18)';
+        ctx.beginPath(); ctx.ellipse(cx, cy + 5, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = ch === 1 ? 'rgba(255, 255, 255, 0.68)' : 'rgba(254, 243, 199, 0.88)';
+        ctx.strokeStyle = ch === 1 ? 'rgba(56, 189, 248, 0.85)' : 'rgba(180, 83, 9, 0.55)';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
 
-      ctx.strokeStyle = lv >= 5 ? '#FEF08A' : (lv >= 3 ? '#A855F7' : (lv === 2 ? '#38BDF8' : innerStroke));
-      ctx.lineWidth = lv >= 3 ? 2.4 : 1.8;
-      ctx.setLineDash(lv >= 3 ? [6, 5] : (ch === 1 || ch === 4 ? [] : [5, 4]));
-      ctx.lineDashOffset = lv >= 3 ? -t * 18 : 0;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx - 9, ry - 6, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      if (lv === 2) {
-        for (var ms = 0; ms < 2; ms++) {
-          var ma = t * 2.2 + ms * Math.PI;
-          drawGlossyCircle(ctx, cx + Math.cos(ma) * 42, cy + Math.sin(ma) * 24, 4, '#FEF08A', '#10B981', 1.5);
-        }
+      if (isHover || lv >= 2) {
+        ctx.strokeStyle = isHover ? (canMergeHover ? '#FACC15' : '#38BDF8') : (lv >= 5 ? '#FACC15' : (lv === 4 ? '#C084FC' : (lv === 3 ? '#6366F1' : '#10B981')));
+        ctx.lineWidth = isHover ? 4.5 : 3;
+        ctx.beginPath(); ctx.ellipse(cx, cy, rx + (isHover ? 3 : 0), ry + (isHover ? 2 : 0), 0, 0, Math.PI * 2); ctx.stroke();
       }
 
       if (cell.buffType) {
-        var bPropImg = NS.Assets ? NS.Assets.getImage('props', cell.buffType === 'aspd' ? 'slot_buff_aspd' : 'slot_buff_atk') : null;
-        if (bPropImg) {
-          drawImageContain(ctx, bPropImg, cx, cy, 98, 66);
-        }
-        var bLabel = cell.buffType === 'aspd' ? '⚡攻速+25%' : '🔥伤害+30%';
-        var bBg = cell.buffType === 'aspd' ? '#D97706' : '#DC2626';
-        fillRoundRect(ctx, cx - 42, rect.y + rect.h - 24, 84, 20, 8, bBg, OUTLINE, 2);
-        drawStrokedText(ctx, bLabel, cx, rect.y + rect.h - 14, 'bold 12px sans-serif', '#FEF08A', null, 0);
+        var bLabel = cell.buffType === 'aspd' ? '⚡攻速+25%' : (cell.buffType === 'crit' ? '⚡暴击+20%' : (cell.buffType === 'range' ? '🎯射程+25%' : '🔥伤害+30%'));
+        var bBg = cell.buffType === 'aspd' ? '#D97706' : (cell.buffType === 'crit' ? '#7C3AED' : (cell.buffType === 'range' ? '#0284C7' : '#DC2626'));
+        var bTagW = Math.min(72, rect.w - 2);
+        fillRoundRect(ctx, cx - bTagW * 0.5, rect.y + rect.h - 16, bTagW, 18, 7, bBg, OUTLINE, 2);
+        drawStrokedText(ctx, bLabel, cx, rect.y + rect.h - 7, 'bold 11px sans-serif', '#FEF08A', null, 0);
       }
       ctx.restore();
       return;
@@ -435,12 +716,12 @@
     ctx.save();
     ctx.fillStyle = isHover ? 'rgba(239, 68, 68, 0.28)' : 'rgba(74, 44, 29, 0.18)';
     ctx.beginPath();
-    ctx.ellipse(cx, cy + 8, rx - 6, ry - 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy + 8, Math.max(18, rx - 4), Math.max(12, ry - 4), 0, 0, Math.PI * 2);
     ctx.fill();
 
-    var lockImg = (ch === 1 && NS.Assets) ? NS.Assets.getImage('props', 'slot_ice_lock') : null;
+    var lockImg = NS.Assets ? (ch === 1 ? (NS.Assets.getImage('props', 'slot_ice_lock') || NS.Assets.getImage('props', 'slot_pad_locked')) : NS.Assets.getImage('props', 'slot_pad_locked')) : null;
     if (lockImg) {
-      drawImageContain(ctx, lockImg, cx, cy - 2, 86, 74);
+      drawImageContain(ctx, lockImg, cx, cy - 2, padW * 0.96, padH * 1.15);
     } else if (ch === 1) {
       var ix = cx - 36, iy = cy - 26, iw = 72, ih = 48;
       fillRoundRect(ctx, ix, iy + 6, iw, ih - 6, 14, 'rgba(125, 211, 252, 0.62)', isHover ? '#EF4444' : '#38BDF8', 2.8);
@@ -462,16 +743,21 @@
   }
 
   // ==================== 5 CHAPTER LAYERED BACKGROUNDS ====================
-  function drawChapterBackground(ctx, chapter, time, quality, decor) {
+  function drawChapterBackgroundStatic(ctx, chapter, quality, decor, terrain) {
     var W = Config.CANVAS.WIDTH;
     var H = Config.CANVAS.HEIGHT;
     decor = decor || {};
     var chCfg = Config.CHAPTERS[(chapter || 1) - 1] || Config.CHAPTERS[0];
-    var extBg = NS.Assets ? NS.Assets.getImage('bg', chCfg.bgKey) : null;
+    var bgKey = (terrain && terrain.bgKey) ? terrain.bgKey : chCfg.bgKey;
+    var extBg = NS.Assets ? NS.Assets.getImage('bg', bgKey) : null;
     if (extBg) {
       ctx.fillStyle = '#4A2C1D';
       ctx.fillRect(0, 0, W, H);
       ctx.drawImage(extBg, 0, 146, W, 980);
+      if (terrain && terrain.ambientTint) {
+        ctx.fillStyle = terrain.ambientTint;
+        ctx.fillRect(0, 146, W, 980);
+      }
       return;
     }
 
@@ -612,8 +898,8 @@
         }
       }
 
-      // 3 swaying warm paper lanterns & floor light pools
-      var sway = Math.sin(time * 2.2) * 4;
+      // 3 warm paper lanterns & floor light pools
+      var sway = 0;
       [140, 375, 610].forEach(function (lx) {
         ctx.fillStyle = 'rgba(253, 224, 71, 0.24)';
         ctx.beginPath(); ctx.ellipse(lx, 260, 88, 36, 0, 0, Math.PI * 2); ctx.fill();
@@ -686,8 +972,8 @@
       if (quality !== 'low') {
         ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
         for (var m = 0; m < 5; m++) {
-          var mx = ((m * 165 + time * 24) % (W - 60)) + 30;
-          var my = 212 + Math.sin(time + m) * 10;
+          var mx = ((m * 165) % (W - 60)) + 30;
+          var my = 212 + (m % 2) * 8;
           ctx.beginPath(); ctx.ellipse(mx, my, 42, 12, 0, 0, Math.PI * 2); ctx.fill();
         }
       }
@@ -706,7 +992,7 @@
       ctx.fillRect(520, 146, 230, 220);
     }
 
-    // Subtle Tyndall light beam + kitchen dust motes
+    // Subtle Tyndall light beam
     if (quality !== 'low') {
       ctx.save();
       var beam = ctx.createLinearGradient(220, 146, 460, 680);
@@ -716,10 +1002,87 @@
       ctx.beginPath();
       ctx.moveTo(140, 146); ctx.lineTo(420, 146); ctx.lineTo(590, 700); ctx.lineTo(240, 700);
       ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }
 
+  function getRoadTexKey(chapter) {
+    if (chapter === 2 || chapter === 6) return 'road_tex_stove';
+    if (chapter === 3 || chapter === 4 || chapter === 7) return 'road_tex_market';
+    if (chapter === 5 || chapter === 8) return 'road_tex_izakaya';
+    return 'road_tex_fridge';
+  }
+
+  function getOrBuildStageCache(chapter, quality, decor, levelId, terrain) {
+    var ch = chapter || 1;
+    var q = quality || 'high';
+    var lv = levelId || ch;
+    decor = decor || {};
+    var chCfg = Config.CHAPTERS[ch - 1] || Config.CHAPTERS[0];
+    terrain = terrain || (Config.CHAPTER_TERRAIN && Config.CHAPTER_TERRAIN[ch]);
+    var bgKey = (terrain && terrain.bgKey) ? terrain.bgKey : chCfg.bgKey;
+    var hasBg = Boolean(NS.Assets && NS.Assets.getImage('bg', bgKey));
+    var hasRoadTex = Boolean(NS.Assets && NS.Assets.getImage('props', getRoadTexKey(ch)));
+    var hasGate = Boolean(NS.Assets && NS.Assets.getImage('props', 'road_start_gate'));
+    var propMask = 0;
+    if (NS.Assets && terrain && terrain.obstacles) {
+      var propMap = {
+        milk: 'prop_milk', egg_tray: 'prop_egg', pot: 'prop_pot', bowl: 'prop_bowl',
+        locker_post: 'prop_locker', barrel: 'prop_barrel', cheese_block: 'prop_cheese_block',
+        soda_pack: 'prop_soda_pack', cake_box: 'prop_cake_box', cutting_board: 'prop_cutting_board',
+        soy_jug: 'prop_soy_jug', ramen_pot: 'prop_ramen_pot',
+        bbq_grill: 'prop_bbq_grill', beer_crate: 'prop_beer_crate', hotpot_cauldron: 'prop_hotpot_cauldron',
+        ice_cooler: 'prop_ice_cooler', lantern_post: 'prop_lantern_post', spice_rack: 'prop_spice_rack'
+      };
+      for (var oi = 0; oi < terrain.obstacles.length; oi++) {
+        var pk = propMap[terrain.obstacles[oi].type];
+        if (pk && NS.Assets.getImage('props', pk)) propMask |= (1 << oi);
+      }
+    }
+    var tileMask = 0;
+    if (NS.Assets && terrain && terrain.specialTiles) {
+      for (var ti = 0; ti < terrain.specialTiles.length; ti++) {
+        if (NS.Assets.getImage('props', terrain.specialTiles[ti].type)) tileMask |= (1 << ti);
+      }
+    }
+    var key = lv + '|' + ch + '|' + bgKey + '|' + ((terrain && terrain.name) || '') + '|' + q + '|' + (decor.fridge_magnet ? 1 : 0) + '|' + (decor.lamp ? 1 : 0) + '|' + (hasBg ? 1 : 0) + '|' + (hasRoadTex ? 1 : 0) + '|' + (hasGate ? 1 : 0) + '|' + propMask + '|' + tileMask;
+    if (_stageCache.key === key && _stageCache.canvas) {
+      return _stageCache.canvas;
+    }
+
+    var off = _stageCache.canvas
+      ? { canvas: _stageCache.canvas, ctx: _stageCache.ctx }
+      : createStageOffscreen(Config.CANVAS.WIDTH, 980);
+    if (!off || !off.canvas || !off.ctx) return null;
+
+    _stageCache.canvas = off.canvas;
+    _stageCache.ctx = off.ctx;
+    _stageCache.key = key;
+
+    var octx = off.ctx;
+    octx.save();
+    octx.clearRect(0, 0, Config.CANVAS.WIDTH, 980);
+    octx.translate(0, -146);
+    drawChapterBackgroundStatic(octx, ch, q, decor, terrain);
+    drawTerrainStaticLayer(octx, ch, terrain);
+    octx.restore();
+    return _stageCache.canvas;
+  }
+
+  function drawChapterBackground(ctx, chapter, time, quality, decor, levelId, terrain) {
+    var cached = getOrBuildStageCache(chapter, quality, decor, levelId, terrain);
+    if (cached) {
+      ctx.fillStyle = '#4A2C1D';
+      ctx.fillRect(0, 0, Config.CANVAS.WIDTH, Config.CANVAS.HEIGHT);
+      ctx.drawImage(cached, 0, 146);
+      return;
+    }
+    drawChapterBackgroundStatic(ctx, chapter, quality, decor, terrain);
+    if (quality === 'high') {
+      ctx.save();
       ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
       for (var dm = 0; dm < 8; dm++) {
-        var dx = (dm * 97 + Math.sin(time * 0.8 + dm) * 28) % W;
+        var dx = (dm * 97 + Math.sin(time * 0.8 + dm) * 28) % Config.CANVAS.WIDTH;
         var dy = 200 + ((dm * 73 + time * 14) % 480);
         ctx.beginPath(); ctx.arc(dx, dy, 2.2 + (dm % 2), 0, Math.PI * 2); ctx.fill();
       }
@@ -772,17 +1135,23 @@
   }
 
   function drawSnackPlatter(ctx, snacks, time, chapter) {
+    var endTrayImg = NS.Assets ? NS.Assets.getImage('props', 'road_end_tray') : null;
     ctx.save();
-    ctx.fillStyle = 'rgba(74, 44, 29, 0.22)';
-    roundRectPath(ctx, 102, 1022, 546, 82, 24);
-    ctx.fill();
-    var pGrad = ctx.createLinearGradient(0, 1014, 0, 1098);
-    pGrad.addColorStop(0, chapter === 4 ? '#C7D2FE' : '#FDE68A');
-    pGrad.addColorStop(1, chapter === 4 ? '#818CF8' : '#D97706');
-    fillRoundRect(ctx, 104, 1014, 542, 78, 22, pGrad, 'rgba(120, 53, 15, 0.55)', 3);
-    fillRoundRect(ctx, 114, 1021, 522, 62, 16, chapter === 4 ? 'rgba(238, 242, 255, 0.88)' : '#FFFBEB', 'rgba(180, 83, 9, 0.28)', 2);
+    if (endTrayImg) {
+      ctx.drawImage(endTrayImg, 86, 1002, 578, 108);
+    } else {
+      ctx.fillStyle = 'rgba(74, 44, 29, 0.22)';
+      roundRectPath(ctx, 102, 1022, 546, 82, 24);
+      ctx.fill();
+      var pGrad = ctx.createLinearGradient(0, 1014, 0, 1098);
+      pGrad.addColorStop(0, chapter === 4 ? '#C7D2FE' : '#FDE68A');
+      pGrad.addColorStop(1, chapter === 4 ? '#818CF8' : '#D97706');
+      fillRoundRect(ctx, 104, 1014, 542, 78, 22, pGrad, 'rgba(120, 53, 15, 0.55)', 3);
+      fillRoundRect(ctx, 114, 1021, 522, 62, 16, chapter === 4 ? 'rgba(238, 242, 255, 0.88)' : '#FFFBEB', 'rgba(180, 83, 9, 0.28)', 2);
+    }
     ctx.restore();
 
+    var domeImg = NS.Assets ? NS.Assets.getImage('props', 'prop_snack_dome') : null;
     for (var i = 0; i < snacks.length; i++) {
       var sn = snacks[i];
       if (sn.state === 'intact') {
@@ -791,6 +1160,18 @@
         ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.ellipse(sn.x, sn.y + 2, 31, 22, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         drawMiniSnackIcon(ctx, i, sn.x, sn.y - 2 + Math.sin(time * 3 + i) * 1.5, 0.94);
+        if (domeImg) {
+          ctx.save();
+          ctx.globalAlpha = 0.85;
+          drawImageContain(ctx, domeImg, sn.x, sn.y - 6, 68, 58);
+          ctx.restore();
+        } else {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(224, 242, 254, 0.78)';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.arc(sn.x, sn.y + 2, 30, Math.PI, 0); ctx.stroke();
+          ctx.restore();
+        }
       } else if (sn.state === 'returning') {
         var rx = sn.returnFromX + (sn.x - sn.returnFromX) * sn.returnT;
         var ry = sn.returnFromY + (sn.y - sn.returnFromY) * sn.returnT - Math.sin(sn.returnT * Math.PI) * 100;
@@ -889,10 +1270,16 @@
     ctx.restore();
   }
 
-  function drawTierEvolutionBack(ctx, id, lv, time) {
+  function drawTierEvolutionBack(ctx, id, lv, time, quality) {
     if (lv < 2) return;
     var t = time || 0;
     ctx.save();
+    if (quality === 'low') {
+      ctx.fillStyle = lv >= 5 ? 'rgba(250, 204, 21, 0.28)' : (lv >= 3 ? 'rgba(99, 102, 241, 0.20)' : 'rgba(74, 222, 128, 0.18)');
+      ctx.beginPath(); ctx.arc(0, -4, lv >= 5 ? 44 : 38, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      return;
+    }
     if (lv === 2) {
       var g2 = ctx.createRadialGradient(0, -4, 6, 0, -4, 42);
       g2.addColorStop(0, 'rgba(74, 222, 128, 0.28)');
@@ -951,33 +1338,51 @@
     }
   }
 
-  // ==================== 12 Q-VERSION FOOD CHARACTERS ====================
-  function drawFoodUnit(ctx, id, x, y, scale, level, time, animOrRecoil, showBadge) {
+  // ==================== 18 Q-VERSION FOOD CHARACTERS ====================
+  function drawFoodUnit(ctx, id, x, y, scale, level, time, animOrRecoil, showBadge, quality, overrideSkinId) {
     var lv = level || 1;
-    var extImg = NS.Assets && NS.Assets.getFoodImage ? NS.Assets.getFoodImage(id, lv) : (NS.Assets ? NS.Assets.getImage('foods', id) : null);
-    var tierScales = [1.00, 1.08, 1.16, 1.22, 1.30];
-    var tierScale = tierScales[Math.max(0, Math.min(4, lv - 1))];
-    var s = (scale || 1) * tierScale;
     var anim = (animOrRecoil && typeof animOrRecoil === 'object')
       ? animOrRecoil
       : { idlePhase: x * 0.02, attackAnim: animOrRecoil ? 0.20 : 0 };
+    var skinId = overrideSkinId || anim.skinId || (NS.Storage && NS.Storage.getEquippedFoodSkin ? NS.Storage.getEquippedFoodSkin(id) : 'default');
+    var extImg = NS.Assets && NS.Assets.getFoodImage ? NS.Assets.getFoodImage(id, lv, skinId) : (NS.Assets ? NS.Assets.getImage('foods', id) : null);
+    var tierScales = [1.00, 1.08, 1.16, 1.22, 1.30];
+    var tierScale = tierScales[Math.max(0, Math.min(4, lv - 1))];
+    var s = (scale || 1) * tierScale;
     var tf = computeUnitTransform(anim, time, id);
     var sx = s * tf.scaleX;
     var sy = s * tf.scaleY;
     var shadowScale = Math.max(0.55, 1 + tf.offsetY * 0.008);
     var t = time || 0;
+    var footY = y + 24 * s;
 
     ctx.save();
     ctx.fillStyle = 'rgba(45, 22, 11, 0.26)';
     ctx.beginPath();
-    ctx.ellipse(x, y + 28 * s, 30 * s * shadowScale, 9 * s * shadowScale, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, footY + 4 * s, 30 * s * shadowScale, 9 * s * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
+    // Lv3/4/5 attack motion afterimages (1 ghost at Lv3, 2 at Lv4/Lv5)
+    if (anim && anim.attackAnim > 0 && lv >= 3 && quality !== 'low') {
+      var ghostCount = lv >= 4 ? 2 : 1;
+      for (var gi = 1; gi <= ghostCount; gi++) {
+        ctx.save();
+        ctx.globalAlpha = lv >= 5 ? (0.34 / gi) : (0.24 / gi);
+        ctx.translate(x + (tf.offsetX || 0) * (1 - gi * 0.45), footY + tf.offsetY * (1 - gi * 0.45));
+        ctx.scale(sx * tf.facingDir, sy);
+        ctx.translate(0, -24);
+        if (extImg) drawImageContain(ctx, extImg, 0, -6, 86, 86);
+        ctx.restore();
+      }
+    }
+
+    // Pivot at bottom-center foot anchor so feet never float!
     ctx.save();
-    ctx.translate(x + (tf.offsetX || 0), y + tf.offsetY);
+    ctx.translate(x + (tf.offsetX || 0), footY + tf.offsetY);
     ctx.rotate(tf.rotation);
-    ctx.scale(sx, sy);
+    ctx.scale(sx * tf.facingDir, sy);
+    ctx.translate(0, -24);
 
     if (lv >= 3) {
       ctx.save();
@@ -988,7 +1393,20 @@
       ctx.restore();
     }
 
-    drawTierEvolutionBack(ctx, id, lv, t);
+    if (skinId && skinId !== 'default') {
+      var skinTheme = Config.FOOD_SKIN_THEME_MAP && Config.FOOD_SKIN_THEME_MAP[skinId];
+      var auraImg = (skinTheme && skinTheme.auraKey && NS.Assets) ? NS.Assets.getImage('vfx', skinTheme.auraKey) : null;
+      if (auraImg && quality !== 'low') {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.72 + 0.18 * Math.sin(t * 5);
+        ctx.rotate(t * 1.4);
+        drawImageContain(ctx, auraImg, 0, -2, 92, 92);
+        ctx.restore();
+      }
+    }
+
+    drawTierEvolutionBack(ctx, id, lv, t, quality);
 
     if (extImg) {
       drawImageContain(ctx, extImg, 0, -6, 86, 86);
@@ -1200,28 +1618,50 @@
     }
   }
 
-  // ==================== 12 ENEMIES + 5 BOSSES ====================
-  function drawEnemy(ctx, e, time) {
-    var extImg = NS.Assets ? NS.Assets.getImage('enemies', e.id) : null;
+  // ==================== 12+ ENEMIES + BOSSES ====================
+  function drawEnemy(ctx, e, time, overrideSkinId) {
+    var skinId = overrideSkinId || e.skinId || (NS.Storage && NS.Storage.getEquippedEnemySkin ? NS.Storage.getEquippedEnemySkin(e.id) : 'default');
+    var extImg = (NS.Assets && NS.Assets.getEnemyImage) ? NS.Assets.getEnemyImage(e.id, skinId) : (NS.Assets ? NS.Assets.getImage('enemies', e.id) : null);
     var wp = e.walkPhase || 0;
     var hop = e.flying ? Math.sin(wp * 1.4) * 6 : -Math.abs(Math.sin(wp)) * 8;
     var tilt = e.flying ? Math.sin(wp) * 0.08 : Math.sin(wp) * 0.14;
+    var turnTilt = e.moveAngle !== undefined ? Math.max(-0.22, Math.min(0.22, Math.cos(e.moveAngle) * 0.18)) : 0;
+    var popScale = (e.spawnPopTimer && e.spawnPopTimer > 0) ? (0.2 + 0.8 * (1 - e.spawnPopTimer / 0.25)) : 1.0;
     var sq = e.hitSquash > 0 ? Math.sin((e.hitSquash / 0.14) * Math.PI) : 0;
     var flat = (e.flatTimer && e.flatTimer > 0) ? Math.min(1, e.flatTimer / 0.25) : 0;
-    var sx = flat > 0 ? (1 + 0.45 * flat) : (1 + sq * 0.25);
-    var sy = flat > 0 ? (1 - 0.68 * flat) : (1 - sq * 0.25);
+    var sx = (flat > 0 ? (1 + 0.45 * flat) : (1 + sq * 0.25)) * popScale;
+    var sy = (flat > 0 ? (1 - 0.68 * flat) : (1 - sq * 0.25)) * popScale;
     var r = e.radius;
     var flash = e.hitFlash > 0;
-    var shScale = Math.max(0.6, 1 + hop * 0.015);
+    var shScale = Math.max(0.55, 1 + hop * 0.018) * popScale;
+    var footY = e.y + r * 0.82;
 
-    // Dynamic ground contact shadow
-    ctx.fillStyle = 'rgba(74, 44, 29, 0.24)';
-    ctx.beginPath(); ctx.ellipse(e.x, e.y + r * 0.85, r * 0.92 * shScale, r * 0.34 * shScale, 0, 0, Math.PI * 2); ctx.fill();
+    // Boss ground aura (rotating vfx_boss_aura)
+    if (e.isBoss) {
+      var bossAuraImg = NS.Assets ? NS.Assets.getImage('vfx', 'vfx_boss_aura') : null;
+      if (bossAuraImg) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = e.enraged ? 0.88 : 0.62;
+        ctx.translate(e.x, footY);
+        ctx.rotate((time || 0) * (e.enraged ? 3.2 : 1.4));
+        drawImageContain(ctx, bossAuraImg, 0, 0, r * 3.1, r * 2.1);
+        ctx.restore();
+      }
+    }
 
+    // Dynamic ground contact shadow fading with hop height
     ctx.save();
-    ctx.translate(e.x, e.y + hop);
-    ctx.rotate(tilt);
+    ctx.fillStyle = 'rgba(74, 44, 29, ' + (0.26 * shScale).toFixed(2) + ')';
+    ctx.beginPath(); ctx.ellipse(e.x, footY, r * 0.92 * shScale, r * 0.34 * shScale, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // Bottom-center foot anchor pivot
+    ctx.save();
+    ctx.translate(e.x, footY + hop);
+    ctx.rotate(tilt + turnTilt);
     ctx.scale(sx, sy);
+    ctx.translate(0, -r * 0.82);
 
     if (extImg) {
       drawImageContain(ctx, extImg, 0, -r * 0.1, r * 2.4, r * 2.4);
@@ -1292,28 +1732,64 @@
       }
     }
 
-    if (e.carryingSnackIdx >= 0) drawMiniSnackIcon(ctx, e.carryingSnackIdx, 0, -r - 20, 0.85);
+    if (skinId && skinId !== 'default' && e.id !== 'rat' && e.id !== 'elite_rat') {
+      var eTheme = Config.ENEMY_SKIN_THEME_MAP && Config.ENEMY_SKIN_THEME_MAP[skinId];
+      var hatImg = (eTheme && eTheme.hatKey && NS.Assets) ? NS.Assets.getImage('skins', eTheme.hatKey) : null;
+      if (hatImg) {
+        drawImageContain(ctx, hatImg, 0, -r * 0.92, r * 1.6, r * 1.25);
+      }
+    }
+
+    if (e.carryingSnackIdx >= 0) {
+      drawMiniSnackIcon(ctx, e.carryingSnackIdx, 0, -r - 20, 0.85);
+      var sweatImg = NS.Assets ? NS.Assets.getImage('vfx', 'vfx_steal_sweat') : null;
+      if (sweatImg) drawImageContain(ctx, sweatImg, r * 0.65, -r - 12 + Math.sin(time * 9) * 3, 28, 28);
+    }
     if (e.freezeTimer > 0) fillRoundRect(ctx, -r - 4, -r - 4, (r + 4) * 2, (r + 4) * 2, 14, 'rgba(56, 189, 248, 0.42)', '#BAE6FD', 3);
     if (e.burnTimer > 0) drawStrokedText(ctx, '🔥', r * 0.65, -r * 0.7, 'bold 20px sans-serif', '#F97316', null, 0);
     if (e.slowTimer > 0) {
       ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.ellipse(0, r * 0.85, r * 1.05, r * 0.38, 0, 0, Math.PI * 2); ctx.stroke();
     }
-    if (e.stunTimer > 0) drawStrokedText(ctx, '★ 晕 ★', 0, -r - 12, 'bold 18px sans-serif', '#FACC15', TEXT_STROKE, 3);
+    if (e.stunTimer > 0) {
+      var dizzyImg = NS.Assets ? NS.Assets.getImage('vfx', 'vfx_status_dizzy') : null;
+      if (dizzyImg) {
+        ctx.save();
+        ctx.translate(0, -r - 16);
+        ctx.rotate(time * 5);
+        drawImageContain(ctx, dizzyImg, 0, 0, 44, 28);
+        ctx.restore();
+      } else {
+        drawStrokedText(ctx, '★ 晕 ★', 0, -r - 12, 'bold 18px sans-serif', '#FACC15', TEXT_STROKE, 3);
+      }
+    }
 
     ctx.restore();
 
-    if (!e.isBoss) {
+    if (!e.isBoss && !e.hideHpBar) {
       var barW = r * 2, barX = e.x - barW * 0.5, barY = e.y - r - 16;
-      fillRoundRect(ctx, barX, barY, barW, 9, 4, '#3B1F0E', null, 0);
+      var barH = e.isElite ? 11 : 9;
       var hpRatio = Math.max(0, Math.min(1, e.hp / Math.max(1, e.maxHp)));
       var lagRatio = Math.max(hpRatio, Math.min(1, (e.lagHp !== undefined ? e.lagHp : e.hp) / Math.max(1, e.maxHp)));
       var shRatio = (e.shield > 0 && e.maxShield > 0) ? Math.min(1, e.shield / e.maxShield) : 0;
-      drawProgressBar25D(ctx, {
-        x: barX, y: barY, w: barW, h: e.isElite ? 12 : 10,
-        ratio: hpRatio, lagRatio: lagRatio, shieldRatio: shRatio,
-        theme: 'enemy', time: time || 0
-      });
+      ctx.fillStyle = '#2A1409';
+      ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 3);
+      ctx.fillStyle = '#1F1109';
+      ctx.fillRect(barX, barY, barW, barH);
+      if (lagRatio > hpRatio + 0.01) {
+        ctx.fillStyle = '#FEF08A';
+        ctx.fillRect(barX + 1, barY + 1, Math.max(2, (barW - 2) * lagRatio), barH - 2);
+      }
+      if (hpRatio > 0) {
+        ctx.fillStyle = e.isElite ? '#F97316' : '#EF4444';
+        ctx.fillRect(barX + 1, barY + 1, Math.max(2, (barW - 2) * hpRatio), barH - 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.fillRect(barX + 1, barY + 1, Math.max(2, (barW - 2) * hpRatio), 2);
+      }
+      if (shRatio > 0.01) {
+        ctx.fillStyle = '#7DD3FC';
+        ctx.fillRect(barX + 1, barY + 1, Math.max(2, (barW - 2) * shRatio), 3);
+      }
     }
   }
 
@@ -1338,8 +1814,8 @@
   }
 
   // ==================== ADDITIVE GLOWING VFX ====================
-  function drawMuzzleFlash(ctx, x, y, progress) {
-    var r = 18 * (1 - progress * 0.4);
+  function drawMuzzleFlash(ctx, x, y, progress, scale) {
+    var r = 18 * (scale || 1) * (1 - progress * 0.4);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 1 - progress;
@@ -1356,32 +1832,52 @@
     ctx.restore();
   }
 
-  function drawProjectileGlow(ctx, proj) {
-    var glowCol = proj.projType === 'flame' ? '#EF4444' : (proj.projType === 'ice' ? '#38BDF8' : (proj.projType === 'boba' ? '#F59E0B' : '#FDE047'));
+  function drawProjectileGlow(ctx, proj, quality) {
+    if (quality === 'low') return;
+    var ps = proj.projScale || 1;
+    var glowCol = proj.skinTrailColor || (proj.projType === 'flame' ? '#EF4444' : (proj.projType === 'ice' || proj.projType === 'ice_jelly' ? '#38BDF8' : (proj.projType === 'boba' ? '#F59E0B' : (proj.projType === 'tofu' ? '#4ADE80' : '#FDE047'))));
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    for (var i = 0; i < proj.trail.length; i++) {
-      var pt = proj.trail[i];
-      ctx.globalAlpha = ((i + 1) / proj.trail.length) * 0.55;
-      ctx.fillStyle = glowCol;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 4 + i * 1.4, 0, Math.PI * 2);
-      ctx.fill();
+    if (quality !== 'medium') {
+      for (var i = 0; i < proj.trail.length; i++) {
+        var pt = proj.trail[i];
+        ctx.globalAlpha = ((i + 1) / proj.trail.length) * 0.55;
+        ctx.fillStyle = glowCol;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, (4 + i * 1.4) * Math.min(1.8, ps), 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.globalAlpha = 0.65;
     ctx.fillStyle = glowCol;
-    ctx.beginPath(); ctx.arc(proj.x, proj.y, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(proj.x, proj.y, 16 * ps, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
   function drawAdditiveEffects(ctx, effects) {
+    var critBurstImg = NS.Assets ? NS.Assets.getImage('vfx', 'vfx_crit_burst') : null;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (var i = 0; i < effects.length; i++) {
       var ef = effects[i];
       var prog = 1 - ef.timer / ef.maxTimer;
       ctx.globalAlpha = Math.max(0, 1 - prog);
-      if (ef.type === 'impact_ring' || ef.type === 'merge_burst') {
+      if (ef.type === 'vfx_sprite' && ef.additive) {
+        var spImg = NS.Assets ? NS.Assets.getImage('vfx', ef.imgKey) : null;
+        if (spImg) {
+          var sSz = (ef.size || 56) * (0.78 + prog * 0.45);
+          drawImageContain(ctx, spImg, ef.x, ef.y, sSz, sSz);
+        }
+      } else if (ef.type === 'crit_burst') {
+        if (critBurstImg) {
+          var bs = (ef.radius || 74) * (0.7 + prog * 0.65);
+          drawImageContain(ctx, critBurstImg, ef.x, ef.y, bs * 1.6, bs * 1.6);
+        } else {
+          ctx.strokeStyle = '#FACC15';
+          ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.arc(ef.x, ef.y, 16 + prog * (ef.radius || 74), 0, Math.PI * 2); ctx.stroke();
+        }
+      } else if (ef.type === 'impact_ring' || ef.type === 'merge_burst') {
         ctx.strokeStyle = ef.color || '#FACC15';
         ctx.lineWidth = ef.type === 'merge_burst' ? 7 : 4.5;
         ctx.beginPath(); ctx.arc(ef.x, ef.y, 12 + prog * (ef.radius || 68), 0, Math.PI * 2); ctx.stroke();
@@ -1428,6 +1924,26 @@
     ctx.restore();
   }
 
+  function drawSpriteEffects(ctx, effects, passMode) {
+    if (!effects || effects.length === 0) return;
+    ctx.save();
+    for (var i = 0; i < effects.length; i++) {
+      var ef = effects[i];
+      var match = passMode === 'ground'
+        ? (ef.type === 'vfx_ground')
+        : (ef.type === 'vfx_sprite' && !ef.additive);
+      if (!match) continue;
+      var prog = 1 - ef.timer / Math.max(0.01, ef.maxTimer);
+      var img = NS.Assets ? NS.Assets.getImage('vfx', ef.imgKey) : null;
+      if (!img) continue;
+      ctx.globalAlpha = Math.max(0, Math.min(1, (1 - prog) * 1.25));
+      var sc = passMode === 'ground' ? (0.9 + prog * 0.15) : (0.8 + Math.sin(Math.min(1, prog * 2) * Math.PI * 0.5) * 0.3);
+      var sz = (ef.size || 44) * sc;
+      drawImageContain(ctx, img, ef.x, ef.y, sz, sz);
+    }
+    ctx.restore();
+  }
+
   function drawMiniBun(ctx, m, time) {
     var hop = -Math.abs(Math.sin(m.walkPhase || 0)) * 5;
     var extBun = NS.Assets ? NS.Assets.getImage('foods', 'minion_bun') : null;
@@ -1449,7 +1965,14 @@
   function drawObstacleProp(ctx, ob, time) {
     var cx = ob.x;
     var cy = ob.y;
-    var propMap = { milk: 'prop_milk', egg_tray: 'prop_egg', pot: 'prop_pot', bowl: 'prop_bowl', locker_post: 'prop_locker', barrel: 'prop_barrel' };
+    var propMap = {
+      milk: 'prop_milk', egg_tray: 'prop_egg', pot: 'prop_pot', bowl: 'prop_bowl',
+      locker_post: 'prop_locker', barrel: 'prop_barrel', cheese_block: 'prop_cheese_block',
+      soda_pack: 'prop_soda_pack', cake_box: 'prop_cake_box', cutting_board: 'prop_cutting_board',
+      soy_jug: 'prop_soy_jug', ramen_pot: 'prop_ramen_pot',
+      bbq_grill: 'prop_bbq_grill', beer_crate: 'prop_beer_crate', hotpot_cauldron: 'prop_hotpot_cauldron',
+      ice_cooler: 'prop_ice_cooler', lantern_post: 'prop_lantern_post', spice_rack: 'prop_spice_rack'
+    };
     var propKey = propMap[ob.type];
     var extProp = (NS.Assets && propKey) ? NS.Assets.getImage('props', propKey) : null;
     ctx.save();
@@ -1575,37 +2098,145 @@
     ctx.restore();
   }
 
-  function drawTerrainPathsAndObstacles(ctx, chapter, time, waveGuideTimer) {
-    var terrain = Config.CHAPTER_TERRAIN && Config.CHAPTER_TERRAIN[chapter || 1];
+  function traceSmoothRoadPath(ctx, pts, radius) {
+    if (!pts || pts.length < 2) return;
+    var rad = radius || 38;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (var i = 1; i < pts.length - 1; i++) {
+      var prev = pts[i - 1];
+      var cur = pts[i];
+      var next = pts[i + 1];
+      var dx1 = cur.x - prev.x, dy1 = cur.y - prev.y;
+      var dx2 = next.x - cur.x, dy2 = next.y - cur.y;
+      var len1 = Math.sqrt(dx1 * dx1 + dy1 * dy1);
+      var len2 = Math.sqrt(dx2 * dx2 + dy2 * dy2);
+      if (len1 < 1 || len2 < 1) {
+        ctx.lineTo(cur.x, cur.y);
+        continue;
+      }
+      var r = Math.min(rad, len1 * 0.45, len2 * 0.45);
+      var sx = cur.x - (dx1 / len1) * r;
+      var sy = cur.y - (dy1 / len1) * r;
+      var ex = cur.x + (dx2 / len2) * r;
+      var ey = cur.y + (dy2 / len2) * r;
+      ctx.lineTo(sx, sy);
+      ctx.quadraticCurveTo(cur.x, cur.y, ex, ey);
+    }
+    ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+  }
+
+  function drawTerrainStaticLayer(ctx, chapter, terrain) {
+    terrain = terrain || (Config.CHAPTER_TERRAIN && Config.CHAPTER_TERRAIN[chapter || 1]);
     if (!terrain) return;
 
-    var g = Config.GRID;
-    var pathCells = terrain.pathCells || [];
-    var roadColors = {
-      fridge: { base: 'rgba(186, 230, 253, 0.72)', rim: '#0284C7', stripe: 'rgba(255,255,255,0.55)' },
-      stove: { base: 'rgba(254, 215, 170, 0.78)', rim: '#C2410C', stripe: 'rgba(255,237,213,0.6)' },
-      table: { base: 'rgba(254, 205, 211, 0.72)', rim: '#BE123C', stripe: 'rgba(255,241,242,0.55)' },
-      locker: { base: 'rgba(199, 210, 254, 0.38)', rim: '#6366F1', stripe: 'rgba(165,180,252,0.35)' },
-      izakaya: { base: 'rgba(217, 119, 6, 0.45)', rim: '#78350F', stripe: 'rgba(253,230,138,0.35)' }
+    var roadStyles = {
+      fridge: { shoulder: '#7DD3FC', fill: '#E0F2FE' },
+      stove: { shoulder: '#FDBA74', fill: '#FFEDD5' },
+      table: { shoulder: '#FDA4AF', fill: '#FFE4E6' },
+      locker: { shoulder: '#818CF8', fill: '#312E81' },
+      izakaya: { shoulder: '#F59E0B', fill: '#92400E' }
     };
-    var rc = roadColors[terrain.pathStyle] || roadColors.fridge;
-
-    // 1. Paved 6x7 themed road tiles
-    ctx.save();
-    for (var pc = 0; pc < pathCells.length; pc++) {
-      var pr = pathCells[pc][0], pcol = pathCells[pc][1];
-      var rx = g.START_X + pcol * g.CELL_W;
-      var ry = g.START_Y + pr * g.CELL_H;
-      fillRoundRect(ctx, rx + 3, ry + 3, g.CELL_W - 6, g.CELL_H - 6, 16, rc.base, rc.rim, 2.5);
-      fillRoundRect(ctx, rx + 14, ry + 14, g.CELL_W - 28, g.CELL_H - 28, 10, rc.stripe, null, 0);
+    var rs = roadStyles[terrain.pathStyle] || roadStyles.fridge;
+    var roadTexImg = NS.Assets ? NS.Assets.getImage('props', getRoadTexKey(chapter)) : null;
+    var texPattern = null;
+    if (roadTexImg && typeof ctx.createPattern === 'function') {
+      try { texPattern = ctx.createPattern(roadTexImg, 'repeat'); } catch (e) { texPattern = null; }
     }
 
-    // 2. Subtle permanent direction chevrons along lanes (+ vivid waveGuideTimer pulse)
-    var baseAlpha = 0.28;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    for (var l = 0; l < terrain.lanes.length; l++) {
+      var pts = terrain.lanes[l];
+      if (!pts || pts.length < 2) continue;
+
+      // Pass 1: 76px soft ground shadow (+5px Y)
+      ctx.save();
+      ctx.translate(0, 5);
+      traceSmoothRoadPath(ctx, pts, 28);
+      ctx.strokeStyle = 'rgba(45, 22, 11, 0.24)';
+      ctx.lineWidth = 76;
+      ctx.stroke();
+      ctx.restore();
+
+      // Pass 2: 68px dark comic outer curb
+      traceSmoothRoadPath(ctx, pts, 28);
+      ctx.strokeStyle = '#4A2812';
+      ctx.lineWidth = 68;
+      ctx.stroke();
+
+      // Pass 3: 62px chapter bright shoulder
+      traceSmoothRoadPath(ctx, pts, 28);
+      ctx.strokeStyle = rs.shoulder;
+      ctx.lineWidth = 62;
+      ctx.stroke();
+
+      // Pass 4: 54px hand-painted road texture fill
+      traceSmoothRoadPath(ctx, pts, 28);
+      ctx.strokeStyle = texPattern || rs.fill;
+      ctx.lineWidth = 54;
+      ctx.stroke();
+
+      // Pass 5a: 32px soft center glow band
+      traceSmoothRoadPath(ctx, pts, 28);
+      ctx.strokeStyle = 'rgba(255, 251, 235, 0.26)';
+      ctx.lineWidth = 32;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Pass 6: Start gate(s), end arch & static obstacles
+    var startGateImg = NS.Assets ? NS.Assets.getImage('props', 'road_start_gate') : null;
+    var endArchImg = NS.Assets ? NS.Assets.getImage('props', 'prop_end_arch') : null;
+    for (var sg = 0; sg < terrain.lanes.length; sg++) {
+      var sPt = terrain.lanes[sg] && terrain.lanes[sg][0];
+      if (sPt && startGateImg) drawImageContain(ctx, startGateImg, sPt.x, sPt.y - 10, 74, 68);
+      var lPts = terrain.lanes[sg];
+      var ePt = lPts && lPts[lPts.length - 1];
+      if (ePt && endArchImg) drawImageContain(ctx, endArchImg, ePt.x, 966, 132, 92);
+    }
+
+    for (var i = 0; i < terrain.obstacles.length; i++) {
+      if (terrain.obstacles[i] && terrain.obstacles[i].breakable) continue;
+      drawObstacleProp(ctx, terrain.obstacles[i], 0);
+    }
+
+    if (terrain.specialTiles && terrain.specialTiles.length > 0) {
+      for (var stIdx = 0; stIdx < terrain.specialTiles.length; stIdx++) {
+        var st = terrain.specialTiles[stIdx];
+        var stImg = NS.Assets ? NS.Assets.getImage('props', st.type) : null;
+        if (stImg) {
+          ctx.save();
+          ctx.globalAlpha = 0.72;
+          drawImageContain(ctx, stImg, st.x, st.y, st.w || 92, st.h || 74);
+          ctx.restore();
+        } else {
+          var stCol = st.type === 'tile_frost_pad' ? 'rgba(56, 189, 248, 0.35)' :
+            (st.type === 'tile_conveyor' ? 'rgba(34, 197, 94, 0.35)' :
+            (st.type === 'tile_teleport_a' || st.type === 'tile_teleport_b' ? 'rgba(168, 85, 247, 0.4)' : 'rgba(239, 68, 68, 0.35)'));
+          fillRoundRect(ctx, st.x - 42, st.y - 32, 84, 64, 14, stCol, '#FFFFFF', 2);
+        }
+      }
+    }
+  }
+
+  function drawTerrainPathsAndObstacles(ctx, chapter, time, waveGuideTimer, quality, terrain) {
+    terrain = terrain || (Config.CHAPTER_TERRAIN && Config.CHAPTER_TERRAIN[chapter || 1]);
+    if (!terrain) return;
+
+    if (!_stageCache.canvas || !_stageCache.key) {
+      drawTerrainStaticLayer(ctx, chapter, terrain);
+    }
+
     var guideAlpha = (waveGuideTimer && waveGuideTimer > 0)
       ? Math.min(1, waveGuideTimer / 0.5) * Math.min(1, (2.05 - waveGuideTimer) / 0.25) * 0.72
       : 0;
-    var arrowAlpha = Math.max(baseAlpha, guideAlpha);
+    if (quality === 'low' && guideAlpha <= 0) return;
+
+    ctx.save();
+    var arrowAlpha = Math.max(0.28, guideAlpha);
     ctx.strokeStyle = 'rgba(254, 240, 138, ' + arrowAlpha.toFixed(3) + ')';
     ctx.lineWidth = guideAlpha > 0 ? 5 : 3.5;
     ctx.lineCap = 'round';
@@ -1631,11 +2262,6 @@
       }
     }
     ctx.restore();
-
-    // 3. Pure 2.5D cartoon kitchen props (zero text/boxes)
-    for (var i = 0; i < terrain.obstacles.length; i++) {
-      drawObstacleProp(ctx, terrain.obstacles[i], time || 0);
-    }
   }
 
   function drawTunnelArch(ctx, tunnel, time) {
@@ -1653,34 +2279,48 @@
     ctx.restore();
   }
 
-  function drawRangePreview(ctx, cx, cy, range, terrain, time) {
+  function drawRangePreview(ctx, cx, cy, range, terrain, time, roleCfg) {
     if (!range) return;
     var t = time || 0;
+    var rCol = (roleCfg && roleCfg.color) || '#38BDF8';
     ctx.save();
     if (terrain && terrain.pathCells) {
       var g = Config.GRID;
-      ctx.fillStyle = 'rgba(74, 222, 128, 0.22)';
       for (var i = 0; i < terrain.pathCells.length; i++) {
         var r = terrain.pathCells[i][0], c = terrain.pathCells[i][1];
         var px = g.START_X + c * g.CELL_W + g.CELL_W * 0.5;
         var py = g.START_Y + r * g.CELL_H + g.CELL_H * 0.5;
         if (Math.hypot(px - cx, py - cy) <= range) {
-          fillRoundRect(ctx, g.START_X + c * g.CELL_W + 5, g.START_Y + r * g.CELL_H + 5, g.CELL_W - 10, g.CELL_H - 10, 14, 'rgba(74, 222, 128, 0.26)', '#4ADE80', 2);
+          fillRoundRect(ctx, g.START_X + c * g.CELL_W + 4, g.START_Y + r * g.CELL_H + 4, g.CELL_W - 8, g.CELL_H - 8, 12, 'rgba(74, 222, 128, 0.24)', '#4ADE80', 2);
         }
       }
     }
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
+    ctx.globalAlpha = 0.14;
+    ctx.fillStyle = rCol;
     ctx.beginPath(); ctx.arc(cx, cy, range, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(250, 204, 21, 0.88)';
+    ctx.globalAlpha = 0.90;
+    ctx.strokeStyle = roleCfg ? rCol : 'rgba(250, 204, 21, 0.88)';
     ctx.lineWidth = 3.5;
     ctx.setLineDash([12, 8]);
     ctx.lineDashOffset = -t * 24;
     ctx.beginPath(); ctx.arc(cx, cy, range, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    if (roleCfg) {
+      var pillText = roleCfg.name + ' · ' + roleCfg.passiveShort;
+      ctx.font = 'bold 14px sans-serif';
+      var pw = Math.min(340, Math.max(180, ctx.measureText(pillText).width + 24));
+      var pxPill = Math.max(14, Math.min(736 - pw, cx - pw * 0.5));
+      var pyPill = Math.min(936, cy + 44);
+      fillRoundRect(ctx, pxPill, pyPill, pw, 28, 10, 'rgba(42, 22, 10, 0.92)', rCol, 2.5);
+      drawStrokedText(ctx, pillText, pxPill + pw * 0.5, pyPill + 14, 'bold 14px sans-serif', '#FEF08A', null, 0);
+    }
     ctx.restore();
   }
 
   function drawRampageBeams(ctx, flameBeams, laserBeams, time) {
+    var fireTrailImg = NS.Assets ? NS.Assets.getImage('vfx', 'vfx_fire_trail') : null;
+    var arcImg = NS.Assets ? NS.Assets.getImage('vfx', 'vfx_lightning_arc') : null;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (var f = 0; f < flameBeams.length; f++) {
@@ -1704,6 +2344,10 @@
       ctx.lineTo(0, 16);
       ctx.closePath();
       ctx.fill();
+      if (fireTrailImg) {
+        ctx.globalAlpha = 0.72;
+        ctx.drawImage(fireTrailImg, 24, -hw * 0.95, len * 0.9, hw * 1.9);
+      }
       ctx.restore();
     }
     for (var l = 0; l < laserBeams.length; l++) {
@@ -1714,6 +2358,9 @@
       ctx.fillRect(lb.x - lb.width * 0.5, 180, lb.width, lb.y - 180);
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(lb.x - lb.width * 0.22, 180, lb.width * 0.44, lb.y - 180);
+      if (arcImg) {
+        ctx.drawImage(arcImg, lb.x - lb.width * 1.1, 180, lb.width * 2.2, Math.max(40, lb.y - 180));
+      }
     }
     ctx.restore();
   }
@@ -1731,16 +2378,50 @@
     ctx.restore();
   }
 
+  function drawBreakableProp(ctx, prop, time) {
+    if (!prop || prop.broken) return;
+    var t = time || 0;
+    var shakeX = prop.shakeTimer > 0 ? Math.sin(t * 60) * 4 : 0;
+    var cx = prop.x + shakeX;
+    var cy = prop.y;
+    var eggImg = NS.Assets ? NS.Assets.getImage('props', 'prop_breakable_egg') : null;
+    ctx.save();
+    ctx.fillStyle = 'rgba(74, 44, 29, 0.24)';
+    ctx.beginPath(); ctx.ellipse(cx, cy + 28, 30, 10, 0, 0, Math.PI * 2); ctx.fill();
+    if (eggImg) {
+      drawImageContain(ctx, eggImg, cx, cy - 2, 74, 74);
+    } else {
+      drawGlossyCircle(ctx, cx, cy, 26, '#FEF3C7', '#D97706', 3.5);
+    }
+    if (prop.hitFlash > 0) {
+      ctx.globalAlpha = 0.6;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath(); ctx.arc(cx, cy, 28, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    var hpPct = Math.max(0, Math.min(1, prop.hp / Math.max(1, prop.maxHp)));
+    fillRoundRect(ctx, cx - 28, cy - 42, 56, 8, 4, '#29150A', OUTLINE, 2);
+    fillRoundRect(ctx, cx - 26, cy - 40, Math.max(4, 52 * hpPct), 4, 2, '#FACC15', null, 0);
+    var pulse = 1 + Math.sin(t * 5.5) * 0.06;
+    ctx.translate(cx, cy + 32);
+    ctx.scale(pulse, pulse);
+    fillRoundRect(ctx, -40, -10, 80, 20, 8, '#78350F', '#FACC15', 2);
+    drawStrokedText(ctx, '敲碎+' + (prop.bountyGold || 80) + '币', 0, 0, 'bold 11px sans-serif', '#FEF08A', null, 0);
+    ctx.restore();
+  }
+
   // ==================== CUSTOM PROJECTILES & PARTICLES ====================
   function drawProjectile(ctx, proj) {
-    for (var i = 0; i < proj.trail.length; i++) {
-      var pt = proj.trail[i];
+    if (proj.trail.length > 0) {
       ctx.save();
-      ctx.globalAlpha = ((i + 1) / proj.trail.length) * 0.35;
-      ctx.fillStyle = proj.projType === 'flame' ? '#EF4444' : (proj.projType === 'ice' ? '#38BDF8' : '#FDE047');
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 4 + i, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillStyle = proj.skinTrailColor || (proj.projType === 'flame' ? '#EF4444' : (proj.projType === 'ice' ? '#38BDF8' : '#FDE047'));
+      for (var i = 0; i < proj.trail.length; i++) {
+        var pt = proj.trail[i];
+        ctx.globalAlpha = ((i + 1) / proj.trail.length) * 0.35;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 4 + i, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -1789,9 +2470,19 @@
       burger: 'proj_punch_wave',
       fries: 'proj_fry_arrow',
       boba: 'proj_boba_pearl',
+      flame: 'proj_flame_wave',
+      ice: 'proj_ice_nova',
       pizza: 'proj_pizza_disc',
       sushi: 'proj_sushi_slash',
-      durian: 'proj_durian_bomb'
+      dumpling: 'proj_dumpling_twin',
+      noodle: 'proj_noodle_whip',
+      durian: 'proj_durian_bomb',
+      claw: 'proj_claw_snap',
+      cold_noodle: 'proj_noodle_boom',
+      skewer: 'proj_skewer_flame',
+      tofu: 'proj_tofu_cloud',
+      ice_jelly: 'proj_ice_shard',
+      oyster: 'proj_oyster_beam'
     };
     var extVfx = (NS.Assets && vfxMap[t]) ? NS.Assets.getImage('vfx', vfxMap[t]) : null;
     if (extVfx) {
@@ -1916,28 +2607,75 @@
     ctx.restore();
   }
 
-  function drawSpeechBubble(ctx, x, y, text, alpha) {
+  function drawSpeechBubble(ctx, x, y, text, alpha, opts) {
+    opts = opts || {};
+    var maxWidth = opts.maxWidth || 230;
+    var maxLines = opts.maxLines || 3;
+    var font = opts.font || 'bold 17px sans-serif';
+    var raw = String(text || '');
+
     ctx.save();
     ctx.globalAlpha = alpha !== undefined ? alpha : 1;
-    ctx.font = 'bold 20px sans-serif';
-    var tw = Math.min(260, Math.max(96, ctx.measureText(text).width + 28));
-    var bh = 42;
-    var bx = x - tw * 0.5;
-    var by = y - bh;
+    ctx.font = font;
+
+    var paragraphs = raw.split('\n');
+    var lines = [];
+    var innerMaxW = Math.max(60, maxWidth - 28);
+    for (var pi = 0; pi < paragraphs.length; pi++) {
+      var chars = paragraphs[pi].split('');
+      var cur = '';
+      for (var ci = 0; ci < chars.length; ci++) {
+        var test = cur + chars[ci];
+        if (ctx.measureText(test).width > innerMaxW && cur.length > 0) {
+          lines.push(cur);
+          cur = chars[ci];
+        } else {
+          cur = test;
+        }
+      }
+      if (cur) lines.push(cur);
+    }
+    if (lines.length === 0) lines.push('');
+    if (lines.length > maxLines) {
+      lines = lines.slice(0, maxLines);
+      var lastLine = lines[maxLines - 1];
+      if (lastLine.length > 1) lines[maxLines - 1] = lastLine.slice(0, lastLine.length - 1) + '…';
+    }
+
+    var maxLineW = 0;
+    for (var li = 0; li < lines.length; li++) {
+      var lw = ctx.measureText(lines[li]).width;
+      if (lw > maxLineW) maxLineW = lw;
+    }
+
+    var tw = Math.max(96, Math.min(maxWidth, maxLineW + 28));
+    var lineH = 24;
+    var bh = lines.length * lineH + 22;
+    var bx = Math.max(16, Math.min(734 - tw, x - tw * 0.5));
+    var minTop = (opts && opts.minTop !== undefined) ? opts.minTop : 16;
+    var by = Math.max(minTop, y - bh);
+    var tailX = Math.max(bx + 18, Math.min(bx + tw - 18, x));
+
     fillRoundRect(ctx, bx, by, tw, bh, 14, '#FFFFFF', OUTLINE, 3);
-    // Tail triangle
+    // Tail triangle clamped safely inside bubble bottom edge
     ctx.fillStyle = '#FFFFFF';
     ctx.strokeStyle = OUTLINE;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(x - 7, by + bh - 2);
-    ctx.lineTo(x, by + bh + 9);
-    ctx.lineTo(x + 7, by + bh - 2);
+    ctx.moveTo(tailX - 7, by + bh - 2);
+    ctx.lineTo(tailX, by + bh + 9);
+    ctx.lineTo(tailX + 7, by + bh - 2);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    drawStrokedText(ctx, text, x, by + bh * 0.5, 'bold 19px sans-serif', '#4A2C1D', null, 0);
+
+    var textCenterX = bx + tw * 0.5;
+    var firstLineY = by + 11 + lineH * 0.5;
+    for (var j = 0; j < lines.length; j++) {
+      drawStrokedText(ctx, lines[j], textCenterX, firstLineY + j * lineH, font, '#4A2C1D', null, 0);
+    }
     ctx.restore();
+    return { bx: bx, by: by, tw: tw, bh: bh, tailX: tailX, lines: lines };
   }
 
   function createOffscreenCanvas(w, h) {
@@ -2011,7 +2749,7 @@
       ctx.translate(cx, cy + bob);
       var breath = 1 + Math.sin((time || 0) * 3.1) * 0.025;
       ctx.scale(breath, 2 - breath);
-      drawImageContain(ctx, extChef, 0, -10, 175, 175);
+      drawImageContain(ctx, extChef, 0, -14, 110, 180);
       ctx.restore();
       return;
     }
@@ -2281,7 +3019,7 @@
 
     // Optional centered label
     if (opts.label) {
-      drawStrokedText(ctx, opts.label, x + w * 0.5, y + h * 0.5, opts.font || ('bold ' + Math.max(12, Math.round(h * 0.56)) + 'px sans-serif'), '#FFFFFF', TEXT_STROKE, 3);
+      drawStrokedText(ctx, opts.label, x + w * 0.5, y + h * 0.5, opts.font || ('bold ' + Math.max(12, Math.round(h * 0.56)) + 'px sans-serif'), opts.labelColor || '#FFFBEB', opts.labelStroke || '#2A1205', opts.labelStrokeW || 3.5);
     }
 
     // Optional left break-out 2.5D circular badge
@@ -2314,10 +3052,20 @@
     roundRectPath: roundRectPath,
     fillRoundRect: fillRoundRect,
     drawStrokedText: drawStrokedText,
+    wrapTextLines: wrapTextLines,
     drawWrappedText: drawWrappedText,
+    setButtonFeedbackState: setButtonFeedbackState,
     drawCandyButton: drawCandyButton,
+    drawGuochaoButton: drawGuochaoButton,
+    drawRewardSlot: drawRewardSlot,
+    drawNineSlice: drawNineSlice,
+    formatCompactNum: formatCompactNum,
     drawProgressBar25D: drawProgressBar25D,
+    createStageOffscreen: createStageOffscreen,
+    drawImageContain: drawImageContain,
+    invalidateStageCache: invalidateStageCache,
     drawChapterBackground: drawChapterBackground,
+    traceSmoothRoadPath: traceSmoothRoadPath,
     drawSnackPlatter: drawSnackPlatter,
     drawMiniSnackIcon: drawMiniSnackIcon,
     drawFoodUnit: drawFoodUnit,
@@ -2325,6 +3073,7 @@
     drawFleeingEnemy: drawFleeingEnemy,
     drawMiniBun: drawMiniBun,
     drawTerrainPathsAndObstacles: drawTerrainPathsAndObstacles,
+    drawBreakableProp: drawBreakableProp,
     drawTunnelArch: drawTunnelArch,
     drawRangePreview: drawRangePreview,
     drawRampageBeams: drawRampageBeams,
@@ -2333,6 +3082,7 @@
     drawProjectile: drawProjectile,
     drawProjectileGlow: drawProjectileGlow,
     drawAdditiveEffects: drawAdditiveEffects,
+    drawSpriteEffects: drawSpriteEffects,
     drawAdditiveParticles: drawAdditiveParticles,
     drawParticles: drawParticles,
     drawSunburst: drawSunburst,

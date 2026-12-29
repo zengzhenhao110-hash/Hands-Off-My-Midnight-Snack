@@ -21,6 +21,21 @@
     this.selectedChapter = 1;
     this.codexTab = 'foods';
     this.codexSelected = 'food_01';
+    this.codexEnemyPage = 0;
+    this.wardrobe = { open: false, kind: 'food', id: 'food_01', skinId: 'default', previewAnim: 0 };
+    this.decorTab = 'decor';
+    this.jukeboxOpen = false;
+    this.dpsBoardOpen = false;
+    this.dpsBoardTab = 'levels';
+    this.guideOpen = false;
+    this.guideTab = 'synergy';
+    this.guidePausedBattle = false;
+    this.chapterFade = 0;
+    this.prevChapterBgKey = 'ch1_fridge';
+    this.chefSpeech = null;
+    this.chefMood = 'happy';
+    this._chefBag = [];
+    this._lastChefTip = '';
     this.engine = null;
     this.renderer = new RendererMod.Renderer();
     this.canvasHelper = null;
@@ -41,14 +56,45 @@
     this.toast = null;
     this.time = 0;
     this.lastTs = 0;
-    this.drag = { pending: false, active: false, fromIdx: -1, hoverIdx: -1, startX: 0, startY: 0, x: 0, y: 0 };
+    this.isHidden = false;
+    this.showPerfHud = false;
+    this._fpsFrames = 0;
+    this._fpsAccum = 0;
+    this._lowFpsStreak = 0;
+    this._manualQualityOverride = false;
+    this.currentFps = 60;
+    this.drag = { pending: false, active: false, fromIdx: -1, hoverIdx: -1, startX: 0, startY: 0, x: 0, y: 0, snapped: false, snapX: 0, snapY: 0 };
     this.selectedCellIdx = -1;
+    this.homeHeroAnim = { food_01: 0, food_02: 0, food_03: 0 };
+    this.homeHeroSpeech = null;
+    this.uiEffects = [];
+    this.uiCoinFlights = [];
+    this.uiBtnBounces = {};
+    this.uiBtnShakes = {};
+    this.uiBtnFlashes = {};
+    this.btnPressTime = 0;
+    this.displayRes = null;
+    this.resultStampTimer = 0;
+    this.resultSeq = null;
+    this.walletPop = 0;
+    this._lastTapPos = { x: 375, y: 667 };
   }
 
   NightSnackApp.prototype.start = function (canvasEl) {
     var self = this;
-    Storage.load();
-    if (NS.Assets) NS.Assets.preloadAll();
+    var save = Storage.load();
+    if (Platform.getDeviceTier && Platform.getDeviceTier() === 'low' && save && save.settings && save.settings.quality === 'high') {
+      save.settings.quality = 'medium';
+    }
+    if (NS.Assets) {
+      NS.Assets.preloadAll();
+      if (NS.Assets.loadSubpackage) {
+        NS.Assets.loadSubpackage('hero_evo');
+        NS.Assets.loadSubpackage('chapter_expand');
+      }
+    }
+    if (NS.CloudSync && NS.CloudSync.init) NS.CloudSync.init();
+    if (NS.Ad && NS.Ad.preloadAds) NS.Ad.preloadAds();
     Audio.bindAutoUnlock();
 
     var offCoins = Storage.getOfflineCoins();
@@ -71,20 +117,396 @@
       });
     }
 
+    var api = Platform.getMiniGameApi ? Platform.getMiniGameApi() : null;
+    if (api) {
+      if (typeof api.onHide === 'function') {
+        try { api.onHide(function () { self.handleAppHide(); }); } catch (e) {}
+      }
+      if (typeof api.onShow === 'function') {
+        try { api.onShow(function () { self.handleAppShow(); }); } catch (e2) {}
+      }
+    } else if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      try {
+        document.addEventListener('visibilitychange', function () {
+          if (document.hidden) self.handleAppHide();
+          else self.handleAppShow();
+        });
+      } catch (e3) {}
+    }
+
     Platform.track('enter_game', { env: Platform.env });
-    Audio.setBgmMode('home');
+    Audio.setBgmMode('home', this.selectedChapter);
 
     var raf = root.requestAnimationFrame || function (fn) { return setTimeout(function () { fn(Date.now()); }, 16); };
     this.lastTs = Date.now();
     var loop = function () {
       var now = Date.now();
-      var dt = Math.min(0.05, Math.max(0, (now - self.lastTs) / 1000));
+      var rawDt = Math.max(0, (now - self.lastTs) / 1000);
       self.lastTs = now;
-      self._update(dt);
-      self._render();
+      if (!self.isHidden) {
+        try {
+          self.recordFrameMs(rawDt * 1000);
+          var dt = Math.min(0.05, rawDt);
+          self._update(dt);
+          self._render();
+        } catch (err) {
+          if (typeof console !== 'undefined' && console.error) console.error('[NightSnack loop]', err);
+        }
+      }
       raf(loop);
     };
     raf(loop);
+  };
+
+  NightSnackApp.prototype.handleAppHide = function () {
+    this.isHidden = true;
+    this._resetDrag();
+    this.pressedHit = null;
+    if (this.screen === 'BATTLE' && this.engine && this.engine.phase === 'PLAYING') {
+      this.pauseOpen = true;
+    }
+    if (Audio.pauseForBackground) Audio.pauseForBackground();
+    if (NS.CloudSync && NS.CloudSync.flushNow) NS.CloudSync.flushNow('hide');
+  };
+
+  NightSnackApp.prototype.handleAppShow = function () {
+    this.isHidden = false;
+    this.lastTs = Date.now();
+    if (Audio.resumeFromBackground) Audio.resumeFromBackground();
+  };
+
+  NightSnackApp.prototype.triggerButtonBounce = function (key) {
+    if (!key) return;
+    this.uiBtnBounces[key] = 0.15;
+    this.uiBtnFlashes[key] = 0.12;
+  };
+
+  NightSnackApp.prototype.getButtonPhysics = function (key) {
+    var pressed = Boolean(this.pressedHit && ((this.pressedHit.id + (this.pressedHit.data !== undefined && this.pressedHit.data !== null ? (':' + this.pressedHit.data) : '')) === key || this.pressedHit.id === key));
+    var scale = 1.0;
+    if (pressed) {
+      var pn = Math.max(0, Math.min(1, this.btnPressTime / 0.06));
+      scale = 1 - 0.05 * (1 - Math.pow(1 - pn, 2));
+    } else if (this.uiBtnBounces[key] > 0) {
+      var p = 1 - Math.min(1, this.uiBtnBounces[key] / 0.15);
+      scale = p < (0.08 / 0.15) ? (1 + 0.03 * (p / (0.08 / 0.15))) : (1.03 - 0.03 * ((p - 0.08 / 0.15) / (0.07 / 0.15)));
+    }
+    var flashRem = this.uiBtnFlashes[key] || 0;
+    return {
+      pressed: pressed,
+      pressTime: this.btnPressTime,
+      scale: Number(scale.toFixed(4)),
+      flashAlpha: flashRem > 0 ? Number((0.38 * Math.min(1, flashRem / 0.12)).toFixed(4)) : 0
+    };
+  };
+
+  NightSnackApp.prototype.triggerButtonShake = function (key) {
+    if (key) this.uiBtnShakes[key] = 0.30;
+    if (Audio.playErrorBuzz) Audio.playErrorBuzz();
+    Platform.vibrateShort('light');
+  };
+
+  NightSnackApp.prototype.spawnShopBurst = function (imgKey, x, y, size) {
+    if (this.uiEffects.length >= 16) this.uiEffects.shift();
+    this.uiEffects.push({
+      imgKey: imgKey || 'vfx_shop_burst',
+      x: x || 375,
+      y: y || 667,
+      size: size || 160,
+      timer: 0.55,
+      maxTimer: 0.55
+    });
+  };
+
+  NightSnackApp.prototype.spawnCoinFlight = function (fromX, fromY, toX, toY, count, opts) {
+    opts = opts || {};
+    var n = Math.min(24, Math.max(3, count || 10));
+    var baseDelay = opts.baseDelay !== undefined ? opts.baseDelay : 0.05;
+    var delayStep = opts.delayStep !== undefined ? opts.delayStep : 0.028;
+    var dur = opts.dur !== undefined ? opts.dur : 0.42;
+    for (var i = 0; i < n; i++) {
+      if (this.uiCoinFlights.length >= 42) this.uiCoinFlights.shift();
+      this.uiCoinFlights.push({
+        startX: (fromX || 375) + (Math.random() - 0.5) * 44,
+        startY: (fromY || 720) + (Math.random() - 0.5) * 24,
+        ctrlX: (fromX || 375) + (Math.random() - 0.5) * 180,
+        ctrlY: Math.min(fromY || 720, toY || 56) - 65 - Math.random() * 90,
+        endX: (toX || 44) + (Math.random() - 0.5) * 14,
+        endY: toY || 51,
+        delay: baseDelay + i * delayStep,
+        t: 0,
+        dur: dur,
+        stepIdx: i,
+        isResultWallet: Boolean(opts.isResultWallet),
+        coinChunk: opts.coinChunk || 0
+      });
+    }
+    if (Audio.playShopCoinsFly) Audio.playShopCoinsFly();
+  };
+
+  NightSnackApp.prototype._spawnResultFireworkBurst = function (cx, cy, count) {
+    if (!this.resultSeq) return;
+    var cols = ['#FACC15', '#F97316', '#38BDF8', '#4ADE80', '#F472B6', '#FFFBEB'];
+    var n = count || 22;
+    for (var i = 0; i < n; i++) {
+      var ang = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.25;
+      var spd = 120 + Math.random() * 210;
+      this.resultSeq.fireworks.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 40,
+        color: cols[i % cols.length],
+        size: 4 + Math.random() * 4,
+        timer: 0.72,
+        maxTimer: 0.72
+      });
+    }
+  };
+
+  NightSnackApp.prototype._spawnResultConfetti = function (count) {
+    if (!this.resultSeq) return;
+    var cols = ['#FACC15', '#EF4444', '#38BDF8', '#4ADE80', '#A855F7', '#F97316'];
+    var n = count || 28;
+    for (var i = 0; i < n; i++) {
+      this.resultSeq.confetti.push({
+        x: 60 + Math.random() * 630,
+        y: 80 + Math.random() * 140,
+        vx: (Math.random() - 0.5) * 90,
+        vy: 60 + Math.random() * 110,
+        rot: Math.random() * Math.PI * 2,
+        rotSpd: (Math.random() - 0.5) * 8,
+        w: 10 + Math.random() * 6,
+        h: 6 + Math.random() * 4,
+        color: cols[i % cols.length],
+        timer: 2.2,
+        maxTimer: 2.2
+      });
+    }
+  };
+
+  NightSnackApp.prototype._initResultSeq = function (sum, prevCoins, isFirstLv1) {
+    var win = Boolean(sum && sum.win);
+    var isBoss = Boolean(sum && ((sum.mode === 'campaign' && sum.levelId % 10 === 0) || (this.engine && this.engine.levelCfg && this.engine.levelCfg.hasBoss)));
+    var isGrand = Boolean(win && (isFirstLv1 || isBoss));
+    var catPool = (Config && Config.CAT_TIPS) || [];
+    var catLine = catPool.length > 0 ? catPool[Math.floor(Math.random() * catPool.length)] : '夜宵真香，下次再战！';
+    var targetCoins = (Storage.get() && Storage.get().totalCoins) || 0;
+    this.resultSeq = {
+      active: true,
+      win: win,
+      elapsed: 0,
+      stage: win ? 'fireworks' : 'ready',
+      isGrand: isGrand,
+      totalDur: isGrand ? 4.5 : 2.6,
+      skipped: false,
+      starsTarget: (sum && sum.stars) || 0,
+      starsShown: 0,
+      starPopTimers: [0, 0, 0],
+      fireworkWave: 0,
+      fanfarePlayed: false,
+      coinsLaunched: false,
+      walletVisible: !win,
+      walletCoins: win ? (prevCoins || 0) : targetCoins,
+      walletTargetCoins: targetCoins,
+      walletPop: 0,
+      rewardCoins: (sum && sum.rewardCoins) || 0,
+      fireworks: [],
+      confetti: [],
+      failCatLine: catLine
+    };
+    if (win) {
+      this.resultSeq.fireworkWave = 1;
+      this._spawnResultFireworkBurst(220, 420, 22);
+      if (Audio.playFireworkPop) Audio.playFireworkPop();
+    }
+  };
+
+  NightSnackApp.prototype.fastForwardResultSeq = function () {
+    var seq = this.resultSeq;
+    if (!seq || seq.stage === 'ready') return;
+    seq.elapsed = Math.max(seq.elapsed, 2.46);
+    seq.stage = 'ready';
+    seq.skipped = true;
+    seq.starsShown = seq.starsTarget;
+    seq.starPopTimers = [0, 0, 0];
+    seq.fanfarePlayed = true;
+    seq.coinsLaunched = true;
+    seq.walletVisible = true;
+    seq.walletCoins = seq.walletTargetCoins;
+    seq.fireworks = [];
+  };
+
+  NightSnackApp.prototype._updateResultSeq = function (dt) {
+    var seq = this.resultSeq;
+    if (!seq) return;
+    seq.elapsed += dt;
+    if (seq.walletPop > 0) seq.walletPop = Math.max(0, seq.walletPop - dt);
+    for (var si = 0; si < 3; si++) {
+      if (seq.starPopTimers[si] > 0) seq.starPopTimers[si] = Math.max(0, seq.starPopTimers[si] - dt);
+    }
+    for (var fi = seq.fireworks.length - 1; fi >= 0; fi--) {
+      var fw = seq.fireworks[fi];
+      fw.timer -= dt;
+      fw.vy += 260 * dt;
+      fw.x += fw.vx * dt;
+      fw.y += fw.vy * dt;
+      if (fw.timer <= 0) seq.fireworks.splice(fi, 1);
+    }
+    for (var ci = seq.confetti.length - 1; ci >= 0; ci--) {
+      var cf = seq.confetti[ci];
+      cf.timer -= dt;
+      cf.x += cf.vx * dt;
+      cf.y += cf.vy * dt;
+      cf.rot += cf.rotSpd * dt;
+      if (cf.timer <= 0) seq.confetti.splice(ci, 1);
+    }
+    if (!seq.win) return;
+
+    var t = seq.elapsed;
+    if (t < 0.85) {
+      seq.stage = 'fireworks';
+      if (t >= 0.28 && seq.fireworkWave < 2) {
+        seq.fireworkWave = 2;
+        this._spawnResultFireworkBurst(530, 360, 22);
+        if (Audio.playFireworkPop) Audio.playFireworkPop();
+      }
+      if (t >= 0.56 && seq.fireworkWave < 3) {
+        seq.fireworkWave = 3;
+        this._spawnResultFireworkBurst(375, 480, 26);
+        if (Audio.playFireworkPop) Audio.playFireworkPop();
+      }
+      return;
+    }
+
+    if (t >= 0.85 && !seq.fanfarePlayed) {
+      seq.fanfarePlayed = true;
+      if (Audio.playVictoryFanfare) Audio.playVictoryFanfare();
+      else if (Audio.playWin) Audio.playWin();
+      this._spawnResultConfetti(28);
+    }
+
+    var starThresholds = [0.95, 1.13, 1.31];
+    while (seq.starsShown < seq.starsTarget && t >= starThresholds[seq.starsShown]) {
+      var idx = seq.starsShown;
+      seq.starsShown++;
+      seq.starPopTimers[idx] = 0.28;
+      if (Audio.playStarPop) Audio.playStarPop(idx);
+      else if (Audio.playStar) Audio.playStar(idx);
+    }
+
+    if (t < 1.55) {
+      seq.stage = 'stamp';
+      return;
+    }
+
+    seq.walletVisible = true;
+    if (t >= 1.55 && !seq.coinsLaunched) {
+      seq.coinsLaunched = true;
+      this._spawnResultFireworkBurst(480, 410, 14);
+      var insets = Platform.getSafeInsets ? Platform.getSafeInsets() : { capsuleBottom: 0 };
+      var walletY = (insets.capsuleBottom > 0) ? Math.max(34, insets.capsuleBottom + 8) + 26 : 60;
+      this.spawnCoinFlight(492, 400, 518, walletY, 14, {
+        baseDelay: 0.05,
+        delayStep: 0.028,
+        dur: 0.44,
+        isResultWallet: true,
+        coinChunk: (seq.rewardCoins || 0) / 14
+      });
+    }
+
+    if (t < 2.20) {
+      seq.stage = 'coins';
+    } else if (t < 2.45) {
+      seq.stage = 'goal';
+    } else {
+      seq.stage = 'ready';
+      if (t >= 2.55) seq.fireworks = [];
+      if (this.uiCoinFlights.length === 0) seq.walletCoins = seq.walletTargetCoins;
+    }
+  };
+
+  NightSnackApp.prototype._syncRollingResources = function (dt) {
+    var save = Storage.get();
+    var targetCoins = save.totalCoins || 0;
+    var targetStars = Storage.getTotalStars ? Storage.getTotalStars() : 0;
+    var targetIng = save.totalIngredients || 0;
+    if (!this.displayRes) {
+      this.displayRes = {
+        coins: { val: targetCoins, from: targetCoins, to: targetCoins, timer: 0, dur: 0.35, pop: 0 },
+        stars: { val: targetStars, from: targetStars, to: targetStars, timer: 0, dur: 0.35, pop: 0 },
+        ing: { val: targetIng, from: targetIng, to: targetIng, timer: 0, dur: 0.35, pop: 0 }
+      };
+      return;
+    }
+    var pairs = [['coins', targetCoins], ['stars', targetStars], ['ing', targetIng]];
+    for (var i = 0; i < pairs.length; i++) {
+      var st = this.displayRes[pairs[i][0]];
+      var tgt = pairs[i][1];
+      if (st.to !== tgt) {
+        st.from = Math.round(st.val);
+        st.to = tgt;
+        st.timer = st.dur;
+        st.pop = st.dur;
+      }
+      if (st.timer > 0) {
+        st.timer = Math.max(0, st.timer - dt);
+        var p = 1 - st.timer / st.dur;
+        var ease = 1 - Math.pow(1 - p, 3);
+        st.val = Math.round(st.from + (st.to - st.from) * ease);
+      } else {
+        st.val = st.to;
+      }
+      if (st.pop > 0) st.pop = Math.max(0, st.pop - dt);
+    }
+  };
+
+  NightSnackApp.prototype.recordFrameMs = function (frameMs) {
+    if (!(frameMs > 0 && frameMs < 1000)) return;
+    var sec = frameMs / 1000;
+    this._fpsFrames++;
+    this._fpsAccum += sec;
+    if (this._fpsAccum < 0.5) return;
+
+    this.currentFps = this._fpsFrames / this._fpsAccum;
+    var windowSec = this._fpsAccum;
+    this._fpsFrames = 0;
+    this._fpsAccum = 0;
+
+    if (this._manualQualityOverride || this.screen !== 'BATTLE' || this.pauseOpen || !this.engine || this.engine.phase !== 'PLAYING') {
+      this._lowFpsStreak = 0;
+      return;
+    }
+
+    if (this.currentFps < 38) {
+      this._lowFpsStreak += windowSec;
+      if (this._lowFpsStreak >= 3.0) {
+        this._lowFpsStreak = 0;
+        var st = Storage.get().settings;
+        if (st.quality === 'high') {
+          st.quality = 'medium';
+          if (this.canvasHelper && this.canvasHelper.setDprCap) this.canvasHelper.setDprCap(1.5);
+          this.showToast('已自动优化画质以保持流畅', '#38BDF8', 2.0);
+        } else if (st.quality === 'medium') {
+          st.quality = 'low';
+          if (this.canvasHelper && this.canvasHelper.setDprCap) this.canvasHelper.setDprCap(1.25);
+          this.showToast('已自动切换省电流畅模式', '#38BDF8', 2.0);
+        }
+      }
+    } else {
+      this._lowFpsStreak = Math.max(0, this._lowFpsStreak - windowSec);
+    }
+  };
+
+  NightSnackApp.prototype.getPerfStats = function () {
+    var vp = Platform.getViewportMetrics ? Platform.getViewportMetrics() : { dpr: 1 };
+    var st = Storage.get().settings;
+    return {
+      fps: this.currentFps,
+      quality: (st && st.quality) || 'high',
+      dpr: vp.dpr || 1,
+      manualOverride: this._manualQualityOverride
+    };
   };
 
   NightSnackApp.prototype.startLevel = function (levelId, mode) {
@@ -93,6 +515,7 @@
     Ad.resetSession();
     this.doubleClaimed = false;
     this.doubleMult = 2;
+    this.resultSeq = null;
     this.pauseOpen = false;
     this.settingsOpen = false;
     this.signinOpen = false;
@@ -110,29 +533,39 @@
         summon: function (d) { Audio.playSummon(); Platform.track('summon', d); },
         merge: function (d) {
           Audio.playMerge(d.level);
-          Platform.vibrate('light');
+          Platform.vibrateShort('light');
           if (NS.Analytics) NS.Analytics.track('merge_milestone', { foodId: d.foodId, toLevel: d.level });
         },
         shoot: function (fid) { Audio.playShoot(fid); },
         crit: function () { Audio.playCrit(); },
         coin: function () { if (Audio.playCoin) Audio.playCoin(); },
         freeze: function () { Audio.playFreeze(); },
-        spatula: function () { Audio.playSpatula(); Platform.vibrate('heavy'); },
+        enemyWalk: function (kind) { if (Audio.playEnemyWalk) Audio.playEnemyWalk(kind); },
+        enemyAttack: function (kind) {
+          if (Audio.playEnemyAttack) Audio.playEnemyAttack(kind);
+          if (kind === 'boss_roar') Platform.vibrateShort('heavy');
+        },
+        hitKind: function (kind) { if (Audio.playHitKind) Audio.playHitKind(kind); },
+        enemyFlee: function () { if (Audio.playEnemyFlee) Audio.playEnemyFlee(); },
+        spatula: function () { Audio.playSpatula(); Platform.vibrateShort('heavy'); },
         wokHei: function () {
           Audio.playWokHei();
           Audio.setBgmMode('wokhei');
-          Platform.vibrate('heavy');
+          Platform.vibrateShort('heavy');
           if (NS.Analytics) NS.Analytics.track('wokhei_trigger', { levelId: levelId });
         },
-        lv5Merge: function () { Audio.playLv5Celebration(); Platform.vibrate('heavy'); },
+        lv5Merge: function () { Audio.playLv5Celebration(); Platform.vibrateShort('heavy'); },
         steal: function () { Audio.playSteal(); },
         recover: function () { Audio.playRecover(); },
         bossWarn: function () {
           Audio.playBossAlarm();
-          Audio.setBgmMode('boss');
+          Audio.setBgmMode('boss', self.engine ? self.engine.chapter : 1);
+          Platform.vibrateShort('heavy');
           if (NS.Analytics) NS.Analytics.track('boss_warn', { levelId: levelId });
         },
-        bossActive: function () { Audio.setBgmMode('boss'); },
+        bossActive: function () { Audio.setBgmMode('boss', self.engine ? self.engine.chapter : 1); },
+        propBreak: function () { if (Audio.playPropBreak) Audio.playPropBreak(); Platform.vibrateShort('medium'); },
+        enemySkinSfx: function (skinId) { if (Audio.playEnemySkinSfx) Audio.playEnemySkinSfx(skinId); },
         roguelikeOpen: function () { if (Audio.playCardFlip) Audio.playCardFlip(); },
         roguelikePick: function (card) {
           if (NS.Analytics) NS.Analytics.track('roguelike_pick', { cardId: card.id, archetype: card.archetype || 'general' });
@@ -145,13 +578,11 @@
           if (NS.Analytics) NS.Analytics.track('guide_step', { step: key });
         },
         win: function (sum) {
-          Audio.playWin();
-          if (Audio.playStar) {
-            for (var si = 0; si < (sum.stars || 0); si++) {
-              (function (idx) { setTimeout(function () { Audio.playStar(idx); }, 260 + idx * 240); })(si);
-            }
-          }
-          Audio.setBgmMode('home');
+          self.resultStampTimer = 0;
+          var preSave = Storage.get();
+          var prevCoins = (preSave && preSave.totalCoins) || 0;
+          var prevLv1Stars = (preSave && preSave.levelStars && preSave.levelStars[1]) || 0;
+          Audio.setBgmMode('home', self.selectedChapter);
           Platform.recorderStop();
           if (sum.mode === 'daily') {
             var d = Storage.get();
@@ -165,10 +596,15 @@
             Storage.recordLevelWin(sum.levelId, sum.stars, sum.rewardCoins, sum.rewardIngredients);
           }
           Storage.recordStats({ merges: sum.mergeCount, kills: sum.kills, wins: 1, wokHeis: sum.wokHeiCount, bossKills: sum.bossKills });
+          if (Storage.recordBattleStats) Storage.recordBattleStats(sum);
+          else if (Storage.recordBattleFoodStats) Storage.recordBattleFoodStats(sum.damageByFood, sum.killsByFood, sum.highestLvByFood);
           Platform.setFriendRankScore(Storage.get());
+          self._initResultSeq(sum, prevCoins, sum.mode === 'campaign' && sum.levelId === 1 && prevLv1Stars === 0);
+          if (NS.CloudSync && NS.CloudSync.flushNow) NS.CloudSync.flushNow('level_win');
           if (NS.Analytics) NS.Analytics.track('level_end', { levelId: sum.levelId, mode: sum.mode, result: 'win', stars: sum.stars, durationSec: sum.elapsed, maxUnitLv: sum.maxLevelReached, reviveCount: sum.reviveCount });
         },
         fail: function (sum) {
+          self.resultStampTimer = 0;
           Audio.playFail();
           if (sum.mode === 'endless') {
             var d = Storage.get();
@@ -179,12 +615,20 @@
             Storage.recordStats({ endlessBest: sum.waveReached });
           }
           Storage.recordStats({ merges: sum.mergeCount, kills: sum.kills, wokHeis: sum.wokHeiCount, bossKills: sum.bossKills });
+          if (Storage.recordBattleStats) Storage.recordBattleStats(sum);
+          else if (Storage.recordBattleFoodStats) Storage.recordBattleFoodStats(sum.damageByFood, sum.killsByFood, sum.highestLvByFood);
+          self._initResultSeq(sum, Storage.get().totalCoins, false);
           if (NS.Analytics) NS.Analytics.track('level_end', { levelId: sum.levelId, mode: sum.mode, result: 'fail', stars: 0, durationSec: sum.elapsed, maxUnitLv: sum.maxLevelReached, reviveCount: sum.reviveCount });
         }
       }
     });
 
-    Audio.setBgmMode(this.engine.levelCfg.hasBoss ? 'boss' : 'battle');
+    if (NS.Assets && NS.Assets.loadSubpackage) {
+      NS.Assets.loadSubpackage('hero_evo');
+      if (levelId >= 11 || mode === 'endless' || mode === 'daily') NS.Assets.loadSubpackage('chapter_expand');
+    }
+    Audio.setBgmMode(mode === 'endless' ? 'endless' : (this.engine.levelCfg.hasBoss ? 'boss' : 'battle'), this.engine.chapter);
+    if (NS.Assets && NS.Assets.preloadChapter) NS.Assets.preloadChapter(this.engine.chapter);
     Platform.recorderStart();
     if (NS.Analytics) NS.Analytics.track('level_start', { levelId: levelId, mode: mode || 'campaign' });
     self._resetDrag();
@@ -192,11 +636,79 @@
 
   NightSnackApp.prototype._update = function (dt) {
     this.time += dt;
+    if (this.homeHeroAnim) {
+      ['food_01', 'food_02', 'food_03'].forEach(function (hk) {
+        if (this.homeHeroAnim[hk] > 0) this.homeHeroAnim[hk] = Math.max(0, this.homeHeroAnim[hk] - dt);
+      }, this);
+    }
+    if (this.homeHeroSpeech && this.homeHeroSpeech.timer > 0) {
+      this.homeHeroSpeech.timer = Math.max(0, this.homeHeroSpeech.timer - dt);
+      if (this.homeHeroSpeech.timer === 0) this.homeHeroSpeech = null;
+    }
     if (this.toast) {
       this.toast.timer -= dt;
       if (this.toast.timer <= 0) this.toast = null;
     }
     if (this.doubleAnim > 0) this.doubleAnim = Math.max(0, this.doubleAnim - dt);
+    if (this.chapterFade > 0) this.chapterFade = Math.max(0, this.chapterFade - dt);
+    if (this.chefSpeech && this.chefSpeech.timer > 0) {
+      this.chefSpeech.timer = Math.max(0, this.chefSpeech.timer - dt);
+      if (this.chefSpeech.timer === 0) this.chefSpeech = null;
+    }
+    if (this.walletPop > 0) this.walletPop = Math.max(0, this.walletPop - dt);
+    this._syncRollingResources(dt);
+    for (var ue = this.uiEffects.length - 1; ue >= 0; ue--) {
+      this.uiEffects[ue].timer -= dt;
+      if (this.uiEffects[ue].timer <= 0) this.uiEffects.splice(ue, 1);
+    }
+    for (var cf = this.uiCoinFlights.length - 1; cf >= 0; cf--) {
+      var fl = this.uiCoinFlights[cf];
+      if (fl.delay > 0) {
+        if (dt <= fl.delay) {
+          fl.delay -= dt;
+        } else {
+          fl.t += (dt - fl.delay);
+          fl.delay = 0;
+        }
+      } else {
+        fl.t += dt;
+      }
+      if (fl.delay <= 0 && fl.t >= fl.dur) {
+        if (Audio.playCoinTick) Audio.playCoinTick(fl.stepIdx || 0);
+        if (fl.isResultWallet && this.resultSeq) {
+          this.resultSeq.walletPop = 0.22;
+          this.resultSeq.walletCoins = Math.min(this.resultSeq.walletTargetCoins, Math.round(this.resultSeq.walletCoins + (fl.coinChunk || 0)));
+        } else {
+          this.walletPop = 0.22;
+          if (this.displayRes && this.displayRes.coins) this.displayRes.coins.pop = 0.22;
+        }
+        this.uiCoinFlights.splice(cf, 1);
+      }
+    }
+    if (this.pressedHit) {
+      this.btnPressTime = Math.min(0.06, this.btnPressTime + dt);
+    } else {
+      this.btnPressTime = 0;
+    }
+    Object.keys(this.uiBtnBounces).forEach(function (bk) {
+      this.uiBtnBounces[bk] -= dt;
+      if (this.uiBtnBounces[bk] <= 0) delete this.uiBtnBounces[bk];
+    }, this);
+    Object.keys(this.uiBtnFlashes).forEach(function (fk) {
+      this.uiBtnFlashes[fk] -= dt;
+      if (this.uiBtnFlashes[fk] <= 0) delete this.uiBtnFlashes[fk];
+    }, this);
+    Object.keys(this.uiBtnShakes).forEach(function (sk) {
+      this.uiBtnShakes[sk] -= dt;
+      if (this.uiBtnShakes[sk] <= 0) delete this.uiBtnShakes[sk];
+    }, this);
+    if (this.wardrobe && this.wardrobe.previewAnim > 0) {
+      this.wardrobe.previewAnim = Math.max(0, this.wardrobe.previewAnim - dt);
+    }
+    if (this.screen === 'BATTLE' && this.engine && (this.engine.phase === 'WIN' || this.engine.phase === 'FAIL')) {
+      this.resultStampTimer += dt;
+      if (this.resultSeq) this._updateResultSeq(dt);
+    }
     var mockAd = Ad.getMockAdState();
     if (mockAd && mockAd.active) {
       Ad.updateMockAd(dt);
@@ -206,7 +718,7 @@
       var prevWok = this.engine.wokHeiTimer;
       this.engine.update(dt * this.speed);
       if (prevWok > 0 && this.engine.wokHeiTimer <= 0 && this.engine.phase === 'PLAYING') {
-        Audio.setBgmMode(this.engine.levelCfg.hasBoss ? 'boss' : 'battle');
+        Audio.setBgmMode(this.engine.mode === 'endless' ? 'endless' : (this.engine.levelCfg.hasBoss ? 'boss' : 'battle'), this.engine.chapter);
       }
     }
   };
@@ -220,6 +732,18 @@
       selectedChapter: this.selectedChapter,
       codexTab: this.codexTab,
       codexSelected: this.codexSelected,
+      codexEnemyPage: this.codexEnemyPage,
+      wardrobe: this.wardrobe,
+      decorTab: this.decorTab,
+      jukeboxOpen: this.jukeboxOpen,
+      dpsBoardOpen: this.dpsBoardOpen,
+      dpsBoardTab: this.dpsBoardTab,
+      guideOpen: this.guideOpen,
+      guideTab: this.guideTab,
+      chapterFade: this.chapterFade,
+      prevChapterBgKey: this.prevChapterBgKey,
+      chefSpeech: this.chefSpeech,
+      chefMood: this.chefMood,
       time: this.time,
       save: Storage.get(),
       engine: this.engine,
@@ -240,7 +764,21 @@
       toast: this.toast,
       mockAd: Ad.getMockAdState(),
       drag: this.drag,
-      selectedCellIdx: this.selectedCellIdx
+      selectedCellIdx: this.selectedCellIdx,
+      homeHeroAnim: this.homeHeroAnim,
+      homeHeroSpeech: this.homeHeroSpeech,
+      uiEffects: this.uiEffects,
+      uiCoinFlights: this.uiCoinFlights,
+      uiBtnBounces: this.uiBtnBounces,
+      uiBtnShakes: this.uiBtnShakes,
+      uiBtnFlashes: this.uiBtnFlashes,
+      btnPressTime: this.btnPressTime,
+      displayRes: this.displayRes,
+      resultStampTimer: this.resultStampTimer,
+      resultSeq: this.resultSeq,
+      walletPop: this.walletPop,
+      showPerfHud: this.showPerfHud,
+      perfStats: this.showPerfHud ? this.getPerfStats() : null
     });
   };
 
@@ -254,11 +792,46 @@
     return -1;
   };
 
+  NightSnackApp.prototype._findCellWithMagnet = function (x, y, fromIdx) {
+    var exact = this._findCellAt(x, y);
+    if (exact >= 0 && this.engine && this.engine.cells[exact] && this.engine.cells[exact].unlocked) {
+      var ep = EngineMod.getCellCenter(this.engine.cells[exact].row, this.engine.cells[exact].col);
+      return { idx: exact, snapped: false, snapX: ep.x, snapY: ep.y };
+    }
+    if (!this.engine) return { idx: -1, snapped: false, snapX: x, snapY: y };
+    var fromUnit = (fromIdx >= 0 && this.engine.cells[fromIdx]) ? this.engine.cells[fromIdx].unit : null;
+    var bestIdx = -1;
+    var bestScore = 1e9;
+    var bestPos = null;
+    for (var i = 0; i < this.engine.cells.length; i++) {
+      var c = this.engine.cells[i];
+      if (!c.unlocked) continue;
+      var r = EngineMod.getCellRect(c.row, c.col);
+      var nearX = Math.max(r.x, Math.min(x, r.x + r.w));
+      var nearY = Math.max(r.y, Math.min(y, r.y + r.h));
+      var edgeDist = Math.hypot(x - nearX, y - nearY);
+      if (edgeDist <= 45) {
+        var isMergeTarget = Boolean(fromUnit && c.unit && i !== fromIdx && c.unit.id === fromUnit.id && c.unit.level === fromUnit.level && c.unit.level < 5);
+        var score = edgeDist - (isMergeTarget ? 28 : 0);
+        if (score < bestScore) {
+          bestScore = score;
+          bestIdx = i;
+          bestPos = EngineMod.getCellCenter(c.row, c.col);
+        }
+      }
+    }
+    if (bestIdx >= 0 && bestPos) {
+      return { idx: bestIdx, snapped: bestIdx !== fromIdx, snapX: bestPos.x, snapY: bestPos.y };
+    }
+    return { idx: exact, snapped: false, snapX: x, snapY: y };
+  };
+
   NightSnackApp.prototype._resetDrag = function () {
     this.drag.pending = false;
     this.drag.active = false;
     this.drag.fromIdx = -1;
     this.drag.hoverIdx = -1;
+    this.drag.snapped = false;
   };
 
   NightSnackApp.prototype.showToast = function (text, color, duration) {
@@ -268,12 +841,13 @@
   NightSnackApp.prototype._hasActiveModal = function () {
     var mockAd = Ad.getMockAdState();
     if (mockAd && mockAd.active) return true;
-    if (this.signinOpen || this.achieveOpen || this.offlineOpen || this.shareCardOpen || this.settingsOpen || this.legalType || this.pauseOpen) return true;
+    if (this.jukeboxOpen || this.dpsBoardOpen || this.guideOpen || (this.wardrobe && this.wardrobe.open) || this.signinOpen || this.achieveOpen || this.offlineOpen || this.shareCardOpen || this.settingsOpen || this.legalType || this.pauseOpen) return true;
     if (this.screen === 'BATTLE' && this.engine && (this.engine.phase === 'ROGUELIKE' || this.engine.phase === 'WIN' || this.engine.phase === 'FAIL')) return true;
     return false;
   };
 
   NightSnackApp.prototype._onPointerDown = function (x, y) {
+    this._lastTapPos = { x: x, y: y };
     Audio.unlock();
     var mockAd = Ad.getMockAdState();
     if (mockAd && mockAd.active) {
@@ -283,7 +857,10 @@
     }
 
     var hit = this.renderer.hitTest(x, y);
-    if (hit && hit.id !== 'modal_backdrop') this.pressedHit = { id: hit.id, data: hit.data };
+    if (hit && hit.id !== 'modal_backdrop') {
+      this.pressedHit = { id: hit.id, data: hit.data };
+      this.btnPressTime = 0;
+    }
 
     if (!this._hasActiveModal() && this.screen === 'BATTLE' && this.engine && this.engine.phase === 'PLAYING') {
       var cellIdx = this._findCellAt(x, y);
@@ -309,17 +886,33 @@
       this.selectedCellIdx = -1;
       this.pressedHit = null;
     }
-    if (this.drag.active) this.drag.hoverIdx = this._findCellAt(x, y);
+    if (this.drag.active) {
+      var prevHover = this.drag.hoverIdx;
+      var mag = this._findCellWithMagnet(x, y, this.drag.fromIdx);
+      this.drag.hoverIdx = mag.idx;
+      this.drag.snapped = mag.snapped;
+      this.drag.snapX = mag.snapX;
+      this.drag.snapY = mag.snapY;
+      if (mag.snapped && mag.idx !== prevHover && mag.idx >= 0) {
+        var targetCell = this.engine && this.engine.cells[mag.idx];
+        var fromCell = this.engine && this.engine.cells[this.drag.fromIdx];
+        if (targetCell && fromCell && targetCell.unit && fromCell.unit && targetCell.unit.id === fromCell.unit.id && targetCell.unit.level === fromCell.unit.level) {
+          Platform.vibrateShort('light');
+        }
+      }
+    }
   };
 
   NightSnackApp.prototype._onPointerUp = function (x, y) {
+    this._lastTapPos = { x: x, y: y };
     var wasDragging = this.drag.active;
     var fromIdx = this.drag.fromIdx;
     this._resetDrag();
     this.pressedHit = null;
 
     if (wasDragging && this.engine && this.engine.phase === 'PLAYING') {
-      var toIdx = this._findCellAt(x, y);
+      var magUp = this._findCellWithMagnet(x, y, fromIdx);
+      var toIdx = magUp.idx;
       if (toIdx >= 0) {
         var res = this.engine.tryDropUnit(fromIdx, toIdx);
         if (res.action === 'swap') Audio.playButton();
@@ -327,9 +920,21 @@
       return;
     }
 
+    if (this.screen === 'BATTLE' && this.engine && this.engine.phase === 'WIN' && this.resultSeq && this.resultSeq.stage !== 'ready' && !this.pauseOpen && !this.settingsOpen && !this.shareCardOpen && !this.legalType) {
+      if (this.resultSeq.elapsed >= 0.6) this.fastForwardResultSeq();
+      return;
+    }
+
     var hit = this.renderer.hitTest(x, y);
     if (!hit || hit.id === 'modal_backdrop') {
       if (!this._hasActiveModal() && this.screen === 'BATTLE' && this.engine && this.engine.phase === 'PLAYING') {
+        if (this.engine.tapBreakableProp) {
+          var propHit = this.engine.tapBreakableProp(x, y);
+          if (propHit && propHit.hit) {
+            Audio.playButton();
+            return;
+          }
+        }
         var cIdx = this._findCellAt(x, y);
         if (cIdx >= 0 && this.engine.cells[cIdx].unit) {
           this.selectedCellIdx = (this.selectedCellIdx === cIdx ? -1 : cIdx);
@@ -344,16 +949,96 @@
     this._handleButton(hit.id, hit.data);
   };
 
+  function drawFromBag(pool, bag, lastVal) {
+    if (!pool || pool.length === 0) return '';
+    if (bag.length === 0) {
+      for (var i = 0; i < pool.length; i++) bag.push(pool[i]);
+      for (var j = bag.length - 1; j > 0; j--) {
+        var r = Math.floor(Math.random() * (j + 1));
+        var tmp = bag[j]; bag[j] = bag[r]; bag[r] = tmp;
+      }
+      if (bag.length > 1 && bag[bag.length - 1] === lastVal) {
+        var first = bag[0];
+        bag[0] = bag[bag.length - 1];
+        bag[bag.length - 1] = first;
+      }
+    }
+    return bag.pop();
+  }
+
   NightSnackApp.prototype._handleButton = function (id, data) {
     var self = this;
     var save = Storage.get();
+    var tapPos = this._lastTapPos || { x: 375, y: 667 };
+    this.triggerButtonBounce(id + (data !== undefined && data !== null ? (':' + data) : ''));
     Audio.playButton();
 
     switch (id) {
       case 'btn_mock_ad_cancel': Ad.cancelMockAd(); break;
-      case 'btn_start_current': this.startLevel(save.unlockedLevel, 'campaign'); break;
+      case 'btn_home_hero':
+        if (data && this.homeHeroAnim) {
+          this.homeHeroAnim[data] = 0.34;
+          var hCfg = Config.FOODS[data];
+          if (hCfg && hCfg.lines && hCfg.lines.length > 0) {
+            this.homeHeroSpeech = { text: '“' + hCfg.lines[Math.floor(Math.random() * hCfg.lines.length)] + '”', timer: 2.0 };
+          }
+          Audio.playShoot(data);
+        }
+        break;
+      case 'btn_home_ch_prev':
+        this.prevChapterBgKey = (Config.CHAPTERS[(this.selectedChapter || 1) - 1] || Config.CHAPTERS[0]).bgKey;
+        this.selectedChapter = this.selectedChapter <= 1 ? 8 : (this.selectedChapter - 1);
+        this.chapterFade = 0.30;
+        if (NS.Assets && NS.Assets.preloadChapter) NS.Assets.preloadChapter(this.selectedChapter);
+        Audio.setBgmMode('home', this.selectedChapter);
+        break;
+      case 'btn_home_ch_next':
+        this.prevChapterBgKey = (Config.CHAPTERS[(this.selectedChapter || 1) - 1] || Config.CHAPTERS[0]).bgKey;
+        this.selectedChapter = this.selectedChapter >= 8 ? 1 : (this.selectedChapter + 1);
+        this.chapterFade = 0.30;
+        if (NS.Assets && NS.Assets.preloadChapter) NS.Assets.preloadChapter(this.selectedChapter);
+        Audio.setBgmMode('home', this.selectedChapter);
+        break;
+      case 'btn_home_chef':
+        var chefTip = drawFromBag(Config.CHEF_TIPS, this._chefBag, this._lastChefTip);
+        this._lastChefTip = chefTip;
+        this.chefMood = this.chefMood === 'happy' ? 'cheer' : 'happy';
+        this.chefSpeech = { text: chefTip, timer: 4.2 };
+        if (Audio.playRecover) Audio.playRecover();
+        break;
+      case 'btn_jukebox':
+        this.jukeboxOpen = true;
+        break;
+      case 'btn_jukebox_pick':
+        if (Audio.setUserBgmTrack) Audio.setUserBgmTrack(data);
+        this.showToast(data === 'auto' ? '已切换：随章节自动切歌' : ('正在播放：' + data), '#4ADE80', 1.8);
+        break;
+      case 'btn_jukebox_close':
+        this.jukeboxOpen = false;
+        break;
+      case 'btn_start_current':
+        var chSel = Math.max(1, Math.min(8, this.selectedChapter || Math.ceil(save.unlockedLevel / 10)));
+        var chMinLv = (chSel - 1) * 10 + 1;
+        if (save.unlockedLevel >= chMinLv) {
+          this.startLevel(Math.min(save.unlockedLevel, chSel * 10), 'campaign');
+        } else {
+          this.triggerButtonShake('btn_start_current');
+          this.showToast('请先通关第' + (chMinLv - 1) + '关解锁该章节！', '#F59E0B', 2.0);
+        }
+        break;
+      case 'btn_dps_board':
+        this.dpsBoardOpen = true;
+        if (NS.Analytics) NS.Analytics.track('dps_board_open', { tab: this.dpsBoardTab });
+        break;
+      case 'btn_dps_tab':
+        this.dpsBoardTab = data || 'total';
+        break;
+      case 'btn_dps_close':
+        this.dpsBoardOpen = false;
+        break;
       case 'btn_start_endless': this.startLevel(999, 'endless'); break;
       case 'btn_level_select':
+        if (NS.Assets && NS.Assets.loadSubpackage) NS.Assets.loadSubpackage('chapter_expand');
         this.selectedChapter = Math.ceil(save.unlockedLevel / 10);
         this.screen = 'LEVEL_SELECT';
         break;
@@ -362,67 +1047,309 @@
         var chestRes = Storage.claimStarChest(data);
         if (chestRes.ok) {
           if (Audio.playChest) Audio.playChest();
+          if (Audio.playShopBuy) Audio.playShopBuy();
+          Platform.vibrateShort('light');
+          this.spawnShopBurst('vfx_chest_open_glow', tapPos.x, tapPos.y, 180);
+          this.spawnShopBurst('vfx_shop_burst', tapPos.x, tapPos.y, 150);
+          this.spawnCoinFlight(tapPos.x, tapPos.y, 44, 51, 12);
           if (NS.Analytics) NS.Analytics.track('star_chest_claim', { chestId: data });
+        } else {
+          this.triggerButtonShake('btn_star_chest:' + data);
+          this.showToast('星星数量尚未达到该宝箱要求！', '#F59E0B', 1.8);
         }
         break;
-      case 'btn_back_home': this.screen = 'HOME'; break;
+      case 'btn_back_home': this.screen = 'HOME'; this.resultSeq = null; break;
       case 'btn_pick_level': this.startLevel(data, 'campaign'); break;
-      case 'btn_codex': this.screen = 'CODEX'; break;
-      case 'btn_codex_tab': this.codexTab = data; break;
-      case 'btn_codex_pick': this.codexSelected = data; break;
-      case 'btn_codex_claim': Storage.claimCodexReward(data.group, data.id); break;
-      case 'btn_codex_claim_all': Storage.claimAllCodex(); break;
+      case 'btn_home_guide':
+      case 'btn_chef_open_guide':
+        if (NS.Assets && NS.Assets.loadSubpackage) NS.Assets.loadSubpackage('chapter_expand');
+        this.guideOpen = true;
+        this.guideTab = 'synergy';
+        this.guidePausedBattle = false;
+        break;
+      case 'btn_battle_synergy_guide':
+        if (NS.Assets && NS.Assets.loadSubpackage) NS.Assets.loadSubpackage('chapter_expand');
+        if (this.engine) {
+          this.engine.paused = true;
+          this.guidePausedBattle = true;
+        }
+        this.guideOpen = true;
+        this.guideTab = 'synergy';
+        break;
+      case 'btn_guide_tab':
+        this.guideTab = data || 'synergy';
+        break;
+      case 'btn_guide_close':
+        this.guideOpen = false;
+        if (this.guidePausedBattle && this.engine) {
+          this.engine.paused = false;
+        }
+        this.guidePausedBattle = false;
+        break;
+      case 'btn_guide_jump_food':
+        if (this.screen === 'BATTLE' && this.engine) {
+          this.showToast('战斗结束后可在图鉴查看详情！', '#FACC15', 1.6);
+        } else {
+          this.guideOpen = false;
+          this.screen = 'CODEX';
+          this.codexTab = 'foods';
+          this.codexSelected = data || 'food_01';
+        }
+        break;
+      case 'btn_codex':
+        if (NS.Assets && NS.Assets.loadSubpackage) NS.Assets.loadSubpackage('hero_evo');
+        this.screen = 'CODEX';
+        break;
+      case 'btn_codex_tab':
+        this.codexTab = data;
+        this.codexEnemyPage = 0;
+        break;
+      case 'btn_codex_enemy_page':
+        this.codexEnemyPage = Number(data) || 0;
+        break;
+      case 'btn_codex_pick':
+        if (this.codexSelected === data) {
+          var pkKind = this.codexTab === 'foods' ? 'food' : 'enemy';
+          var pkUnlocked = pkKind === 'food'
+            ? (save.unlockedFoods.indexOf(data) !== -1)
+            : (((Config.ENEMIES[data] || {}).isBoss ? save.seenBosses : save.seenEnemies).indexOf(data) !== -1);
+          if (pkUnlocked) {
+            var curEq = pkKind === 'food'
+              ? (Storage.getEquippedFoodSkin ? Storage.getEquippedFoodSkin(data) : 'default')
+              : (Storage.getEquippedEnemySkin ? Storage.getEquippedEnemySkin(data) : 'default');
+            this.wardrobe = { open: true, kind: pkKind, id: data, skinId: curEq, previewAnim: 0 };
+          }
+        } else {
+          this.codexSelected = data;
+        }
+        break;
+      case 'btn_open_wardrobe':
+        if (data && data.id) {
+          var wKind = data.kind === 'enemy' ? 'enemy' : 'food';
+          var eqSk = wKind === 'food'
+            ? (Storage.getEquippedFoodSkin ? Storage.getEquippedFoodSkin(data.id) : 'default')
+            : (Storage.getEquippedEnemySkin ? Storage.getEquippedEnemySkin(data.id) : 'default');
+          this.wardrobe = { open: true, kind: wKind, id: data.id, skinId: eqSk, previewAnim: 0 };
+        }
+        break;
+      case 'btn_wardrobe_close':
+        this.wardrobe.open = false;
+        break;
+      case 'btn_wardrobe_pick_skin':
+        this.wardrobe.skinId = data || 'default';
+        this.wardrobe.previewAnim = 0.34;
+        if (this.wardrobe.kind === 'enemy' && Audio.playEnemySkinSfx) Audio.playEnemySkinSfx(this.wardrobe.skinId);
+        else if (Audio.playFoodSkinSfx) Audio.playFoodSkinSfx(this.wardrobe.skinId);
+        break;
+      case 'btn_wardrobe_preview':
+        this.wardrobe.previewAnim = 0.34;
+        if (this.wardrobe.kind === 'enemy' && Audio.playEnemySkinSfx) Audio.playEnemySkinSfx(this.wardrobe.skinId);
+        else if (Audio.playFoodSkinSfx) Audio.playFoodSkinSfx(this.wardrobe.skinId);
+        break;
+      case 'btn_wardrobe_equip':
+        if (this.wardrobe.kind === 'enemy') Storage.equipEnemySkin(this.wardrobe.id, this.wardrobe.skinId);
+        else Storage.equipFoodSkin(this.wardrobe.id, this.wardrobe.skinId);
+        if (Audio.playSkinEquip) Audio.playSkinEquip();
+        this.showToast('✨ 换装成功！战斗中立即生效', '#4ADE80', 1.8);
+        break;
+      case 'btn_wardrobe_ad':
+        Ad.watch('AD_10', function (res) {
+          if (res.ok) {
+            var adRes = Storage.advanceSkinAdUnlock(self.wardrobe.kind, self.wardrobe.id, self.wardrobe.skinId);
+            if (adRes.unlocked) {
+              if (Audio.playSkinEquip) Audio.playSkinEquip();
+              self.showToast('🎉 皮肤已解锁并自动穿戴！', '#FACC15', 2.2);
+            } else {
+              self.showToast('解锁进度 +1 (' + adRes.progress + '/' + adRes.target + ')', '#38BDF8', 1.8);
+            }
+          }
+        });
+        break;
+      case 'btn_wardrobe_shard':
+        var shRes = Storage.buySkinWithShards(this.wardrobe.kind, this.wardrobe.id, this.wardrobe.skinId);
+        if (shRes.ok) {
+          if (Audio.playSkinEquip) Audio.playSkinEquip();
+          this.spawnShopBurst('vfx_shop_burst', tapPos.x, tapPos.y, 160);
+          this.showToast('✨ 碎片兑换成功！已穿戴新皮肤', '#4ADE80', 2.0);
+        } else {
+          if (Audio.playErrorBuzz) Audio.playErrorBuzz();
+          this.showToast('皮肤碎片不足，需 ' + (shRes.need || 0) + ' 个！', '#F59E0B', 2.0);
+        }
+        break;
+      case 'btn_wardrobe_iap':
+        var iapRes = Storage.unlockSkinByIap(this.wardrobe.kind, this.wardrobe.id, this.wardrobe.skinId);
+        if (iapRes.ok) {
+          if (Audio.playSkinEquip) Audio.playSkinEquip();
+          this.showToast('⚡ 已解锁并穿戴限定皮肤！', '#FACC15', 2.0);
+        }
+        break;
+      case 'btn_codex_claim':
+        Storage.claimCodexReward(data.group, data.id);
+        this.spawnShopBurst('vfx_shop_burst', tapPos.x, tapPos.y, 150);
+        this.spawnCoinFlight(tapPos.x, tapPos.y, 44, 51, 10);
+        Platform.vibrateShort('light');
+        break;
+      case 'btn_codex_claim_all':
+        Storage.claimAllCodex();
+        this.spawnShopBurst('vfx_chest_open_glow', 620, 52, 160);
+        this.spawnCoinFlight(620, 52, 44, 51, 14);
+        Platform.vibrateShort('light');
+        break;
       case 'btn_codex_upgrade':
         var upRes = Storage.upgradeFoodMeta(data);
         if (upRes.ok) {
-          if (Audio.playCoin) Audio.playCoin();
+          if (Audio.playUpgradePower) Audio.playUpgradePower();
+          Platform.vibrateShort('light');
+          this.spawnShopBurst('vfx_upgrade_arrow', 209, 1230, 170);
+          this.spawnShopBurst('vfx_shop_burst', 209, 1230, 150);
+          this.spawnCoinFlight(209, 1230, 350, 350, 5);
           if (NS.Analytics) NS.Analytics.track('codex_upgrade', { foodId: data, level: upRes.level });
           this.showToast('升至Lv.' + upRes.level + '！永久暴击伤害 +' + upRes.critBonusPct + '%', '#4ADE80', 2.2);
         } else if (upRes.reason === 'NO_ING') {
+          this.triggerButtonShake('btn_codex_upgrade');
           this.showToast('还差 ' + upRes.need + ' 份食材！闯关可获取', '#F59E0B', 2.0);
         } else if (upRes.reason === 'MAX_LEVEL') {
+          this.triggerButtonShake('btn_codex_upgrade');
           this.showToast('该美食已达满级！', '#FACC15', 1.8);
         }
         break;
-      case 'btn_decor': this.screen = 'DECOR'; break;
+      case 'btn_decor':
+        if (NS.Assets && NS.Assets.loadSubpackage) NS.Assets.loadSubpackage('chapter_expand');
+        this.screen = 'DECOR';
+        break;
+      case 'btn_decor_tab':
+        this.decorTab = data || 'decor';
+        break;
+      case 'btn_talent_upgrade':
+        var talRes = Storage.upgradeTalent ? Storage.upgradeTalent(data) : { ok: false };
+        if (talRes.ok) {
+          if (Audio.playUpgradePower) Audio.playUpgradePower();
+          Platform.vibrateShort('light');
+          this.spawnShopBurst('vfx_upgrade_arrow', tapPos.x, tapPos.y, 175);
+          this.spawnShopBurst('vfx_shop_burst', tapPos.x, tapPos.y, 150);
+          if (NS.Analytics) NS.Analytics.track('talent_upgrade', { talentId: data, level: talRes.level });
+          this.showToast(talRes.item.name + ' 升至 Lv.' + talRes.level + '！', '#4ADE80', 2.0);
+        } else {
+          this.triggerButtonShake('btn_talent_upgrade:' + data);
+          this.showToast(talRes.reason === 'MAX_LEVEL' ? '该天赋已满级！' : ('金币不足，还差 ' + (talRes.need || 0) + ' 币！'), '#F59E0B', 2.0);
+        }
+        break;
+      case 'btn_shop':
+        this.screen = 'SHOP';
+        if (NS.Analytics) NS.Analytics.track('shop_open', { iapEnabled: Ad.IAPService.isEnabled() });
+        break;
+      case 'btn_shop_daily_free':
+        var freeRes = Storage.claimShopDailyFree ? Storage.claimShopDailyFree() : { ok: false };
+        if (freeRes.ok) {
+          if (Audio.playShopBuy) Audio.playShopBuy();
+          Platform.vibrateShort('light');
+          this.spawnShopBurst('vfx_shop_burst', tapPos.x, tapPos.y, 170);
+          this.spawnCoinFlight(tapPos.x, tapPos.y, 44, 51, 12);
+          this.showToast('集市每日好礼：+100金币 +3食材！', '#4ADE80', 2.2);
+        }
+        break;
+      case 'btn_shop_ad_supply':
+        Ad.showRewardedAd('AD_07', {
+          onReward: function () {
+            var d = Storage.get();
+            d.summonTickets += 1;
+            d.skinShards += 2;
+            d.totalCoins += 80;
+            Storage.save();
+            if (Audio.playChest) Audio.playChest();
+            self.spawnShopBurst('vfx_chest_open_glow', tapPos.x, tapPos.y, 175);
+            self.spawnCoinFlight(tapPos.x, tapPos.y, 44, 51, 12);
+            self.showToast('补给礼盒已领取：+80金币 +1券 +2碎片！', '#4ADE80', 2.4);
+          }
+        });
+        break;
+      case 'btn_shop_shard_skin':
+        var skRes = Storage.exchangeSkinShards ? Storage.exchangeSkinShards() : { ok: false };
+        if (skRes.ok) {
+          if (Audio.playLv5Celebration) Audio.playLv5Celebration();
+          this.spawnShopBurst('vfx_chest_open_glow', tapPos.x, tapPos.y, 190);
+          this.showToast('🎉 已解锁【黄金汉堡王】传说外观！', '#FACC15', 2.5);
+        } else {
+          this.triggerButtonShake('btn_shop_shard_skin');
+          this.showToast('还差 ' + (skRes.need || 0) + ' 个皮肤碎片！', '#F59E0B', 2.0);
+        }
+        break;
+      case 'btn_shop_iap':
+        Ad.IAPService.requestReservedOrder(data);
+        break;
       case 'btn_decor_upgrade':
         var decRes = Storage.upgradeDecor(data);
         if (decRes.ok) {
+          if (Audio.playShopBuy) Audio.playShopBuy();
           if (Audio.playChest) Audio.playChest();
+          Platform.vibrateShort('light');
+          this.spawnShopBurst('vfx_shop_burst', tapPos.x, tapPos.y, 175);
+          this.spawnShopBurst('vfx_upgrade_arrow', tapPos.x, tapPos.y, 145);
+          this.spawnCoinFlight(tapPos.x, tapPos.y, 375, 166, 6);
           if (NS.Analytics) NS.Analytics.track('decor_upgrade', { decorId: data });
+          this.showToast('厨房装饰升级成功！全队战力提升！', '#4ADE80', 2.0);
+        } else {
+          this.triggerButtonShake('btn_decor_upgrade:' + data);
+          this.showToast(decRes.reason === 'OWNED' ? '该装饰已装备啦！' : '星星或食材不足，先去闯关收集吧！', '#F59E0B', 2.0);
         }
         break;
-      case 'btn_daily': this.screen = 'DAILY'; break;
+      case 'btn_daily':
+        if (NS.Assets && NS.Assets.loadSubpackage) NS.Assets.loadSubpackage('chapter_expand');
+        this.screen = 'DAILY';
+        break;
       case 'btn_daily_start': this.startLevel(901, 'daily'); break;
       case 'btn_daily_retry_ad':
         Ad.showRewardedAd('AD_08', {
           onReward: function () { self.startLevel(901, 'daily'); }
         });
         break;
-      case 'btn_rank': this.screen = 'RANK'; break;
+      case 'btn_rank':
+        if (NS.Assets && NS.Assets.loadSubpackage) NS.Assets.loadSubpackage('chapter_expand');
+        this.screen = 'RANK';
+        break;
       case 'btn_rank_share': Platform.shareReport({ levelId: save.unlockedLevel }); break;
       case 'btn_signin': this.signinOpen = true; break;
       case 'btn_signin_claim':
         var siRes = Storage.claimSignin();
         if (siRes.ok) {
           if (Audio.playChest) Audio.playChest();
+          Platform.vibrateShort('light');
+          this.spawnShopBurst('vfx_chest_open_glow', tapPos.x, tapPos.y, 175);
+          this.spawnCoinFlight(tapPos.x, tapPos.y, 44, 51, 12);
           if (NS.Analytics) NS.Analytics.track('signin_claim', { day: siRes.reward.day, type: siRes.reward.type });
           this.showToast('签到成功：' + siRes.reward.label + '！', '#4ADE80', 2.2);
         }
         break;
       case 'btn_signin_close': this.signinOpen = false; break;
       case 'btn_achieve': this.achieveOpen = true; break;
-      case 'btn_ach_claim': Storage.claimAchievement(data); break;
-      case 'btn_ach_claim_all': Storage.claimAllAchievements(); break;
+      case 'btn_ach_claim':
+        Storage.claimAchievement(data);
+        this.spawnShopBurst('vfx_shop_burst', tapPos.x, tapPos.y, 150);
+        this.spawnCoinFlight(tapPos.x, tapPos.y, 44, 51, 10);
+        Platform.vibrateShort('light');
+        break;
+      case 'btn_ach_claim_all':
+        Storage.claimAllAchievements();
+        this.spawnShopBurst('vfx_chest_open_glow', tapPos.x, tapPos.y, 165);
+        this.spawnCoinFlight(tapPos.x, tapPos.y, 44, 51, 14);
+        Platform.vibrateShort('light');
+        break;
       case 'btn_ach_equip': Storage.equipTitle(data); break;
       case 'btn_ach_close': this.achieveOpen = false; break;
       case 'btn_off_base':
         Storage.claimOffline(1);
+        this.spawnShopBurst('vfx_shop_burst', tapPos.x, tapPos.y, 160);
+        this.spawnCoinFlight(tapPos.x, tapPos.y, 44, 51, 12);
         this.offlineOpen = false;
         break;
       case 'btn_off_double':
         Ad.showRewardedAd('AD_06', {
-          onReward: function () { Storage.claimOffline(2); self.offlineOpen = false; }
+          onReward: function () {
+            Storage.claimOffline(2);
+            self.spawnShopBurst('vfx_chest_open_glow', 375, 620, 190);
+            self.spawnCoinFlight(375, 620, 44, 51, 14);
+            self.offlineOpen = false;
+          }
         });
         break;
       case 'btn_supply_box':
@@ -434,6 +1361,10 @@
             d.totalCoins += 80;
             Storage.save();
             if (Audio.playChest) Audio.playChest();
+            if (Audio.playShopBuy) Audio.playShopBuy();
+            Platform.vibrateShort('light');
+            self.spawnShopBurst('vfx_chest_open_glow', 74, 406, 175);
+            self.spawnCoinFlight(74, 406, 44, 51, 12);
             self.showToast('补给箱已领取：+80金币 +1召唤券 +2碎片！', '#4ADE80', 2.4);
           },
           onCancel: function () {
@@ -448,6 +1379,12 @@
       case 'btn_set_qual':
         var order = ['high', 'medium', 'low'];
         save.settings.quality = order[(order.indexOf(save.settings.quality) + 1) % order.length];
+        this._manualQualityOverride = true;
+        if (this.canvasHelper && this.canvasHelper.setDprCap) {
+          var rec = Platform.getRecommendedDprCap ? Platform.getRecommendedDprCap() : 2.0;
+          var nextCap = save.settings.quality === 'low' ? 1.35 : (save.settings.quality === 'medium' ? Math.min(1.75, rec) : rec);
+          this.canvasHelper.setDprCap(nextCap);
+        }
         Storage.save();
         break;
       case 'btn_set_terms': this.legalType = 'terms'; break;
@@ -458,12 +1395,16 @@
       case 'btn_pause_resume': this.pauseOpen = false; break;
       case 'btn_pause_retry': this.startLevel(this.engine.levelId, this.engine.mode); break;
       case 'btn_pause_settings': this.settingsOpen = true; break;
-      case 'btn_pause_home': this.pauseOpen = false; this.screen = 'HOME'; Audio.setBgmMode('home'); break;
+      case 'btn_pause_home': this.pauseOpen = false; this.resultSeq = null; this.screen = 'HOME'; Audio.setBgmMode('home', this.selectedChapter); break;
       case 'btn_speed':
         if (save.speed2xUnlocked) this.speed = this.speed === 1 ? 2 : 1;
         else if (this.engine) this.engine.pushBanner('第3关选择流派后解锁 2倍速！', '#38BDF8', 2.0);
         break;
-      case 'btn_summon': if (this.engine) this.engine.summon(); break;
+      case 'btn_summon':
+        if (this.engine && !this.engine.summon()) {
+          this.triggerButtonShake('btn_summon');
+        }
+        break;
       case 'btn_merge_all': if (this.engine) this.engine.mergeAll(); break;
       case 'btn_spatula': if (this.engine) this.engine.triggerSpatula(); break;
       case 'btn_trial_durian':
@@ -514,7 +1455,18 @@
               s.totalCoins += sum.rewardCoins * (mult - 1);
               s.totalIngredients += sum.rewardIngredients * (mult - 1);
               Storage.save();
-              if (Audio.playCoin) Audio.playCoin();
+              if (self.resultSeq) {
+                self.resultSeq.walletTargetCoins = s.totalCoins;
+                var insets = Platform.getSafeInsets ? Platform.getSafeInsets() : { capsuleBottom: 0 };
+                var walletY = (insets.capsuleBottom > 0) ? Math.max(34, insets.capsuleBottom + 8) + 26 : 60;
+                self.spawnCoinFlight(492, 400, 518, walletY, 22, {
+                  baseDelay: 0.05,
+                  delayStep: 0.022,
+                  dur: 0.44,
+                  isResultWallet: true,
+                  coinChunk: (sum.rewardCoins * (mult - 1)) / 22
+                });
+              }
               self.showToast(isCrit3x ? ('💥 3倍暴击！+' + sum.rewardCoins * 3 + '金币 +' + sum.rewardIngredients * 3 + '食材！') : ('+' + sum.rewardCoins * 2 + '金币 +' + sum.rewardIngredients * 2 + '食材 已翻倍到账！'), '#FACC15', 2.5);
             },
             onCancel: function () {
@@ -560,9 +1512,9 @@
           });
         }
         break;
-      case 'btn_res_next': if (this.engine) this.startLevel(Math.min(50, this.engine.levelId + 1), 'campaign'); break;
+      case 'btn_res_next': if (this.engine) this.startLevel(Math.min(80, this.engine.levelId + 1), 'campaign'); break;
       case 'btn_res_retry': if (this.engine) this.startLevel(this.engine.levelId, this.engine.mode); break;
-      case 'btn_res_home': this.screen = 'HOME'; Audio.setBgmMode('home'); break;
+      case 'btn_res_home': this.resultSeq = null; this.screen = 'HOME'; Audio.setBgmMode('home', this.selectedChapter); break;
     }
   };
 
@@ -574,7 +1526,7 @@
       root.NightSnackDebug = {
         jumpLevel: function (lv) { app.startLevel(lv || 1, 'campaign'); },
         switchChapter: function (ch) {
-          var c = Math.max(1, Math.min(5, ch || 1));
+          var c = Math.max(1, Math.min(8, ch || 1));
           app.startLevel((c - 1) * 10 + 1, 'campaign');
         },
         startEndless: function () { app.startLevel(999, 'endless'); },
@@ -594,6 +1546,32 @@
         },
         toggleCapsule: function () {
           Platform.setSimulateCapsule(!Platform.isSimulatingCapsule());
+        },
+        togglePerfHud: function () {
+          app.showPerfHud = !app.showPerfHud;
+        },
+        setDevicePreview: function (preset) {
+          var frame = typeof document !== 'undefined' ? document.querySelector('.phone-frame') : null;
+          if (!frame) return;
+          if (preset === 'tall') {
+            frame.style.aspectRatio = '9 / 20';
+            Platform.setSimulatedDevice({
+              windowWidth: 360, windowHeight: 800, pixelRatio: 2,
+              safeArea: { top: 44, bottom: 766, left: 0, right: 360, width: 360, height: 722 },
+              menuRect: { left: 262, right: 348, top: 48, bottom: 80, width: 86, height: 32 }
+            });
+          } else if (preset === 'ipad') {
+            frame.style.aspectRatio = '3 / 4';
+            Platform.setSimulatedDevice({
+              windowWidth: 768, windowHeight: 1024, pixelRatio: 2,
+              safeArea: { top: 24, bottom: 1004, left: 0, right: 768, width: 768, height: 980 },
+              menuRect: { left: 660, right: 752, top: 28, bottom: 60, width: 92, height: 32 }
+            });
+          } else {
+            frame.style.aspectRatio = '750 / 1334';
+            Platform.setSimulatedDevice(null);
+          }
+          if (app.canvasHelper) app.canvasHelper.updateMetrics();
         },
         resetSave: function () {
           Storage.reset();

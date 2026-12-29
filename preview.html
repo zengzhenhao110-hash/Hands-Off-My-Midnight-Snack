@@ -2,12 +2,13 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>别动我的夜宵 - 阶段二试玩预览</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>别动我的夜宵 - 调试预览版</title>
   <style>
-    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      position: fixed; inset: 0; overscroll-behavior: none;
       background: radial-gradient(circle at top, #3b2416 0%, #1c110a 100%);
       font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -33,9 +34,9 @@
       box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65), 0 0 0 4px #4a2c1d; background: #fffbeb;
     }
     #gameCanvas { width: 100%; height: 100%; display: block; touch-action: none; }
-    @media (max-width: 540px) {
+    @media (max-width: 540px) and (orientation: portrait), (pointer: coarse) {
       .debug-bar { display: none; }
-      .phone-frame { height: 100vh; width: 100vw; max-height: none; max-width: none; border-radius: 0; box-shadow: none; }
+      .phone-frame { aspect-ratio: auto; height: 100vh; height: 100dvh; width: 100vw; max-height: none; max-width: none; border-radius: 0; box-shadow: none; }
     }
   </style>
 </head>
@@ -47,8 +48,11 @@
     <button onclick="NightSnackDebug.switchChapter(3)">3章餐桌</button>
     <button onclick="NightSnackDebug.switchChapter(4)">4章外卖柜</button>
     <button onclick="NightSnackDebug.switchChapter(5)">5章食堂</button>
-    <span>关(1~50):</span>
-    <input id="jumpLvInput" type="number" min="1" max="50" value="10" />
+    <button onclick="NightSnackDebug.switchChapter(6)">6章烧烤</button>
+    <button onclick="NightSnackDebug.switchChapter(7)">7章夜市</button>
+    <button onclick="NightSnackDebug.switchChapter(8)">8章火锅</button>
+    <span>关(1~80):</span>
+    <input id="jumpLvInput" type="number" min="1" max="80" value="10" />
     <button onclick="NightSnackDebug.jumpLevel(Number(document.getElementById('jumpLvInput').value))">跳关</button>
     <button onclick="NightSnackDebug.startEndless()">无尽守夜</button>
     <button onclick="NightSnackDebug.unlockAllCodex()">解锁全部图鉴&50关</button>
@@ -56,6 +60,10 @@
     <button onclick="NightSnackDebug.addGold(500)">+500金币</button>
     <button onclick="NightSnackDebug.triggerWokHei()">满锅气</button>
     <button onclick="NightSnackDebug.toggleCapsule()">模拟真机胶囊</button>
+    <button onclick="NightSnackDebug.togglePerfHud()">FPS监控</button>
+    <button onclick="NightSnackDebug.setDevicePreview('default')">9:16</button>
+    <button onclick="NightSnackDebug.setDevicePreview('tall')">20:9全面屏</button>
+    <button onclick="NightSnackDebug.setDevicePreview('ipad')">iPad</button>
     <button onclick="NightSnackDebug.resetSave()">清档</button>
     <button onclick="document.getElementById('debugBar').style.display='none'">隐藏</button>
   </div>
@@ -68,6 +76,7 @@
   <script src="js/platform.js"></script>
   <script src="js/analytics.js"></script>
   <script src="js/storage.js"></script>
+  <script src="js/cloud_sync.js"></script>
   <script src="js/assets.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/ad_ids.js"></script>
@@ -78,10 +87,32 @@
   <script src="js/main.js"></script>
   <script>
     (function bootNightSnack() {
+      function showFallback(reason) {
+        var frame = document.querySelector('.phone-frame');
+        if (!frame) return;
+        frame.innerHTML =
+          '<div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;background:linear-gradient(180deg,#3b2416 0%,#1c110a 100%);color:#fef3c7;">' +
+            '<div style="font-size:22px;font-weight:bold;color:#fbbf24;margin-bottom:12px;">别动我的夜宵 · 预览提示</div>' +
+            '<div style="font-size:14px;line-height:1.7;color:#fde68a;margin-bottom:16px;">' + (reason || '当前环境拦截了外部脚本加载，未能初始化游戏画布。') + '</div>' +
+            '<div style="font-size:13px;line-height:1.8;background:rgba(0,0,0,0.35);border:1px solid #d97706;border-radius:12px;padding:12px 16px;text-align:left;">' +
+              '1. 若在编辑器内直接预览，请打开单文件版 <b>preview_inline.html</b>。<br/>' +
+              '2. 若在桌面浏览器试玩，请双击 <b>start_preview.bat</b> 或访问本地服务 <b>http://127.0.0.1:8088/preview.html</b>。' +
+            '</div>' +
+          '</div>';
+      }
       function start() {
         if (window.__NIGHT_SNACK_BOOTED__) return;
-        window.__NIGHT_SNACK_BOOTED__ = true;
-        NightSnack.App.bootstrap(document.getElementById('gameCanvas'));
+        if (!window.NightSnack || !window.NightSnack.App) {
+          showFallback('未能加载游戏脚本模块 (js/*.js)。');
+          return;
+        }
+        try {
+          window.__NIGHT_SNACK_BOOTED__ = true;
+          window.NightSnack.App.bootstrap(document.getElementById('gameCanvas'));
+        } catch (err) {
+          window.__NIGHT_SNACK_BOOTED__ = false;
+          showFallback('启动异常：' + (err && err.message ? err.message : String(err)));
+        }
       }
       if (document.readyState === 'loading') {
         window.addEventListener('DOMContentLoaded', start);

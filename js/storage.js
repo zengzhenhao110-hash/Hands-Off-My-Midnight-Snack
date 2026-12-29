@@ -9,6 +9,8 @@
   'use strict';
 
   var STORAGE_KEY = 'night_snack_save_v2';
+  var BACKUP_KEY = 'night_snack_save_v2_bak';
+  var SCHEMA_VERSION = 3;
   var _memoryStore = {};
   var _useMemoryOnly = false;
 
@@ -36,8 +38,15 @@
     return new Date().toISOString().slice(0, 10);
   }
 
+  function genSaveId() {
+    return 'ns_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+  }
+
   function defaultData() {
     return {
+      schemaVersion: SCHEMA_VERSION,
+      saveId: genSaveId(),
+      updatedAt: Date.now(),
       unlockedLevel: 1,
       levelStars: {},
       claimedStarChests: {},
@@ -84,84 +93,119 @@
       },
       speed2xUnlocked: false,
       tutorialDone: { lv1: false, lv2: false, lv3: false },
-      settings: { music: true, sfx: true, vibration: true, quality: 'high' },
-      adStats: { day: todayStr(), totalCount: 0, dailySlots: {} },
+      settings: { music: true, sfx: true, vibration: true, quality: 'high', bgmTrack: 'auto' },
+      adStats: { day: todayStr(), totalCount: 0, fallbackCount: 0, dailySlots: {} },
       skins: { golden_burger: false },
-      privilege: { adFreeForever: false, adFreeTickets: 0 }
+      privilege: { adFreeForever: false, adFreeTickets: 0 },
+      foodStats: {},
+      levelDpsHistory: [],
+      talents: { talent_gold: 0, talent_atk: 0, talent_slot: 0 },
+      shop: { dailyFreeDate: '', adWatchMilestone: 0 },
+      foodSkins: { unlocked: {}, equipped: {}, adProgress: {} },
+      enemySkins: { unlocked: {}, equipped: {}, adProgress: {} }
     };
   }
 
-  function readRaw() {
+  function readKeyRaw(key) {
     var api = NS.Platform ? NS.Platform.getMiniGameApi() : null;
     try {
-      if (api && api.getStorageSync) return api.getStorageSync(STORAGE_KEY) || '';
+      if (api && api.getStorageSync) return api.getStorageSync(key) || '';
     } catch (e) {}
     try {
       var ls = getSafeLocalStorage();
-      if (ls) return ls.getItem(STORAGE_KEY) || '';
+      if (ls) return ls.getItem(key) || '';
     } catch (e2) {
       _useMemoryOnly = true;
     }
-    return _memoryStore[STORAGE_KEY] || '';
+    return _memoryStore[key] || '';
   }
 
-  function writeRaw(str) {
+  function writeKeyRaw(key, str) {
     var api = NS.Platform ? NS.Platform.getMiniGameApi() : null;
     try {
-      if (api && api.setStorageSync) { api.setStorageSync(STORAGE_KEY, str); return; }
+      if (api && api.setStorageSync) { api.setStorageSync(key, str); return; }
     } catch (e) {}
     try {
       var ls = getSafeLocalStorage();
-      if (ls) { ls.setItem(STORAGE_KEY, str); return; }
+      if (ls) { ls.setItem(key, str); return; }
     } catch (e2) {
       _useMemoryOnly = true;
     }
-    _memoryStore[STORAGE_KEY] = str;
+    _memoryStore[key] = str;
   }
 
   var _data = null;
 
-  function load() {
-    var def = defaultData();
-    var raw = readRaw();
-    if (!raw) {
-      _data = def;
-      return _data;
-    }
+  function hydrateSaveObj(p, def) {
+    var merged = Object.assign({}, def, p);
+    merged.schemaVersion = SCHEMA_VERSION;
+    merged.saveId = p.saveId || def.saveId;
+    merged.updatedAt = p.updatedAt || Date.now();
+    merged.levelStars = p.levelStars || {};
+    merged.claimedStarChests = p.claimedStarChests || {};
+    merged.unlockedFoods = Array.isArray(p.unlockedFoods) ? p.unlockedFoods.slice() : def.unlockedFoods;
+    merged.foodLevels = Object.assign({}, def.foodLevels, p.foodLevels || {});
+    merged.doubledRuns = p.doubledRuns || {};
+    merged.seenEnemies = Array.isArray(p.seenEnemies) ? p.seenEnemies.slice() : def.seenEnemies;
+    merged.seenBosses = Array.isArray(p.seenBosses) ? p.seenBosses.slice() : [];
+    merged.codexClaimed = p.codexClaimed || {};
+    merged.decor = Object.assign({}, def.decor, p.decor || {});
+    merged.signin = Object.assign({}, def.signin, p.signin || {});
+    merged.daily = Object.assign({}, def.daily, p.daily || {});
+    merged.achievements = Object.assign({}, def.achievements, p.achievements || {});
+    merged.achievements.stats = Object.assign({}, def.achievements.stats, (p.achievements && p.achievements.stats) || {});
+    merged.achievements.claimed = (p.achievements && p.achievements.claimed) || {};
+    merged.supplyBox = Object.assign({}, def.supplyBox, p.supplyBox || {});
+    merged.offline = Object.assign({}, def.offline, p.offline || {});
+    merged.tutorialDone = Object.assign({}, def.tutorialDone, p.tutorialDone || {});
+    merged.settings = Object.assign({}, def.settings, p.settings || {});
+    merged.adStats = Object.assign({}, def.adStats, p.adStats || {});
+    merged.adStats.fallbackCount = (p.adStats && typeof p.adStats.fallbackCount === 'number') ? p.adStats.fallbackCount : 0;
+    merged.adStats.dailySlots = (p.adStats && p.adStats.dailySlots) || {};
+    merged.skins = Object.assign({}, def.skins, p.skins || {});
+    merged.privilege = Object.assign({}, def.privilege, p.privilege || {});
+    merged.foodStats = Object.assign({}, def.foodStats, p.foodStats || {});
+    merged.levelDpsHistory = Array.isArray(p.levelDpsHistory) ? p.levelDpsHistory.slice(0, 20) : [];
+    merged.talents = Object.assign({}, def.talents, p.talents || {});
+    merged.shop = Object.assign({}, def.shop, p.shop || {});
+    merged.foodSkins = Object.assign({}, def.foodSkins, p.foodSkins || {});
+    merged.foodSkins.unlocked = Object.assign({}, (p.foodSkins && p.foodSkins.unlocked) || {});
+    merged.foodSkins.equipped = Object.assign({}, (p.foodSkins && p.foodSkins.equipped) || {});
+    merged.foodSkins.adProgress = Object.assign({}, (p.foodSkins && p.foodSkins.adProgress) || {});
+    merged.enemySkins = Object.assign({}, def.enemySkins, p.enemySkins || {});
+    merged.enemySkins.unlocked = Object.assign({}, (p.enemySkins && p.enemySkins.unlocked) || {});
+    merged.enemySkins.equipped = Object.assign({}, (p.enemySkins && p.enemySkins.equipped) || {});
+    merged.enemySkins.adProgress = Object.assign({}, (p.enemySkins && p.enemySkins.adProgress) || {});
+    return merged;
+  }
+
+  function tryParseRaw(raw, def) {
+    if (!raw) return null;
     try {
       var p = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      _data = Object.assign(def, p);
-      _data.levelStars = p.levelStars || {};
-      _data.claimedStarChests = p.claimedStarChests || {};
-      _data.unlockedFoods = p.unlockedFoods || def.unlockedFoods;
-      _data.foodLevels = Object.assign(def.foodLevels, p.foodLevels || {});
-      _data.doubledRuns = p.doubledRuns || {};
-      _data.seenEnemies = p.seenEnemies || def.seenEnemies;
-      _data.seenBosses = p.seenBosses || [];
-      _data.codexClaimed = p.codexClaimed || {};
-      _data.decor = Object.assign(def.decor, p.decor || {});
-      _data.signin = Object.assign(def.signin, p.signin || {});
-      _data.daily = Object.assign(def.daily, p.daily || {});
-      _data.achievements = Object.assign(def.achievements, p.achievements || {});
-      _data.achievements.stats = Object.assign(def.achievements.stats, (p.achievements && p.achievements.stats) || {});
-      _data.achievements.claimed = (p.achievements && p.achievements.claimed) || {};
-      _data.supplyBox = Object.assign(def.supplyBox, p.supplyBox || {});
-      _data.offline = Object.assign(def.offline, p.offline || {});
-      _data.tutorialDone = Object.assign(def.tutorialDone, p.tutorialDone || {});
-      _data.settings = Object.assign(def.settings, p.settings || {});
-      _data.adStats = Object.assign(def.adStats, p.adStats || {});
-      _data.adStats.dailySlots = (p.adStats && p.adStats.dailySlots) || {};
-      _data.skins = Object.assign(def.skins, p.skins || {});
-      _data.privilege = Object.assign(def.privilege, p.privilege || {});
+      if (!p || typeof p !== 'object') return null;
+      return hydrateSaveObj(p, def);
     } catch (e) {
-      _data = def;
+      return null;
     }
+  }
+
+  function load() {
+    var def = defaultData();
+    var parsed = tryParseRaw(readKeyRaw(STORAGE_KEY), def);
+    if (!parsed) {
+      parsed = tryParseRaw(readKeyRaw(BACKUP_KEY), def);
+    }
+    _data = parsed || def;
     var today = todayStr();
     if (_data.daily.date !== today) {
       _data.daily = { date: today, completed: false, retriesUsed: 0, bestTime: 0 };
     }
     if (_data.supplyBox.day !== today) {
       _data.supplyBox = { day: today, used: 0 };
+    }
+    if (_data.adStats.day !== today) {
+      _data.adStats = { day: today, totalCount: 0, fallbackCount: 0, dailySlots: {} };
     }
     return _data;
   }
@@ -171,10 +215,117 @@
     return _data;
   }
 
-  function save() {
+  function save(opts) {
     if (!_data) load();
-    writeRaw(JSON.stringify(_data));
+    _data.schemaVersion = SCHEMA_VERSION;
+    _data.updatedAt = Date.now();
+    var json = JSON.stringify(_data);
+    writeKeyRaw(STORAGE_KEY, json);
+    writeKeyRaw(BACKUP_KEY, json);
+    if ((!opts || !opts.skipCloudSync) && NS.CloudSync && typeof NS.CloudSync.scheduleUpload === 'function') {
+      NS.CloudSync.scheduleUpload((opts && opts.reason) || 'save');
+    }
     return _data;
+  }
+
+  function exportSnapshot() {
+    return JSON.parse(JSON.stringify(get()));
+  }
+
+  function unionArray(arrA, arrB) {
+    var out = Array.isArray(arrA) ? arrA.slice() : [];
+    if (Array.isArray(arrB)) {
+      for (var i = 0; i < arrB.length; i++) {
+        if (out.indexOf(arrB[i]) === -1) out.push(arrB[i]);
+      }
+    }
+    return out;
+  }
+
+  function unionBoolMap(mapA, mapB) {
+    var out = Object.assign({}, mapA || {});
+    if (mapB && typeof mapB === 'object') {
+      Object.keys(mapB).forEach(function (k) {
+        if (mapB[k]) out[k] = true;
+      });
+    }
+    return out;
+  }
+
+  function maxNumMap(mapA, mapB) {
+    var out = Object.assign({}, mapA || {});
+    if (mapB && typeof mapB === 'object') {
+      Object.keys(mapB).forEach(function (k) {
+        var v = Number(mapB[k] || 0);
+        if (v > (Number(out[k]) || 0)) out[k] = v;
+      });
+    }
+    return out;
+  }
+
+  function mergeRemoteSave(remote) {
+    if (!remote || typeof remote !== 'object') return { merged: false, changed: false };
+    var local = get();
+    var r = hydrateSaveObj(remote, defaultData());
+    var beforeJson = JSON.stringify(local);
+
+    local.unlockedLevel = Math.max(local.unlockedLevel || 1, r.unlockedLevel || 1);
+    local.levelStars = maxNumMap(local.levelStars, r.levelStars);
+    local.claimedStarChests = unionBoolMap(local.claimedStarChests, r.claimedStarChests);
+    local.endlessBestWave = Math.max(local.endlessBestWave || 0, r.endlessBestWave || 0);
+    local.speed2xUnlocked = Boolean(local.speed2xUnlocked || r.speed2xUnlocked);
+
+    local.unlockedFoods = unionArray(local.unlockedFoods, r.unlockedFoods);
+    local.seenEnemies = unionArray(local.seenEnemies, r.seenEnemies);
+    local.seenBosses = unionArray(local.seenBosses, r.seenBosses);
+    local.foodLevels = maxNumMap(local.foodLevels, r.foodLevels);
+    local.decor = maxNumMap(local.decor, r.decor);
+    local.codexClaimed = unionBoolMap(local.codexClaimed, r.codexClaimed);
+    local.doubledRuns = unionBoolMap(local.doubledRuns, r.doubledRuns);
+    local.tutorialDone = unionBoolMap(local.tutorialDone, r.tutorialDone);
+    local.skins = unionBoolMap(local.skins, r.skins);
+    local.talents = maxNumMap(local.talents, r.talents);
+    if (r.foodStats && typeof r.foodStats === 'object') {
+      if (!local.foodStats) local.foodStats = {};
+      Object.keys(r.foodStats).forEach(function (fid) {
+        var rf = r.foodStats[fid] || {};
+        var lf = local.foodStats[fid] || { totalDmg: 0, bestBattleDmg: 0, lastBattleDmg: 0, kills: 0, highestLv: 1 };
+        local.foodStats[fid] = {
+          totalDmg: Math.max(lf.totalDmg || 0, rf.totalDmg || 0),
+          bestBattleDmg: Math.max(lf.bestBattleDmg || 0, rf.bestBattleDmg || 0),
+          lastBattleDmg: (rNewer ? rf.lastBattleDmg : lf.lastBattleDmg) || 0,
+          kills: Math.max(lf.kills || 0, rf.kills || 0),
+          highestLv: Math.max(lf.highestLv || 1, rf.highestLv || 1)
+        };
+      });
+    }
+
+    local.achievements.stats = maxNumMap(local.achievements.stats, r.achievements.stats);
+    local.achievements.claimed = unionBoolMap(local.achievements.claimed, r.achievements.claimed);
+    if (!local.achievements.equippedTitle && r.achievements.equippedTitle) {
+      local.achievements.equippedTitle = r.achievements.equippedTitle;
+    }
+
+    if ((r.signin.daysClaimed || 0) > (local.signin.daysClaimed || 0)) {
+      local.signin.daysClaimed = r.signin.daysClaimed;
+    }
+    if (r.signin.lastClaimDate && (!local.signin.lastClaimDate || r.signin.lastClaimDate > local.signin.lastClaimDate)) {
+      local.signin.lastClaimDate = r.signin.lastClaimDate;
+    }
+
+    var rNewer = (r.updatedAt || 0) > (local.updatedAt || 0);
+    if (rNewer) {
+      local.totalCoins = r.totalCoins;
+      local.totalIngredients = r.totalIngredients;
+      local.summonTickets = r.summonTickets;
+      local.skinShards = r.skinShards;
+      local.privilege = Object.assign({}, local.privilege, r.privilege);
+      local.settings = Object.assign({}, local.settings, r.settings);
+    }
+
+    var changed = JSON.stringify(local) !== beforeJson;
+    if (changed) save({ skipCloudSync: true });
+    return { merged: true, changed: changed };
   }
 
   function reset() {
@@ -327,7 +478,7 @@
     var d = get();
     var prevStars = d.levelStars[levelId] || 0;
     if (stars > prevStars) d.levelStars[levelId] = stars;
-    if (levelId >= d.unlockedLevel && levelId < 50) d.unlockedLevel = levelId + 1;
+    if (levelId >= d.unlockedLevel && levelId < 80) d.unlockedLevel = levelId + 1;
     d.totalCoins += coins || 0;
     d.totalIngredients += ingredients || 0;
     if (levelId >= 3) d.speed2xUnlocked = true;
@@ -342,6 +493,16 @@
         if (d.unlockedFoods.indexOf(fid) === -1) d.unlockedFoods.push(fid);
       });
     }
+    if (levelId >= 30) {
+      ['food_13', 'food_14', 'food_15'].forEach(function (fid) {
+        if (d.unlockedFoods.indexOf(fid) === -1) d.unlockedFoods.push(fid);
+      });
+    }
+    if (levelId >= 40) {
+      ['food_16', 'food_17', 'food_18'].forEach(function (fid) {
+        if (d.unlockedFoods.indexOf(fid) === -1) d.unlockedFoods.push(fid);
+      });
+    }
     d.offline.lastActiveTs = Date.now();
     save();
     return d;
@@ -349,14 +510,14 @@
 
   function unlockAllForDebug() {
     var d = get();
-    d.unlockedLevel = 50;
+    d.unlockedLevel = 80;
     d.speed2xUnlocked = true;
     d.totalCoins = Math.max(d.totalCoins, 2000);
     d.totalIngredients = Math.max(d.totalIngredients, 120);
     d.unlockedFoods = Object.keys(NS.Config.FOODS);
     d.seenEnemies = NS.Config.ENEMY_CODEX_KEYS.slice();
     d.seenBosses = NS.Config.BOSS_CODEX_KEYS.slice();
-    for (var lv = 1; lv <= 50; lv++) {
+    for (var lv = 1; lv <= 80; lv++) {
       if (!d.levelStars[lv]) d.levelStars[lv] = 3;
     }
     save();
@@ -416,13 +577,16 @@
       }
     }
 
+    var shop = !d.shop || d.shop.dailyFreeDate !== today;
+
     return {
       signin: signin,
       supplyBox: supplyBox,
       codex: codex,
       achieve: achieve,
       decor: decor,
-      starChest: starChest
+      starChest: starChest,
+      shop: shop
     };
   }
 
@@ -530,11 +694,461 @@
     save();
   }
 
+  function recordBattleFoodStats(damageByFood, killsByFood, highestLvByFood) {
+    var d = get();
+    if (!d.foodStats) d.foodStats = {};
+    Object.keys(d.foodStats).forEach(function (k) {
+      if (d.foodStats[k]) d.foodStats[k].lastBattleDmg = 0;
+    });
+    var dmgMap = damageByFood || {};
+    var killMap = killsByFood || {};
+    var lvMap = highestLvByFood || {};
+    var seen = {};
+    Object.keys(dmgMap).forEach(function (k) { seen[k] = true; });
+    Object.keys(killMap).forEach(function (k) { seen[k] = true; });
+    Object.keys(lvMap).forEach(function (k) { seen[k] = true; });
+    Object.keys(seen).forEach(function (fid) {
+      if (!NS.Config || !NS.Config.FOODS || !NS.Config.FOODS[fid]) return;
+      var cur = d.foodStats[fid] || { totalDmg: 0, bestBattleDmg: 0, lastBattleDmg: 0, kills: 0, highestLv: 1 };
+      var dmg = Math.max(0, Math.round(dmgMap[fid] || 0));
+      var kl = Math.max(0, Math.round(killMap[fid] || 0));
+      var hLv = Math.max(1, Math.min(5, lvMap[fid] || 1));
+      cur.totalDmg = (cur.totalDmg || 0) + dmg;
+      cur.lastBattleDmg = dmg;
+      if (dmg > (cur.bestBattleDmg || 0)) cur.bestBattleDmg = dmg;
+      cur.kills = (cur.kills || 0) + kl;
+      if (hLv > (cur.highestLv || 1)) cur.highestLv = hLv;
+      d.foodStats[fid] = cur;
+    });
+    save({ reason: 'food_stats' });
+    return d.foodStats;
+  }
+
+  function getTopDpsFoods(limit) {
+    var d = get();
+    var lim = Math.max(1, limit || 3);
+    var stats = d.foodStats || {};
+    var pool = (d.unlockedFoods && d.unlockedFoods.length) ? d.unlockedFoods.slice() : ['food_01', 'food_02', 'food_03'];
+    Object.keys(stats).forEach(function (fid) {
+      if (stats[fid] && stats[fid].totalDmg > 0 && pool.indexOf(fid) === -1) pool.push(fid);
+    });
+    var hasAnyDmg = false;
+    for (var i = 0; i < pool.length; i++) {
+      if (stats[pool[i]] && stats[pool[i]].totalDmg > 0) { hasAnyDmg = true; break; }
+    }
+    if (!hasAnyDmg) {
+      return ['food_01', 'food_02', 'food_03'].slice(0, lim);
+    }
+    pool.sort(function (a, b) {
+      var da = (stats[a] && stats[a].totalDmg) || 0;
+      var db = (stats[b] && stats[b].totalDmg) || 0;
+      if (db !== da) return db - da;
+      var defOrder = { food_01: 1, food_02: 2, food_03: 3 };
+      return (defOrder[a] || 99) - (defOrder[b] || 99);
+    });
+    var defaults = ['food_01', 'food_02', 'food_03'];
+    for (var j = 0; j < defaults.length && pool.length < lim; j++) {
+      if (pool.indexOf(defaults[j]) === -1) pool.push(defaults[j]);
+    }
+    return pool.slice(0, lim);
+  }
+
+  function getFoodDpsRanking(mode) {
+    var d = get();
+    var stats = d.foodStats || {};
+    var foods = (NS.Config && NS.Config.FOODS) ? NS.Config.FOODS : {};
+    var list = [];
+    var isLast = mode === 'last';
+    Object.keys(foods).forEach(function (fid) {
+      var st = stats[fid];
+      if (!st) return;
+      var dmg = isLast ? (st.lastBattleDmg || 0) : (st.totalDmg || 0);
+      if (dmg <= 0) return;
+      list.push({
+        foodId: fid,
+        name: foods[fid].name,
+        shortName: foods[fid].shortName,
+        dmg: dmg,
+        totalDmg: st.totalDmg || 0,
+        bestBattleDmg: st.bestBattleDmg || 0,
+        lastBattleDmg: st.lastBattleDmg || 0,
+        kills: st.kills || 0,
+        highestLv: st.highestLv || 1
+      });
+    });
+    list.sort(function (a, b) { return b.dmg - a.dmg; });
+    var topDmg = list.length > 0 ? Math.max(1, list[0].dmg) : 1;
+    for (var i = 0; i < list.length; i++) {
+      list[i].ratio = list[i].dmg / topDmg;
+    }
+    return list.slice(0, 8);
+  }
+
+  function getTalentLevel(id) {
+    var d = get();
+    return (d.talents && d.talents[id]) || 0;
+  }
+
+  function getTalentBonuses() {
+    var gLv = getTalentLevel('talent_gold');
+    var aLv = getTalentLevel('talent_atk');
+    var sLv = getTalentLevel('talent_slot');
+    return {
+      startGold: gLv * 20,
+      atkBonus: Number((aLv * 0.04).toFixed(4)),
+      extraSlots: sLv
+    };
+  }
+
+  function upgradeTalent(id) {
+    var d = get();
+    var list = (NS.Config && NS.Config.CHEF_TALENTS) || [];
+    var item = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) { item = list[i]; break; }
+    }
+    if (!item) return { ok: false, reason: 'NOT_FOUND' };
+    if (!d.talents) d.talents = { talent_gold: 0, talent_atk: 0, talent_slot: 0 };
+    var cur = d.talents[id] || 0;
+    if (cur >= item.maxLv) return { ok: false, reason: 'MAX_LEVEL' };
+    var cost = item.baseCost + cur * item.stepCost;
+    if ((d.totalCoins || 0) < cost) return { ok: false, reason: 'NO_COINS', need: cost - (d.totalCoins || 0), cost: cost };
+    d.totalCoins -= cost;
+    d.talents[id] = cur + 1;
+    save({ reason: 'talent_upgrade' });
+    return { ok: true, level: cur + 1, cost: cost, item: item };
+  }
+
+  function claimShopDailyFree() {
+    var d = get();
+    if (!d.shop) d.shop = { dailyFreeDate: '', adWatchMilestone: 0 };
+    var today = todayStr();
+    if (d.shop.dailyFreeDate === today) return { ok: false, reason: 'CLAIMED_TODAY' };
+    d.shop.dailyFreeDate = today;
+    d.totalCoins += 100;
+    d.totalIngredients += 3;
+    save({ reason: 'shop_daily' });
+    return { ok: true, coins: 100, ingredients: 3 };
+  }
+
+  function recordAdWatchProgress() {
+    var d = get();
+    if (!d.shop) d.shop = { dailyFreeDate: '', adWatchMilestone: 0 };
+    if (!d.privilege) d.privilege = { adFreeForever: false, adFreeTickets: 0 };
+    d.shop.adWatchMilestone = (d.shop.adWatchMilestone || 0) + 1;
+    var granted = false;
+    if (d.shop.adWatchMilestone >= 5) {
+      d.shop.adWatchMilestone -= 5;
+      d.privilege.adFreeTickets = (d.privilege.adFreeTickets || 0) + 1;
+      granted = true;
+    }
+    save({ reason: 'ad_milestone' });
+    return { progress: d.shop.adWatchMilestone, grantedTicket: granted, tickets: d.privilege.adFreeTickets };
+  }
+
+  function exchangeSkinShards() {
+    var d = get();
+    if (!d.skins) d.skins = { golden_burger: false };
+    if (d.skins.golden_burger) return { ok: false, reason: 'ALREADY_OWNED' };
+    if ((d.skinShards || 0) < 20) return { ok: false, reason: 'NO_SHARDS', need: 20 - (d.skinShards || 0) };
+    d.skinShards -= 20;
+    d.skins.golden_burger = true;
+    save({ reason: 'skin_exchange' });
+    return { ok: true };
+  }
+
+  function recordLevelDpsEntry(summary) {
+    if (!summary) return [];
+    var d = get();
+    if (!Array.isArray(d.levelDpsHistory)) d.levelDpsHistory = [];
+    var dmgMap = summary.damageByFood || {};
+    var totalDmg = 0;
+    Object.keys(dmgMap).forEach(function (k) { totalDmg += Math.max(0, Math.round(dmgMap[k] || 0)); });
+    var bd = Array.isArray(summary.dpsBreakdown) ? summary.dpsBreakdown : [];
+    var mvpId = summary.mvpFoodId || (bd[0] && bd[0].foodId) || 'food_01';
+    var mvpCfg = (NS.Config && NS.Config.FOODS && NS.Config.FOODS[mvpId]) || { name: '汉堡队长' };
+    var mvpDmg = (bd[0] && bd[0].dmg) || Math.round(dmgMap[mvpId] || 0);
+    var lvTitle = summary.mode === 'endless'
+      ? ('无尽第' + (summary.waveReached || 1) + '波')
+      : (summary.mode === 'daily' ? '今日菜单' : ('第' + (summary.levelId || 1) + '关'));
+    d.levelDpsHistory.unshift({
+      levelId: summary.levelId || 1,
+      mode: summary.mode || 'campaign',
+      title: lvTitle,
+      totalDmg: totalDmg,
+      mvpId: mvpId,
+      mvpName: mvpCfg.name,
+      mvpDmg: mvpDmg,
+      breakdown: bd.slice(0, 3),
+      win: Boolean(summary.win),
+      ts: Date.now()
+    });
+    if (d.levelDpsHistory.length > 20) d.levelDpsHistory.length = 20;
+    save({ reason: 'level_dps' });
+    return d.levelDpsHistory;
+  }
+
+  function recordBattleStats(summary) {
+    if (!summary) return null;
+    recordBattleFoodStats(summary.damageByFood, summary.killsByFood, summary.highestLvByFood);
+    return recordLevelDpsEntry(summary);
+  }
+
+  function getLevelDpsHistory() {
+    var d = get();
+    return Array.isArray(d.levelDpsHistory) ? d.levelDpsHistory.slice() : [];
+  }
+
+  function _skinBucket(kind) {
+    var d = get();
+    var isEnemy = kind === 'enemy' || kind === 'enemies' || kind === 'bosses';
+    var key = isEnemy ? 'enemySkins' : 'foodSkins';
+    if (!d[key]) d[key] = { unlocked: {}, equipped: {}, adProgress: {} };
+    if (!d[key].unlocked) d[key].unlocked = {};
+    if (!d[key].equipped) d[key].equipped = {};
+    if (!d[key].adProgress) d[key].adProgress = {};
+    return { bucket: d[key], isEnemy: isEnemy };
+  }
+
+  function _skinTheme(isEnemy, skinId) {
+    var cfg = NS.Config;
+    if (!cfg) return null;
+    var map = isEnemy ? cfg.ENEMY_SKIN_THEME_MAP : cfg.FOOD_SKIN_THEME_MAP;
+    return (map && map[skinId]) || null;
+  }
+
+  function isFoodSkinUnlocked(foodId, skinId) {
+    if (!skinId || skinId === 'default') return true;
+    var b = _skinBucket('food').bucket;
+    return Boolean(b.unlocked[foodId + ':' + skinId]);
+  }
+
+  function isEnemySkinUnlocked(enemyId, skinId) {
+    if (!skinId || skinId === 'default') return true;
+    var b = _skinBucket('enemy').bucket;
+    return Boolean(b.unlocked[enemyId + ':' + skinId]);
+  }
+
+  function getEquippedFoodSkin(foodId) {
+    var b = _skinBucket('food').bucket;
+    var sk = b.equipped[foodId] || 'default';
+    return isFoodSkinUnlocked(foodId, sk) ? sk : 'default';
+  }
+
+  function getEquippedEnemySkin(enemyId) {
+    var b = _skinBucket('enemy').bucket;
+    var sk = b.equipped[enemyId] || 'default';
+    return isEnemySkinUnlocked(enemyId, sk) ? sk : 'default';
+  }
+
+  function getSkinAdProgress(kind, entityId, skinId) {
+    var info = _skinBucket(kind);
+    return info.bucket.adProgress[entityId + ':' + skinId] || 0;
+  }
+
+  function equipFoodSkin(foodId, skinId) {
+    var sk = skinId || 'default';
+    if (!isFoodSkinUnlocked(foodId, sk)) return { ok: false, reason: 'locked' };
+    var b = _skinBucket('food').bucket;
+    b.equipped[foodId] = sk;
+    save({ reason: 'equip_food_skin' });
+    return { ok: true, skinId: sk };
+  }
+
+  function equipEnemySkin(enemyId, skinId) {
+    var sk = skinId || 'default';
+    if (!isEnemySkinUnlocked(enemyId, sk)) return { ok: false, reason: 'locked' };
+    var b = _skinBucket('enemy').bucket;
+    b.equipped[enemyId] = sk;
+    save({ reason: 'equip_enemy_skin' });
+    return { ok: true, skinId: sk };
+  }
+
+  function advanceSkinAdUnlock(kind, entityId, skinId) {
+    var info = _skinBucket(kind);
+    var theme = _skinTheme(info.isEnemy, skinId);
+    if (!theme || skinId === 'default') return { ok: false, reason: 'invalid_skin' };
+    var k = entityId + ':' + skinId;
+    if (info.bucket.unlocked[k]) {
+      info.bucket.equipped[entityId] = skinId;
+      save({ reason: 'skin_ad_already' });
+      return { ok: true, progress: theme.adCost, target: theme.adCost, unlocked: true };
+    }
+    var cur = (info.bucket.adProgress[k] || 0) + 1;
+    info.bucket.adProgress[k] = cur;
+    var unlocked = cur >= theme.adCost;
+    if (unlocked) {
+      info.bucket.unlocked[k] = true;
+      info.bucket.equipped[entityId] = skinId;
+    }
+    save({ reason: 'skin_ad_progress' });
+    return { ok: true, progress: cur, target: theme.adCost, unlocked: unlocked };
+  }
+
+  function buySkinWithShards(kind, entityId, skinId) {
+    var d = get();
+    var info = _skinBucket(kind);
+    var theme = _skinTheme(info.isEnemy, skinId);
+    if (!theme || skinId === 'default') return { ok: false, reason: 'invalid_skin' };
+    var k = entityId + ':' + skinId;
+    if (info.bucket.unlocked[k]) {
+      info.bucket.equipped[entityId] = skinId;
+      save({ reason: 'skin_equip' });
+      return { ok: true, already: true };
+    }
+    var cost = theme.shardCost || 5;
+    if ((d.skinShards || 0) < cost) return { ok: false, reason: 'no_shards', need: cost };
+    d.skinShards -= cost;
+    info.bucket.unlocked[k] = true;
+    info.bucket.equipped[entityId] = skinId;
+    save({ reason: 'skin_shard_unlock' });
+    return { ok: true, shardsLeft: d.skinShards };
+  }
+
+  function unlockSkinByIap(kind, entityId, skinId) {
+    var cfg = NS.Config;
+    if (!cfg || !cfg.MonetizationConfig || cfg.MonetizationConfig.ENABLE_IAP !== true) {
+      return { ok: false, reason: 'iap_disabled' };
+    }
+    var info = _skinBucket(kind);
+    var theme = _skinTheme(info.isEnemy, skinId);
+    if (!theme || skinId === 'default') return { ok: false, reason: 'invalid_skin' };
+    info.bucket.unlocked[entityId + ':' + skinId] = true;
+    info.bucket.equipped[entityId] = skinId;
+    save({ reason: 'skin_iap_unlock' });
+    return { ok: true };
+  }
+
+  function getEnemyRosterKeys() {
+    var cfg = NS.Config;
+    if (!cfg) return [];
+    var seen = {};
+    var out = [];
+    var list = (cfg.ENEMY_CODEX_KEYS || []).concat(cfg.BOSS_CODEX_KEYS || []);
+    for (var i = 0; i < list.length; i++) {
+      if (!seen[list[i]]) {
+        seen[list[i]] = true;
+        out.push(list[i]);
+      }
+    }
+    return out;
+  }
+
+  function getNextZeigarnikGoal(saveArg) {
+    var d = saveArg || get();
+    var cfg = NS.Config || {};
+    var stars = 0;
+    var starMap = d.levelStars || {};
+    Object.keys(starMap).forEach(function (k) { stars += starMap[k] || 0; });
+
+    var candidates = [];
+    var chests = cfg.STAR_CHESTS || [];
+    for (var i = 0; i < chests.length; i++) {
+      var ch = chests[i];
+      if (!d.claimedStarChests || !d.claimedStarChests[ch.id]) {
+        var r1 = Math.min(1, stars / Math.max(1, ch.stars));
+        var rem1 = Math.max(0, ch.stars - stars);
+        candidates.push({
+          id: 'chest_' + ch.id,
+          label: rem1 === 0 ? ('已达标！可领' + ch.label + ' (100%)') : ('差 ' + rem1 + '★ 领' + ch.label + ' (' + Math.round(r1 * 100) + '%)'),
+          cur: stars,
+          target: ch.stars,
+          remain: rem1,
+          ratio: r1,
+          isHot: r1 >= 0.80,
+          theme: 'star'
+        });
+        break;
+      }
+    }
+
+    var adCur = (d.shop && d.shop.adWatchMilestone) || 0;
+    var r2 = Math.min(1, adCur / 5);
+    var rem2 = Math.max(0, 5 - adCur);
+    candidates.push({
+      id: 'ad_ticket',
+      label: rem2 === 0 ? '即将领取免广快通券！(100%)' : ('差 ' + rem2 + ' 次激励视频领免广券 (' + Math.round(r2 * 100) + '%)'),
+      cur: adCur,
+      target: 5,
+      remain: rem2,
+      ratio: r2,
+      isHot: r2 >= 0.80,
+      theme: 'gold'
+    });
+
+    var unlocked = d.unlockedFoods || ['food_01'];
+    var mainFood = unlocked[0] || 'food_01';
+    var fStats = d.foodStats || {};
+    var bestDmg = -1;
+    for (var fi = 0; fi < unlocked.length; fi++) {
+      var fid = unlocked[fi];
+      var flv = (d.foodLevels && d.foodLevels[fid]) || 1;
+      if (flv >= 10) continue;
+      var fd = (fStats[fid] && fStats[fid].totalDmg) || 0;
+      if (fd > bestDmg) { bestDmg = fd; mainFood = fid; }
+    }
+    var curLv = (d.foodLevels && d.foodLevels[mainFood]) || 1;
+    if (curLv < 10) {
+      var ingCost = curLv * 5;
+      var ingCur = d.totalIngredients || 0;
+      var r3 = Math.min(1, ingCur / Math.max(1, ingCost));
+      var rem3 = Math.max(0, ingCost - ingCur);
+      var fName = (cfg.FOODS && cfg.FOODS[mainFood] && cfg.FOODS[mainFood].shortName) || '主力';
+      candidates.push({
+        id: 'food_up_' + mainFood,
+        label: rem3 === 0 ? (fName + '可立即升星强化！(100%)') : ('差 ' + rem3 + ' 食材升' + fName + ' (' + Math.round(r3 * 100) + '%)'),
+        cur: ingCur,
+        target: ingCost,
+        remain: rem3,
+        ratio: r3,
+        isHot: r3 >= 0.80,
+        theme: 'gold'
+      });
+    }
+
+    if (!d.skins || !d.skins.golden_burger) {
+      var shCur = d.skinShards || 0;
+      var r4 = Math.min(1, shCur / 20);
+      var rem4 = Math.max(0, 20 - shCur);
+      candidates.push({
+        id: 'golden_burger_shards',
+        label: rem4 === 0 ? '碎片已满！可兑换黄金汉堡王 (100%)' : ('差 ' + rem4 + ' 碎片换黄金汉堡王 (' + Math.round(r4 * 100) + '%)'),
+        cur: shCur,
+        target: 20,
+        remain: rem4,
+        ratio: r4,
+        isHot: r4 >= 0.80,
+        theme: 'star'
+      });
+    }
+
+    var bestNear = null;
+    var bestReady = null;
+    var bestAny = candidates[0] || { id: 'chest_star_5', label: '差 5★ 领5★礼盒 (0%)', cur: 0, target: 5, remain: 5, ratio: 0, isHot: false, theme: 'star' };
+    for (var ci = 0; ci < candidates.length; ci++) {
+      var c = candidates[ci];
+      if (c.ratio > 0 && c.ratio < 1) {
+        if (!bestNear || c.ratio > bestNear.ratio) bestNear = c;
+      } else if (c.ratio >= 1 && !bestReady) {
+        bestReady = c;
+      }
+      if (c.ratio > bestAny.ratio) bestAny = c;
+    }
+    if (bestNear && bestNear.ratio >= 0.80) return bestNear;
+    if (bestReady) return bestReady;
+    return bestNear || bestAny;
+  }
+
   return {
+    STORAGE_KEY: STORAGE_KEY,
+    BACKUP_KEY: BACKUP_KEY,
+    SCHEMA_VERSION: SCHEMA_VERSION,
     get: get,
     load: load,
     save: save,
     reset: reset,
+    exportSnapshot: exportSnapshot,
+    mergeRemoteSave: mergeRemoteSave,
     getTotalStars: getTotalStars,
     getGlobalDecorAtkBonus: getGlobalDecorAtkBonus,
     upgradeDecor: upgradeDecor,
@@ -557,6 +1171,31 @@
     upgradeFoodMeta: upgradeFoodMeta,
     isRunDoubled: isRunDoubled,
     markRunDoubled: markRunDoubled,
+    recordBattleFoodStats: recordBattleFoodStats,
+    recordLevelDpsEntry: recordLevelDpsEntry,
+    recordBattleStats: recordBattleStats,
+    getLevelDpsHistory: getLevelDpsHistory,
+    getTopDpsFoods: getTopDpsFoods,
+    getFoodDpsRanking: getFoodDpsRanking,
+    getTalentLevel: getTalentLevel,
+    getTalentBonuses: getTalentBonuses,
+    upgradeTalent: upgradeTalent,
+    claimShopDailyFree: claimShopDailyFree,
+    recordAdWatchProgress: recordAdWatchProgress,
+    exchangeSkinShards: exchangeSkinShards,
+    isFoodSkinUnlocked: isFoodSkinUnlocked,
+    isEnemySkinUnlocked: isEnemySkinUnlocked,
+    getEquippedFoodSkin: getEquippedFoodSkin,
+    getEquippedEnemySkin: getEquippedEnemySkin,
+    getSkinAdProgress: getSkinAdProgress,
+    equipFoodSkin: equipFoodSkin,
+    equipEnemySkin: equipEnemySkin,
+    advanceSkinAdUnlock: advanceSkinAdUnlock,
+    buySkinWithShards: buySkinWithShards,
+    unlockSkinWithShards: buySkinWithShards,
+    unlockSkinByIap: unlockSkinByIap,
+    getEnemyRosterKeys: getEnemyRosterKeys,
+    getNextZeigarnikGoal: getNextZeigarnikGoal,
     isMemoryFallback: isMemoryFallback
   };
 });
