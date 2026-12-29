@@ -50,7 +50,8 @@
         AD_05: 'adunit-wx-durian-placeholder',
         AD_06: 'adunit-wx-offline-placeholder',
         AD_07: 'adunit-wx-supply-placeholder',
-        AD_08: 'adunit-wx-daily-placeholder'
+        AD_08: 'adunit-wx-daily-placeholder',
+        AD_09: 'adunit-wx-lv5boost-placeholder'
       },
       douyin: {
         AD_01: 'adunit-tt-revive-placeholder',
@@ -60,7 +61,8 @@
         AD_05: 'adunit-tt-durian-placeholder',
         AD_06: 'adunit-tt-offline-placeholder',
         AD_07: 'adunit-tt-supply-placeholder',
-        AD_08: 'adunit-tt-daily-placeholder'
+        AD_08: 'adunit-tt-daily-placeholder',
+        AD_09: 'adunit-tt-lv5boost-placeholder'
       }
     },
     AD_LIMITS: {
@@ -71,18 +73,20 @@
       AD_05: 1,
       AD_06: 1,
       AD_07: 3,
-      AD_08: 1
+      AD_08: 1,
+      AD_09: 1
     },
     AD_DAILY_GLOBAL_LIMIT: 15,
     AD_META: {
       AD_01: { title: '请大厨紧急救场', desc: '恢复3份夜宵 + 全屏锅铲清怪 + 10秒攻速翻倍' },
-      AD_02: { title: '夜宵战利品翻倍', desc: '本局金币与食材奖励 × 2' },
+      AD_02: { title: '夜宵战利品翻倍', desc: '本局金币与食材翻倍（30%概率暴击3倍！）' },
       AD_03: { title: '流派菜单刷新', desc: '重新抽取 3 张强化卡' },
       AD_04: { title: '传说时刻·全员都要', desc: '本轮 3 张强化卡全部带走' },
       AD_05: { title: '限定助战·榴莲大炮', desc: '本局立刻派出 3 级榴莲大炮助战' },
       AD_06: { title: '离线厨房收益翻倍', desc: '离线产出金币 × 2' },
       AD_07: { title: '免费补给箱', desc: '领取 1 张召唤券 + 2 皮肤碎片 + 80 金币' },
-      AD_08: { title: '每日菜单重试', desc: '获得今日菜单额外挑战机会 1 次' }
+      AD_08: { title: '每日菜单重试', desc: '获得今日菜单额外挑战机会 1 次' },
+      AD_09: { title: '缺1合5星免费补位', desc: '立即空降同款4级美食凑齐满星' }
     },
     RESERVED_IAP_SKUS: [
       { id: 'privilege_adfree', tier: 'monthly', enabled: false },
@@ -98,7 +102,8 @@
       ch2_stove: 'assets/bg/ch2_stove.jpg',
       ch3_table: 'assets/bg/ch3_table.jpg',
       ch4_locker: 'assets/bg/ch4_locker.jpg',
-      ch5_izakaya: 'assets/bg/ch5_izakaya.jpg'
+      ch5_izakaya: 'assets/bg/ch5_izakaya.jpg',
+      home_kitchen: 'assets/bg/home_kitchen.jpg'
     },
     foods: {
       food_01: 'assets/foods/food_01.png',
@@ -112,7 +117,8 @@
       food_09: 'assets/foods/food_09.png',
       food_10: 'assets/foods/food_10.png',
       food_11: 'assets/foods/food_11.png',
-      food_12: 'assets/foods/food_12.png'
+      food_12: 'assets/foods/food_12.png',
+      minion_bun: 'assets/foods/minion_bun.png'
     },
     foodEvolutions: {
       food_01_lv3: 'assets/foods/food_01_lv3.png',
@@ -161,29 +167,139 @@
       boss_raccoon: 'assets/enemies/boss_raccoon.png'
     },
     ui: {
-      chef_girl: 'assets/ui/chef_girl.png',
-      wood_shelf: 'assets/ui/wood_shelf.jpg',
       bowl_base: 'assets/ui/bowl_base.png',
+      chef_girl: 'assets/ui/chef_girl.png',
+      chef_girl_happy: 'assets/ui/chef_girl_happy.png',
+      chef_girl_shock: 'assets/ui/chef_girl_shock.png',
+      chef_spatula: 'assets/ui/chef_spatula.png',
       greedy_cat: 'assets/ui/greedy_cat.png',
-      logo_title: 'assets/ui/logo_title.png'
+      icon_wokhei: 'assets/ui/icon_wokhei.png',
+      logo_title: 'assets/ui/logo_title.png',
+      star_chest: 'assets/ui/star_chest.png',
+      supply_box: 'assets/ui/supply_box.png',
+      wood_shelf: 'assets/ui/wood_shelf.jpg'
+    },
+    props: {
+      prop_milk: 'assets/props/prop_milk.png',
+      prop_egg: 'assets/props/prop_egg.png',
+      prop_pot: 'assets/props/prop_pot.png',
+      prop_bowl: 'assets/props/prop_bowl.png',
+      prop_locker: 'assets/props/prop_locker.png',
+      prop_barrel: 'assets/props/prop_barrel.png',
+      slot_ice_lock: 'assets/props/slot_ice_lock.png',
+      slot_buff_atk: 'assets/props/slot_buff_atk.png',
+      slot_buff_aspd: 'assets/props/slot_buff_aspd.png'
+    },
+    snacks: {
+      snack_burger: 'assets/snacks/snack_burger.png',
+      snack_onigiri: 'assets/snacks/snack_onigiri.png',
+      snack_fries: 'assets/snacks/snack_fries.png',
+      snack_milktea: 'assets/snacks/snack_milktea.png',
+      snack_baozi: 'assets/snacks/snack_baozi.png'
+    },
+    vfx: {
+      proj_punch_wave: 'assets/vfx/proj_punch_wave.png',
+      proj_fry_arrow: 'assets/vfx/proj_fry_arrow.png',
+      proj_boba_pearl: 'assets/vfx/proj_boba_pearl.png',
+      proj_pizza_disc: 'assets/vfx/proj_pizza_disc.png',
+      proj_sushi_slash: 'assets/vfx/proj_sushi_slash.png',
+      proj_durian_bomb: 'assets/vfx/proj_durian_bomb.png'
     }
   };
 
   var AvailableExternalAssets = {
+    "bg:ch1_fridge": "assets/bg/ch1_fridge.jpg",
+    "bg:ch2_stove": "assets/bg/ch2_stove.jpg",
+    "bg:ch3_table": "assets/bg/ch3_table.jpg",
+    "bg:ch4_locker": "assets/bg/ch4_locker.jpg",
+    "bg:ch5_izakaya": "assets/bg/ch5_izakaya.jpg",
+    "bg:home_kitchen": "assets/bg/home_kitchen.jpg",
     "foods:food_01": "assets/foods/food_01.png",
+    "foodEvolutions:food_01_lv3": "assets/foods/food_01_lv3.png",
+    "foodEvolutions:food_01_lv5": "assets/foods/food_01_lv5.png",
     "foods:food_02": "assets/foods/food_02.png",
+    "foodEvolutions:food_02_lv3": "assets/foods/food_02_lv3.png",
+    "foodEvolutions:food_02_lv5": "assets/foods/food_02_lv5.png",
     "foods:food_03": "assets/foods/food_03.png",
+    "foodEvolutions:food_03_lv3": "assets/foods/food_03_lv3.png",
+    "foodEvolutions:food_03_lv5": "assets/foods/food_03_lv5.png",
     "foods:food_04": "assets/foods/food_04.png",
+    "foodEvolutions:food_04_lv3": "assets/foods/food_04_lv3.png",
+    "foodEvolutions:food_04_lv5": "assets/foods/food_04_lv5.png",
     "foods:food_05": "assets/foods/food_05.png",
+    "foodEvolutions:food_05_lv3": "assets/foods/food_05_lv3.png",
+    "foodEvolutions:food_05_lv5": "assets/foods/food_05_lv5.png",
+    "foods:food_06": "assets/foods/food_06.png",
+    "foodEvolutions:food_06_lv3": "assets/foods/food_06_lv3.png",
+    "foodEvolutions:food_06_lv5": "assets/foods/food_06_lv5.png",
     "foods:food_07": "assets/foods/food_07.png",
+    "foodEvolutions:food_07_lv3": "assets/foods/food_07_lv3.png",
+    "foodEvolutions:food_07_lv5": "assets/foods/food_07_lv5.png",
     "foods:food_08": "assets/foods/food_08.png",
+    "foodEvolutions:food_08_lv3": "assets/foods/food_08_lv3.png",
+    "foodEvolutions:food_08_lv5": "assets/foods/food_08_lv5.png",
+    "foods:food_09": "assets/foods/food_09.png",
+    "foodEvolutions:food_09_lv3": "assets/foods/food_09_lv3.png",
+    "foodEvolutions:food_09_lv5": "assets/foods/food_09_lv5.png",
+    "foods:food_10": "assets/foods/food_10.png",
+    "foodEvolutions:food_10_lv3": "assets/foods/food_10_lv3.png",
+    "foodEvolutions:food_10_lv5": "assets/foods/food_10_lv5.png",
+    "foods:food_11": "assets/foods/food_11.png",
+    "foodEvolutions:food_11_lv3": "assets/foods/food_11_lv3.png",
+    "foodEvolutions:food_11_lv5": "assets/foods/food_11_lv5.png",
     "foods:food_12": "assets/foods/food_12.png",
+    "foodEvolutions:food_12_lv3": "assets/foods/food_12_lv3.png",
+    "foodEvolutions:food_12_lv5": "assets/foods/food_12_lv5.png",
+    "foods:minion_bun": "assets/foods/minion_bun.png",
+    "enemies:ant": "assets/enemies/ant.png",
+    "enemies:bat": "assets/enemies/bat.png",
+    "enemies:beetle": "assets/enemies/beetle.png",
+    "enemies:boss_cat": "assets/enemies/boss_cat.png",
+    "enemies:boss_cockroach": "assets/enemies/boss_cockroach.png",
+    "enemies:boss_fly": "assets/enemies/boss_fly.png",
+    "enemies:boss_raccoon": "assets/enemies/boss_raccoon.png",
+    "enemies:boss_rat": "assets/enemies/boss_rat.png",
+    "enemies:cat": "assets/enemies/cat.png",
+    "enemies:cockroach": "assets/enemies/cockroach.png",
+    "enemies:crow": "assets/enemies/crow.png",
+    "enemies:elite_rat": "assets/enemies/elite_rat.png",
     "enemies:fly": "assets/enemies/fly.png",
+    "enemies:hedgehog": "assets/enemies/hedgehog.png",
+    "enemies:mosquito": "assets/enemies/mosquito.png",
     "enemies:rat": "assets/enemies/rat.png",
+    "enemies:snail": "assets/enemies/snail.png",
+    "enemies:spider": "assets/enemies/spider.png",
     "ui:bowl_base": "assets/ui/bowl_base.png",
     "ui:chef_girl": "assets/ui/chef_girl.png",
+    "ui:chef_girl_happy": "assets/ui/chef_girl_happy.png",
+    "ui:chef_girl_shock": "assets/ui/chef_girl_shock.png",
+    "ui:chef_spatula": "assets/ui/chef_spatula.png",
+    "ui:greedy_cat": "assets/ui/greedy_cat.png",
+    "ui:icon_wokhei": "assets/ui/icon_wokhei.png",
     "ui:logo_title": "assets/ui/logo_title.png",
-    "ui:wood_shelf": "assets/ui/wood_shelf.jpg"
+    "ui:star_chest": "assets/ui/star_chest.png",
+    "ui:supply_box": "assets/ui/supply_box.png",
+    "ui:wood_shelf": "assets/ui/wood_shelf.jpg",
+    "props:prop_barrel": "assets/props/prop_barrel.png",
+    "props:prop_bowl": "assets/props/prop_bowl.png",
+    "props:prop_egg": "assets/props/prop_egg.png",
+    "props:prop_locker": "assets/props/prop_locker.png",
+    "props:prop_milk": "assets/props/prop_milk.png",
+    "props:prop_pot": "assets/props/prop_pot.png",
+    "props:slot_buff_aspd": "assets/props/slot_buff_aspd.png",
+    "props:slot_buff_atk": "assets/props/slot_buff_atk.png",
+    "props:slot_ice_lock": "assets/props/slot_ice_lock.png",
+    "snacks:snack_baozi": "assets/snacks/snack_baozi.png",
+    "snacks:snack_burger": "assets/snacks/snack_burger.png",
+    "snacks:snack_fries": "assets/snacks/snack_fries.png",
+    "snacks:snack_milktea": "assets/snacks/snack_milktea.png",
+    "snacks:snack_onigiri": "assets/snacks/snack_onigiri.png",
+    "vfx:proj_boba_pearl": "assets/vfx/proj_boba_pearl.png",
+    "vfx:proj_durian_bomb": "assets/vfx/proj_durian_bomb.png",
+    "vfx:proj_fry_arrow": "assets/vfx/proj_fry_arrow.png",
+    "vfx:proj_pizza_disc": "assets/vfx/proj_pizza_disc.png",
+    "vfx:proj_punch_wave": "assets/vfx/proj_punch_wave.png",
+    "vfx:proj_sushi_slash": "assets/vfx/proj_sushi_slash.png"
   };
 
   function gridPt(r, c) {
@@ -679,13 +795,22 @@
   ];
 
   var SIGNIN_REWARDS = [
-    { day: 1, label: '金币×120', type: 'coins', amount: 120 },
-    { day: 2, label: '召唤券×2', type: 'tickets', amount: 2 },
+    { day: 1, label: '金币×120+券×2', type: 'coins', amount: 120, tickets: 2 },
+    { day: 2, label: '寿司忍者(永久)', type: 'unlock_food', foodId: 'food_08', amount: 1 },
     { day: 3, label: '食材×12', type: 'ingredients', amount: 12 },
     { day: 4, label: '碎片×5', type: 'shards', amount: 5 },
     { day: 5, label: '金币×300', type: 'coins', amount: 300 },
     { day: 6, label: '召唤券×3', type: 'tickets', amount: 3 },
-    { day: 7, label: '蛋糕甜心外观', type: 'skin', amount: 1 }
+    { day: 7, label: '黄金汉堡王皮肤', type: 'skin', skinId: 'golden_burger', amount: 1 }
+  ];
+
+  var IAP_SKUS = [
+    { id: 'iap_first_6', title: '大厨破冰礼', priceCny: 6, limitPerAccount: 1, enabled: false },
+    { id: 'iap_adfree_forever', title: '终身免广特权卡', priceCny: 30, limitPerAccount: 1, enabled: false },
+    { id: 'iap_month_18', title: '夜宵月卡', priceCny: 18, durationDays: 30, enabled: false },
+    { id: 'iap_pass_30', title: '深夜食堂战令', priceCny: 30, durationDays: 30, enabled: false },
+    { id: 'iap_fund_68', title: '守夜成长基金', priceCny: 68, limitPerAccount: 1, enabled: false },
+    { id: 'iap_daily_1', title: '每日特惠补给', priceCny: 1, dailyLimit: 1, enabled: false }
   ];
 
   var ACHIEVEMENTS = [
@@ -754,22 +879,26 @@
   };
 
   var ROGUELIKE_POOL = [
-    { id: 'rg_spicy_team', category: 'spicy', name: '热辣浇头', desc: '全队普攻附带每秒6点灼烧（叠3层）', rarity: 'rare', isAttackBuff: true, effect: { teamBurnDps: 6 } },
-    { id: 'rg_spicy_boost', category: 'spicy', name: '特辣猛火', desc: '灼烧伤害提升 +35%，持续时间 +2秒', rarity: 'epic', isAttackBuff: true, requiresBurn: true, effect: { burnBonusPct: 0.35, burnDurationBonus: 2 } },
-    { id: 'rg_freeze_slow', category: 'freeze', name: '加冰去糖', desc: '减速效果提升 +20%，持续 +1秒', rarity: 'common', isAttackBuff: false, effect: { slowBonusPct: 0.2, slowDurationBonus: 1 } },
-    { id: 'rg_freeze_chance', category: 'freeze', name: '急冻冰镇', desc: '全队攻击有 +15% 概率冰冻敌人1秒', rarity: 'epic', isAttackBuff: false, effect: { freezeChanceBonus: 0.15 } },
-    { id: 'rg_crit_rate', category: 'crit', name: '精准点穴', desc: '全队暴击率 +10%，暴击伤害 +50%', rarity: 'rare', isAttackBuff: true, effect: { critChanceBonus: 0.1, critDmgBonus: 0.5 } },
-    { id: 'rg_crit_boss', category: 'crit', name: '大厨特训', desc: '对精英与首领伤害 +25%，暴击率 +8%', rarity: 'legendary', isAttackBuff: true, effect: { bossDmgBonus: 0.25, critChanceBonus: 0.08 } },
-    { id: 'rg_eco_discount', category: 'economy', name: '批发进货', desc: '召唤价格降低 20%，击退金币 +30%', rarity: 'rare', isAttackBuff: false, effect: { summonDiscount: 0.2, goldGainBonus: 0.3 } },
-    { id: 'rg_eco_merge', category: 'economy', name: '合家欢返利', desc: '每次合成返还 20 金币，立即 +80 金币', rarity: 'epic', isAttackBuff: false, effect: { mergeRefund: 20, instantGold: 80 } },
-    { id: 'rg_gen_atk', category: 'general', name: '加量不加价', desc: '全队攻击力 +20%', rarity: 'common', isAttackBuff: true, effect: { teamAtkBonus: 0.2 } },
-    { id: 'rg_gen_aspd', category: 'general', name: '极速出餐', desc: '全队攻击速度 +15%', rarity: 'common', isAttackBuff: true, effect: { teamAspdBonus: 0.15 } },
-    { id: 'rg_gen_spatula', category: 'general', name: '铁锅神手', desc: '大厨锅铲冷却 -30%，并立即刷新冷却', rarity: 'rare', isAttackBuff: false, effect: { spatulaCdReduce: 0.3, resetSpatula: true } },
-    { id: 'rg_gen_upgrade', category: 'general', name: '主厨特调', desc: '随机 1 名场上美食免费升 1 级（最高5级）', rarity: 'legendary', isAttackBuff: false, effect: { freeUpgradeOne: true } },
-    { id: 'rg_chili_wide', category: 'spicy', name: '烈焰加宽', desc: '辣椒火焰柱宽度 +50%，喷火时间 +1.5秒', rarity: 'epic', isAttackBuff: true, requiresFood: 'food_05', effect: { flameWidthBonus: 0.5, flameDurBonus: 1.5 } },
-    { id: 'rg_baozi_extra', category: 'general', name: '蒸笼加倍', desc: '包子肉盾每次多召唤 +1 个小笼包小弟', rarity: 'rare', isAttackBuff: false, requiresFood: 'food_04', effect: { extraMinions: 1 } },
-    { id: 'rg_milktea_laser', category: 'freeze', name: '高压奶茶光束', desc: '奶茶法师发射贯穿全列粗壮激光，伤害 +30%', rarity: 'epic', isAttackBuff: true, requiresFood: 'food_03', effect: { milkteaLaser: true, teamAtkBonus: 0.08 } },
-    { id: 'rg_pizza_giant', category: 'crit', name: '巨无霸飞盘', desc: '披萨飞盘体积 +45%，怪群弹跳次数 +3 次', rarity: 'legendary', isAttackBuff: true, requiresFood: 'food_07', effect: { pizzaSizeBonus: 0.45, pizzaBounceBonus: 3 } }
+    { id: 'rg_spicy_team', category: 'spicy', archetype: 'flame', name: '热辣浇头', desc: '全队普攻附带每秒6点灼烧（叠3层）', rarity: 'rare', isAttackBuff: true, effect: { teamBurnDps: 6 } },
+    { id: 'rg_spicy_boost', category: 'spicy', archetype: 'flame', name: '特辣猛火', desc: '灼烧伤害提升 +35%，持续时间 +2秒', rarity: 'epic', isAttackBuff: true, requiresBurn: true, effect: { burnBonusPct: 0.35, burnDurationBonus: 2 } },
+    { id: 'rg_freeze_slow', category: 'freeze', archetype: 'frost', name: '加冰去糖', desc: '减速效果提升 +20%，持续 +1秒', rarity: 'common', isAttackBuff: false, effect: { slowBonusPct: 0.2, slowDurationBonus: 1 } },
+    { id: 'rg_freeze_chance', category: 'freeze', archetype: 'frost', name: '急冻冰镇', desc: '全队攻击有 +15% 概率冰冻敌人1秒', rarity: 'epic', isAttackBuff: false, effect: { freezeChanceBonus: 0.15 } },
+    { id: 'rg_crit_rate', category: 'crit', archetype: 'crit', name: '精准点穴', desc: '全队暴击率 +10%，暴击伤害 +50%', rarity: 'rare', isAttackBuff: true, effect: { critChanceBonus: 0.1, critDmgBonus: 0.5 } },
+    { id: 'rg_crit_boss', category: 'crit', archetype: 'crit', name: '大厨特训', desc: '对精英与首领伤害 +25%，暴击率 +8%', rarity: 'legendary', isAttackBuff: true, effect: { bossDmgBonus: 0.25, critChanceBonus: 0.08 } },
+    { id: 'rg_eco_discount', category: 'economy', archetype: 'swarm', name: '批发进货', desc: '召唤价格降低 20%，击退金币 +30%', rarity: 'rare', isAttackBuff: false, effect: { summonDiscount: 0.2, goldGainBonus: 0.3 } },
+    { id: 'rg_eco_merge', category: 'economy', archetype: 'swarm', name: '合家欢返利', desc: '每次合成返还 20 金币，立即 +80 金币', rarity: 'epic', isAttackBuff: false, effect: { mergeRefund: 20, instantGold: 80 } },
+    { id: 'rg_gen_atk', category: 'general', archetype: 'flame', name: '加量不加价', desc: '全队攻击力 +20%', rarity: 'common', isAttackBuff: true, effect: { teamAtkBonus: 0.2 } },
+    { id: 'rg_gen_aspd', category: 'general', archetype: 'crit', name: '极速出餐', desc: '全队攻击速度 +15%', rarity: 'common', isAttackBuff: true, effect: { teamAspdBonus: 0.15 } },
+    { id: 'rg_gen_spatula', category: 'general', archetype: 'swarm', name: '铁锅神手', desc: '大厨锅铲冷却 -30%，并立即刷新冷却', rarity: 'rare', isAttackBuff: false, effect: { spatulaCdReduce: 0.3, resetSpatula: true } },
+    { id: 'rg_gen_upgrade', category: 'general', archetype: 'crit', name: '主厨特调', desc: '随机 1 名场上美食免费升 1 级（最高5级）', rarity: 'legendary', isAttackBuff: false, effect: { freeUpgradeOne: true } },
+    { id: 'rg_chili_wide', category: 'spicy', archetype: 'flame', name: '烈焰加宽', desc: '辣椒火焰柱宽度 +50%，喷火时间 +1.5秒', rarity: 'epic', isAttackBuff: true, requiresFood: 'food_05', effect: { flameWidthBonus: 0.5, flameDurBonus: 1.5 } },
+    { id: 'rg_baozi_extra', category: 'general', archetype: 'swarm', name: '蒸笼加倍', desc: '包子肉盾每次多召唤 +1 个小笼包小弟', rarity: 'rare', isAttackBuff: false, requiresFood: 'food_04', effect: { extraMinions: 1 } },
+    { id: 'rg_milktea_laser', category: 'freeze', archetype: 'frost', name: '高压奶茶光束', desc: '奶茶法师发射贯穿全列粗壮激光，伤害 +30%', rarity: 'epic', isAttackBuff: true, requiresFood: 'food_03', effect: { milkteaLaser: true, teamAtkBonus: 0.08 } },
+    { id: 'rg_pizza_giant', category: 'crit', archetype: 'crit', name: '巨无霸飞盘', desc: '披萨飞盘体积 +45%，怪群弹跳次数 +3 次', rarity: 'legendary', isAttackBuff: true, requiresFood: 'food_07', effect: { pizzaSizeBonus: 0.45, pizzaBounceBonus: 3 } },
+    { id: 'rg_flame_nova', category: 'spicy', archetype: 'flame', name: '烈焰爆燃', desc: '灼烧叠满3层触发范围爆燃伤害', rarity: 'legendary', isAttackBuff: true, requiresBurn: true, effect: { flameNova: true } },
+    { id: 'rg_frost_shatter', category: 'freeze', archetype: 'frost', name: '碎冰暴击', desc: '对冰冻目标暴击伤害 +100%', rarity: 'epic', isAttackBuff: true, effect: { frostShatterBonus: 1.0 } },
+    { id: 'rg_swarm_boom', category: 'general', archetype: 'swarm', name: '连环自爆', desc: '小笼包血量移速 +50%，阵亡强力眩晕击退', rarity: 'epic', isAttackBuff: false, requiresFood: 'food_04', effect: { minionBoostPct: 0.5, minionStunBonus: 0.6 } },
+    { id: 'rg_crit_execute', category: 'crit', archetype: 'crit', name: '处决一击', desc: '暴击附带目标已损生命 6% 额外伤害', rarity: 'legendary', isAttackBuff: true, effect: { critExecutePct: 0.06 } }
   ];
 
   function getFoodAtk(foodId, level) {
@@ -807,6 +936,7 @@
     getLevelConfig: getLevelConfig,
     DECOR_ITEMS: DECOR_ITEMS,
     SIGNIN_REWARDS: SIGNIN_REWARDS,
+    IAP_SKUS: IAP_SKUS,
     ACHIEVEMENTS: ACHIEVEMENTS,
     getDailyChallengeConfig: getDailyChallengeConfig,
     RARITY_STYLES: RARITY_STYLES,

@@ -30,7 +30,7 @@ function scanAndSyncAssets() {
   var avail = {};
   var foundFiles = [];
 
-  ['bg', 'foods', 'enemies', 'ui'].forEach(function (group) {
+  ['bg', 'foods', 'enemies', 'ui', 'props', 'snacks', 'vfx'].forEach(function (group) {
     var dir = path.join(ROOT, 'assets', group);
     if (!fs.existsSync(dir)) return;
     fs.readdirSync(dir).forEach(function (file) {

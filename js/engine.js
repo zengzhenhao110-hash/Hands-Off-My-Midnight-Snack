@@ -98,6 +98,9 @@
     this.maxLevelReached = 1;
     this.reviveCount = 0;
     this.trialUsed = false;
+    this.lv5BoostUsed = false;
+    this.roguelikeRound = 0;
+    this.lastBossHpPct = 0;
 
     this.wokHei = 0;
     this.wokHeiTimer = 0;
@@ -147,7 +150,12 @@
       extraMinions: 0,
       milkteaLaser: false,
       pizzaSizeBonus: 0,
-      pizzaBounceBonus: 0
+      pizzaBounceBonus: 0,
+      flameNova: false,
+      frostShatterBonus: 0,
+      minionBoostPct: 0,
+      minionStunBonus: 0,
+      critExecutePct: 0
     };
     this.teamHasteTimer = 0;
 
@@ -519,7 +527,8 @@
     if (this.buffs.mergeRefund > 0) {
       this.gold += this.buffs.mergeRefund;
       this.totalGoldEarned += this.buffs.mergeRefund;
-      this.addFloatingText(pos.x, pos.y - 78, '+' + this.buffs.mergeRefund + '金币', '#34D399', 24);
+      this.addFloatingText(pos.x, pos.y - 78, '+' + this.buffs.mergeRefund + '金币', '#34D399', 24, false, 'gold');
+      this.emit('coin');
     }
 
     this.addWokHei(15);
@@ -775,6 +784,30 @@
     return true;
   };
 
+  BattleEngine.prototype.canOfferLv5Boost = function () {
+    if (this.phase !== 'PLAYING' || this.lv5BoostUsed) return null;
+    if (this.getUnlockedEmptyCells().length === 0 || this.gold >= this.getSummonCost()) return null;
+    var units = this.getBoardUnits();
+    for (var i = 0; i < units.length; i++) {
+      if (units[i].unit.level === 4) return { foodId: units[i].unit.id };
+    }
+    return null;
+  };
+
+  BattleEngine.prototype.grantLv5Boost = function (forcedId) {
+    if (this.lv5BoostUsed) return false;
+    var offer = forcedId ? { foodId: forcedId } : this.canOfferLv5Boost();
+    if (!offer) return false;
+    var empties = this.getUnlockedEmptyCells();
+    if (empties.length === 0) return false;
+    this.lv5BoostUsed = true;
+    var cell = empties[Math.floor(this.rng() * empties.length)];
+    this._placeUnit(cell.index, offer.foodId, 4, true);
+    this.pushBanner('🌟 免费补位！同款 Lv.4 美食空降！', '#FACC15', 2.2);
+    this.recomputeSynergies(true);
+    return true;
+  };
+
   BattleEngine.prototype.reviveWithChef = function () {
     if (this.reviveCount >= 1) return false;
     this.reviveCount += 1;
@@ -821,10 +854,44 @@
       return true;
     });
     if (pool.length < 3) pool = Config.ROGUELIKE_POOL.slice();
+
+    // Round 2+ archetype affinity weight (2.5x for dominant board/picked archetype)
+    var topArchetype = null;
+    if (this.roguelikeRound >= 1) {
+      var scores = { flame: 0, frost: 0, swarm: 0, crit: 0 };
+      var archMap = {
+        food_01: 'flame', food_05: 'flame',
+        food_03: 'frost', food_06: 'frost',
+        food_04: 'swarm', food_11: 'swarm',
+        food_02: 'crit', food_07: 'crit', food_08: 'crit', food_12: 'crit'
+      };
+      for (var u = 0; u < bu.length; u++) {
+        var ar = archMap[bu[u].unit.id];
+        if (ar) scores[ar] += bu[u].unit.level;
+      }
+      for (var pc = 0; pc < this.pickedCards.length; pc++) {
+        var pa = this.pickedCards[pc].archetype;
+        if (pa && scores[pa] !== undefined) scores[pa] += 2;
+      }
+      var bestVal = 0;
+      Object.keys(scores).forEach(function (ak) {
+        if (scores[ak] > bestVal) { bestVal = scores[ak]; topArchetype = ak; }
+      });
+    }
+
     var picked = [];
     while (picked.length < 3 && pool.length > 0) {
-      var idx = Math.floor(this.rng() * pool.length);
-      picked.push(pool.splice(idx, 1)[0]);
+      var totalW = 0;
+      for (var wi = 0; wi < pool.length; wi++) {
+        totalW += (topArchetype && pool[wi].archetype === topArchetype) ? 2.5 : 1.0;
+      }
+      var roll = this.rng() * totalW;
+      var chosenIdx = 0;
+      for (var ci = 0; ci < pool.length; ci++) {
+        roll -= (topArchetype && pool[ci].archetype === topArchetype) ? 2.5 : 1.0;
+        if (roll <= 0) { chosenIdx = ci; break; }
+      }
+      picked.push(pool.splice(chosenIdx, 1)[0]);
     }
     return picked;
   };
@@ -832,7 +899,9 @@
   BattleEngine.prototype.triggerRoguelike = function () {
     if (this.phase !== 'PLAYING') return false;
     this.phase = 'ROGUELIKE';
+    this.roguelikeRound += 1;
     this.roguelikeChoices = this._drawRoguelikeCards();
+    this.emit('roguelikeOpen');
     return true;
   };
 
@@ -840,6 +909,7 @@
     if (this.phase !== 'ROGUELIKE' || this.roguelikeRefreshes >= 2) return false;
     this.roguelikeRefreshes += 1;
     this.roguelikeChoices = this._drawRoguelikeCards();
+    this.emit('roguelikeOpen');
     return true;
   };
 
@@ -874,6 +944,11 @@
     if (eff.milkteaLaser) this.buffs.milkteaLaser = true;
     if (eff.pizzaSizeBonus) this.buffs.pizzaSizeBonus += eff.pizzaSizeBonus;
     if (eff.pizzaBounceBonus) this.buffs.pizzaBounceBonus += eff.pizzaBounceBonus;
+    if (eff.flameNova) this.buffs.flameNova = true;
+    if (eff.frostShatterBonus) this.buffs.frostShatterBonus += eff.frostShatterBonus;
+    if (eff.minionBoostPct) this.buffs.minionBoostPct += eff.minionBoostPct;
+    if (eff.minionStunBonus) this.buffs.minionStunBonus += eff.minionStunBonus;
+    if (eff.critExecutePct) this.buffs.critExecutePct += eff.critExecutePct;
     if (eff.freeUpgradeOne) {
       var candidates = this.getBoardUnits().filter(function (item) { return item.unit.level < 5; });
       if (candidates.length > 0) {
@@ -885,7 +960,7 @@
         this.addFloatingText(pos.x, pos.y - 40, '免费升至Lv.' + pick.unit.level + '!', '#F59E0B', 28);
       }
     }
-    this.pickedCards.push({ id: card.id, category: card.category, name: card.name, diminished: factor < 1 });
+    this.pickedCards.push({ id: card.id, category: card.category, archetype: card.archetype || 'general', name: card.name, diminished: factor < 1 });
   };
 
   BattleEngine.prototype.pickRoguelike = function (choiceIndex) {
@@ -986,6 +1061,7 @@
       tunnelExited: false,
       hp: hp,
       maxHp: hp,
+      lagHp: hp,
       shield: shield,
       maxShield: shield,
       speed: cfg.speed * speedScale,
@@ -1014,8 +1090,10 @@
       walkPhase: this.rng() * Math.PI * 2
     };
     if (enemy.isBoss) {
+      this.lastBossHpPct = 100;
       this.triggerShake(0.35, 8);
       this.addSpeechBubble(enemy.x, enemy.y + 42, '本大王来抢夜宵啦！', 1.6);
+      this.emit('bossActive');
     }
 
     this.enemies.push(enemy);
@@ -1109,7 +1187,13 @@
     if (enemy.armorBreakTimer > 0) dmg *= 1.25;
 
     var isCrit = Boolean(opts.isCrit);
-    if (isCrit) dmg *= (2.0 + this.buffs.critDmgBonus + (this.metaCritDmgBonus || 0) + (opts.extraCritDmg || 0));
+    if (isCrit) {
+      var shatter = (enemy.freezeTimer > 0 && this.buffs.frostShatterBonus > 0) ? this.buffs.frostShatterBonus : 0;
+      dmg *= (2.0 + this.buffs.critDmgBonus + (this.metaCritDmgBonus || 0) + (opts.extraCritDmg || 0) + shatter);
+      if (this.buffs.critExecutePct > 0) {
+        dmg += Math.max(0, enemy.maxHp - enemy.hp) * this.buffs.critExecutePct;
+      }
+    }
     if (opts.meltRatio && (enemy.slowTimer > 0 || enemy.freezeTimer > 0)) dmg += rawDmg * opts.meltRatio;
 
     var finalDmg = Math.max(1, Math.round(dmg));
@@ -1125,6 +1209,20 @@
       finalDmg -= absorbed;
     }
     enemy.hp -= finalDmg;
+    if (enemy.isBoss) {
+      this.lastBossHpPct = Math.max(1, Math.round((Math.max(0, enemy.hp) / Math.max(1, enemy.maxHp)) * 100));
+    }
+
+    if (this.buffs.flameNova && enemy.burnStacks >= 3 && !opts.isNova) {
+      enemy.burnStacks = 1;
+      this.effects.push({ type: 'splash', x: enemy.x, y: enemy.y, radius: 85, timer: 0.28, maxTimer: 0.28 });
+      for (var nIdx = 0; nIdx < this.enemies.length; nIdx++) {
+        var ne = this.enemies[nIdx];
+        if (!ne._dead && ne.uid !== enemy.uid && Math.hypot(ne.x - enemy.x, ne.y - enemy.y) <= 85) {
+          this._damageEnemy(ne, rawDmg * 0.45, { isBurn: true, isNova: true });
+        }
+      }
+    }
 
     var shown = Math.max(1, Math.round(dmg));
     if (isCrit) {
@@ -1149,7 +1247,11 @@
     if (enemy._dead) return;
     enemy._dead = true;
     this.kills += 1;
-    if (enemy.isBoss) this.bossKills += 1;
+    if (enemy.isBoss) {
+      this.bossKills += 1;
+      this.lastBossHpPct = 0;
+    }
+    this.emit('coin');
 
     var goldGain = enemy.gold + (synergyGold || 0);
     goldGain = Math.round(goldGain * (1 + this.buffs.goldGainBonus));
@@ -1488,15 +1590,16 @@
           var mCount = 2 + this.buffs.extraMinions;
           for (var mi = 0; mi < mCount && this.minions.length < 12; mi++) {
             var spawnPt = bestLane ? bestLane[bestWpIdx] : { x: posB.x, y: posB.y - 36 };
+            var mHp = Math.round((45 + unit.level * 20) * (1 + this.buffs.minionBoostPct));
             this.minions.push({
               x: spawnPt.x + (mi - (mCount - 1) * 0.5) * 20,
               y: spawnPt.y + (mi % 2) * 10,
               waypoints: bestLane,
               wpIndex: Math.max(0, bestWpIdx - 1),
-              hp: 45 + unit.level * 20,
-              maxHp: 45 + unit.level * 20,
+              hp: mHp,
+              maxHp: mHp,
               atk: 6 + unit.level * 4,
-              speed: 84,
+              speed: Math.round(84 * (1 + this.buffs.minionBoostPct)),
               atkCd: 0,
               walkPhase: this.rng() * 6
             });
@@ -1690,6 +1793,8 @@
 
       if (enemy.hitFlash > 0) enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
       if (enemy.hitSquash > 0) enemy.hitSquash = Math.max(0, enemy.hitSquash - dt);
+      if (enemy.lagHp === undefined) enemy.lagHp = enemy.hp;
+      else enemy.lagHp += (enemy.hp - enemy.lagHp) * Math.min(1, dt * 6);
       if (enemy.flatTimer > 0) enemy.flatTimer = Math.max(0, enemy.flatTimer - dt);
       if (enemy.slowTimer > 0) enemy.slowTimer = Math.max(0, enemy.slowTimer - dt);
       if (enemy.freezeTimer > 0) enemy.freezeTimer = Math.max(0, enemy.freezeTimer - dt);
@@ -1909,7 +2014,7 @@
             var kbe = this.enemies[kb];
             if (!kbe._dead && Math.hypot(kbe.x - m.x, kbe.y - m.y) <= 95) {
               this._pushEnemyBackAlongPath(kbe, 90);
-              kbe.stunTimer = Math.max(kbe.stunTimer, 0.6);
+              kbe.stunTimer = Math.max(kbe.stunTimer, 0.6 + this.buffs.minionStunBonus);
               this._damageEnemy(kbe, m.atk * 1.5, {});
             }
           }

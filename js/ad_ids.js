@@ -22,7 +22,8 @@
       AD_05: 'adunit-wx-durian-placeholder',   // 试用限定「榴莲大炮」
       AD_06: 'adunit-wx-offline-placeholder',  // 离线挂机收益翻倍
       AD_07: 'adunit-wx-supply-placeholder',   // 主页免费补给箱
-      AD_08: 'adunit-wx-daily-placeholder'     // 每日菜单挑战额外重试
+      AD_08: 'adunit-wx-daily-placeholder',    // 每日菜单挑战额外重试
+      AD_09: 'adunit-wx-lv5boost-placeholder'  // 缺1合5星免费补位
     },
     douyin: {
       AD_01: 'adunit-tt-revive-placeholder',   // 请大厨复活
@@ -32,7 +33,8 @@
       AD_05: 'adunit-tt-durian-placeholder',   // 试用限定「榴莲大炮」
       AD_06: 'adunit-tt-offline-placeholder',  // 离线挂机收益翻倍
       AD_07: 'adunit-tt-supply-placeholder',   // 主页免费补给箱
-      AD_08: 'adunit-tt-daily-placeholder'     // 每日菜单挑战额外重试
+      AD_08: 'adunit-tt-daily-placeholder',    // 每日菜单挑战额外重试
+      AD_09: 'adunit-tt-lv5boost-placeholder'  // 缺1合5星免费补位
     }
   };
 });

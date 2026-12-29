@@ -15,7 +15,7 @@
   var _cooldownUntil = {};
   var _mockAd = null;
   var DAILY_SLOTS = { AD_06: true, AD_07: true, AD_08: true };
-  var SESSION_ONCE_SLOTS = { AD_01: true, AD_02: true, AD_04: true, AD_05: true };
+  var SESSION_ONCE_SLOTS = { AD_01: true, AD_02: true, AD_04: true, AD_05: true, AD_09: true };
   var STATES = {
     READY: 'READY',
     PLAYING: 'PLAYING',
@@ -124,7 +124,24 @@
       return false;
     }
 
-    if (Platform) Platform.track('ad_show', { slotId: slotId });
+    if (NS.Analytics) NS.Analytics.track('ad_trigger', { slotId: slotId });
+    else if (Platform) Platform.track('ad_show', { slotId: slotId });
+
+    // Privilege ad-free instant claim when IAP privilege is active
+    if (IAPService.isEnabled() && NS.Storage) {
+      var priv = NS.Storage.get().privilege || {};
+      if (priv.adFreeForever || priv.adFreeTickets > 0) {
+        if (!priv.adFreeForever) {
+          priv.adFreeTickets = Math.max(0, priv.adFreeTickets - 1);
+          NS.Storage.save();
+        }
+        markWatched(slotId);
+        if (NS.Audio && NS.Audio.playCoin) NS.Audio.playCoin();
+        if (NS.Analytics) NS.Analytics.track('ad_complete', { slotId: slotId, skippedByPrivilege: true });
+        onReward({ skippedByPrivilege: true });
+        return true;
+      }
+    }
 
     var api = Platform ? Platform.getMiniGameApi() : null;
     if (api && typeof api.createRewardedVideoAd === 'function') {
@@ -140,10 +157,10 @@
           if (videoAd.offClose) videoAd.offClose(closeHandler);
           if (!res || res.isEnded) {
             markWatched(slotId);
-            if (Platform) Platform.track('ad_complete', { slotId: slotId });
+            if (NS.Analytics) NS.Analytics.track('ad_complete', { slotId: slotId, skippedByPrivilege: false });
             onReward({ fallback: false });
           } else {
-            if (Platform) Platform.track('ad_close', { slotId: slotId });
+            if (NS.Analytics) NS.Analytics.track('ad_cancel', { slotId: slotId });
             onCancel('未完整观看');
           }
         };
@@ -155,6 +172,7 @@
             if (handled) return;
             handled = true;
             markWatched(slotId);
+            if (NS.Analytics) NS.Analytics.track('ad_fallback', { slotId: slotId });
             onFallback('网络开小差，大厨免费送你一次！');
             onReward({ fallback: true });
           });
@@ -162,6 +180,7 @@
         return true;
       } catch (e) {
         markWatched(slotId);
+        if (NS.Analytics) NS.Analytics.track('ad_fallback', { slotId: slotId });
         onFallback('网络开小差，大厨免费送你一次！');
         onReward({ fallback: true });
         return true;
@@ -182,11 +201,11 @@
       remaining: 3.0,
       onReward: function (info) {
         markWatched(slotId);
-        if (Platform) Platform.track('ad_complete', { slotId: slotId, mock: true });
+        if (NS.Analytics) NS.Analytics.track('ad_complete', { slotId: slotId, mock: true, skippedByPrivilege: false });
         onReward(info);
       },
       onCancel: function () {
-        if (Platform) Platform.track('ad_close', { slotId: slotId, mock: true });
+        if (NS.Analytics) NS.Analytics.track('ad_cancel', { slotId: slotId, mock: true });
         onCancel('已取消');
       }
     };
@@ -220,7 +239,7 @@
     },
     getCatalog: function () {
       if (!this.isEnabled()) return [];
-      return Config.MonetizationConfig.RESERVED_IAP_SKUS || [];
+      return Config.IAP_SKUS || Config.MonetizationConfig.RESERVED_IAP_SKUS || [];
     },
     requestReservedOrder: function () {
       if (!this.isEnabled()) return { ok: false, reason: 'IAP_DISABLED' };

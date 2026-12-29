@@ -419,6 +419,10 @@
       }
 
       if (cell.buffType) {
+        var bPropImg = NS.Assets ? NS.Assets.getImage('props', cell.buffType === 'aspd' ? 'slot_buff_aspd' : 'slot_buff_atk') : null;
+        if (bPropImg) {
+          drawImageContain(ctx, bPropImg, cx, cy, 98, 66);
+        }
         var bLabel = cell.buffType === 'aspd' ? '⚡攻速+25%' : '🔥伤害+30%';
         var bBg = cell.buffType === 'aspd' ? '#D97706' : '#DC2626';
         fillRoundRect(ctx, cx - 42, rect.y + rect.h - 24, 84, 20, 8, bBg, OUTLINE, 2);
@@ -434,7 +438,10 @@
     ctx.ellipse(cx, cy + 8, rx - 6, ry - 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    if (ch === 1) {
+    var lockImg = (ch === 1 && NS.Assets) ? NS.Assets.getImage('props', 'slot_ice_lock') : null;
+    if (lockImg) {
+      drawImageContain(ctx, lockImg, cx, cy - 2, 86, 74);
+    } else if (ch === 1) {
       var ix = cx - 36, iy = cy - 26, iw = 72, ih = 48;
       fillRoundRect(ctx, ix, iy + 6, iw, ih - 6, 14, 'rgba(125, 211, 252, 0.62)', isHover ? '#EF4444' : '#38BDF8', 2.8);
       fillRoundRect(ctx, ix + 4, iy, iw - 8, ih - 12, 12, 'rgba(224, 242, 254, 0.78)', 'rgba(255, 255, 255, 0.9)', 2);
@@ -722,9 +729,16 @@
 
   // ==================== WOODEN PLATTER + 5 MINI SNACK ICONS ====================
   function drawMiniSnackIcon(ctx, idx, x, y, scale) {
+    var snackKeys = ['snack_burger', 'snack_onigiri', 'snack_fries', 'snack_milktea', 'snack_baozi'];
+    var extSnack = (NS.Assets && snackKeys[idx]) ? NS.Assets.getImage('snacks', snackKeys[idx]) : null;
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(scale || 1, scale || 1);
+    if (extSnack) {
+      drawImageContain(ctx, extSnack, 0, 0, 50, 44);
+      ctx.restore();
+      return;
+    }
     ctx.lineJoin = 'round';
     if (idx === 0) {
       // Mini burger
@@ -1292,10 +1306,14 @@
     if (!e.isBoss) {
       var barW = r * 2, barX = e.x - barW * 0.5, barY = e.y - r - 16;
       fillRoundRect(ctx, barX, barY, barW, 9, 4, '#3B1F0E', null, 0);
-      fillRoundRect(ctx, barX + 1, barY + 1, (barW - 2) * Math.max(0, e.hp / e.maxHp), 7, 3, '#EF4444', null, 0);
-      if (e.shield > 0 && e.maxShield > 0) {
-        fillRoundRect(ctx, barX + 1, barY - 6, (barW - 2) * Math.max(0, e.shield / e.maxShield), 5, 2, '#38BDF8', null, 0);
-      }
+      var hpRatio = Math.max(0, Math.min(1, e.hp / Math.max(1, e.maxHp)));
+      var lagRatio = Math.max(hpRatio, Math.min(1, (e.lagHp !== undefined ? e.lagHp : e.hp) / Math.max(1, e.maxHp)));
+      var shRatio = (e.shield > 0 && e.maxShield > 0) ? Math.min(1, e.shield / e.maxShield) : 0;
+      drawProgressBar25D(ctx, {
+        x: barX, y: barY, w: barW, h: e.isElite ? 12 : 10,
+        ratio: hpRatio, lagRatio: lagRatio, shieldRatio: shRatio,
+        theme: 'enemy', time: time || 0
+      });
     }
   }
 
@@ -1412,12 +1430,17 @@
 
   function drawMiniBun(ctx, m, time) {
     var hop = -Math.abs(Math.sin(m.walkPhase || 0)) * 5;
+    var extBun = NS.Assets ? NS.Assets.getImage('foods', 'minion_bun') : null;
     ctx.save();
     ctx.translate(m.x, m.y + hop);
     ctx.fillStyle = 'rgba(74, 44, 29, 0.2)';
     ctx.beginPath(); ctx.ellipse(0, 18, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
-    drawGlossyCircle(ctx, 0, 0, 17, '#FFFFFF', '#FEF3C7', 3.5);
-    drawCuteEyes(ctx, 0, -1, 5.5, 'attack', time, m.x);
+    if (extBun) {
+      drawImageContain(ctx, extBun, 0, -2, 42, 42);
+    } else {
+      drawGlossyCircle(ctx, 0, 0, 17, '#FFFFFF', '#FEF3C7', 3.5);
+      drawCuteEyes(ctx, 0, -1, 5.5, 'attack', time, m.x);
+    }
     fillRoundRect(ctx, -14, -24, 28, 5, 2, '#3B1F0E', null, 0);
     fillRoundRect(ctx, -13, -23, 26 * Math.max(0, m.hp / m.maxHp), 3, 1, '#22C55E', null, 0);
     ctx.restore();
@@ -1426,8 +1449,20 @@
   function drawObstacleProp(ctx, ob, time) {
     var cx = ob.x;
     var cy = ob.y;
+    var propMap = { milk: 'prop_milk', egg_tray: 'prop_egg', pot: 'prop_pot', bowl: 'prop_bowl', locker_post: 'prop_locker', barrel: 'prop_barrel' };
+    var propKey = propMap[ob.type];
+    var extProp = (NS.Assets && propKey) ? NS.Assets.getImage('props', propKey) : null;
     ctx.save();
     // Soft ground contact shadow
+    ctx.fillStyle = 'rgba(74, 44, 29, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + ob.h * 0.42, ob.w * 0.46, ob.h * 0.18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (extProp) {
+      drawImageContain(ctx, extProp, cx, cy - 6, Math.max(96, ob.w * 1.12), Math.max(96, ob.h * 1.25));
+      ctx.restore();
+      return;
+    }
     ctx.fillStyle = 'rgba(74, 44, 29, 0.24)';
     ctx.beginPath();
     ctx.ellipse(cx, cy + ob.h * 0.42, ob.w * 0.46, ob.h * 0.18, 0, 0, Math.PI * 2);
@@ -1728,11 +1763,16 @@
       ctx.translate(proj.x, proj.y - elev);
       ctx.rotate(proj.angle || 0);
       ctx.scale(ps, ps);
-      drawGlossyCircle(ctx, 0, 0, 15, '#BEF264', '#65A30D', 3.5);
-      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2.5;
-      for (var sp = 0; sp < 6; sp++) {
-        var sa = (sp / 6) * Math.PI * 2;
-        ctx.beginPath(); ctx.moveTo(Math.cos(sa) * 12, Math.sin(sa) * 12); ctx.lineTo(Math.cos(sa) * 20, Math.sin(sa) * 20); ctx.stroke();
+      var extDurianVfx = NS.Assets ? NS.Assets.getImage('vfx', 'proj_durian_bomb') : null;
+      if (extDurianVfx) {
+        drawImageContain(ctx, extDurianVfx, 0, 0, 44, 44);
+      } else {
+        drawGlossyCircle(ctx, 0, 0, 15, '#BEF264', '#65A30D', 3.5);
+        ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2.5;
+        for (var sp = 0; sp < 6; sp++) {
+          var sa = (sp / 6) * Math.PI * 2;
+          ctx.beginPath(); ctx.moveTo(Math.cos(sa) * 12, Math.sin(sa) * 12); ctx.lineTo(Math.cos(sa) * 20, Math.sin(sa) * 20); ctx.stroke();
+        }
       }
       ctx.restore();
       return;
@@ -1740,10 +1780,25 @@
 
     ctx.save();
     ctx.translate(proj.x, proj.y);
-    var useFlight = (t === 'burger' || t === 'fries' || t === 'steam' || t === 'flame' || t === 'noodle');
+    var useFlight = (t === 'burger' || t === 'fries' || t === 'steam' || t === 'flame' || t === 'noodle' || t === 'sushi');
     ctx.rotate(useFlight ? (proj.flightAngle || 0) : (proj.angle || 0));
     ctx.scale(ps, ps);
     ctx.lineJoin = 'round';
+
+    var vfxMap = {
+      burger: 'proj_punch_wave',
+      fries: 'proj_fry_arrow',
+      boba: 'proj_boba_pearl',
+      pizza: 'proj_pizza_disc',
+      sushi: 'proj_sushi_slash',
+      durian: 'proj_durian_bomb'
+    };
+    var extVfx = (NS.Assets && vfxMap[t]) ? NS.Assets.getImage('vfx', vfxMap[t]) : null;
+    if (extVfx) {
+      drawImageContain(ctx, extVfx, 0, 0, t === 'pizza' ? 44 : 38, t === 'pizza' ? 32 : 38);
+      ctx.restore();
+      return;
+    }
 
     if (t === 'burger') {
       // Half-moon comic punch shockwave arc
@@ -2118,6 +2173,141 @@
     return false;
   }
 
+  function drawProgressBar25D(ctx, opts) {
+    opts = opts || {};
+    var x = opts.x || 0;
+    var y = opts.y || 0;
+    var w = Math.max(16, opts.w || 200);
+    var h = Math.max(8, opts.h || 24);
+    var ratio = Math.max(0, Math.min(1, opts.ratio || 0));
+    var lagRatio = opts.lagRatio !== undefined && opts.lagRatio !== null ? Math.max(ratio, Math.min(1, opts.lagRatio)) : ratio;
+    var shieldRatio = Math.max(0, Math.min(1, opts.shieldRatio || 0));
+    var t = opts.time || 0;
+    var theme = opts.theme || 'wok';
+
+    var palettes = {
+      wok: opts.frenzy ? ['#FDE047', '#EF4444', '#991B1B'] : ['#FEF08A', '#F97316', '#C2410C'],
+      boss: ['#FCA5A5', '#EF4444', '#991B1B'],
+      wave: ['#BAE6FD', '#38BDF8', '#0369A1'],
+      enemy: ['#FCA5A5', '#EF4444', '#B91C1C'],
+      star: ['#FEF08A', '#F59E0B', '#B45309'],
+      exp: ['#86EFAC', '#22C55E', '#15803D']
+    };
+    var pal = palettes[theme] || palettes.wok;
+    var r = Math.min(Math.round(h * 0.48), 16);
+    var depth = Math.max(2, Math.round(h * 0.18));
+    var pad = h >= 20 ? 3 : 1.5;
+    var innerX = x + pad;
+    var innerY = y + pad;
+    var innerW = Math.max(4, w - pad * 2);
+    var innerH = Math.max(4, h - pad * 2);
+    var innerR = Math.max(2, r - pad);
+
+    ctx.save();
+    // Layer 1: 2.5D extrusion bevel + dark border + trough
+    fillRoundRect(ctx, x, y + depth, w, h, r, '#2A1409', null, 0);
+    fillRoundRect(ctx, x, y, w, h, r, '#1F1109', '#3B1F0E', h >= 20 ? 3.5 : 2);
+
+    // Layer 2: Top recessed inner shadow
+    fillRoundRect(ctx, innerX, innerY, innerW, Math.max(2, innerH * 0.25), innerR, 'rgba(0, 0, 0, 0.36)', null, 0);
+
+    // Layer 3: Damage lag buffer bar
+    if (lagRatio > ratio + 0.005) {
+      var lagW = Math.max(4, innerW * lagRatio);
+      fillRoundRect(ctx, innerX, innerY, lagW, innerH, innerR, '#FEF08A', null, 0);
+    }
+
+    // Layer 4: 3-stop vertical gradient liquid fill + geometric candy stripes + bright edge
+    var fillW = Math.round(innerW * ratio);
+    if (fillW > 2) {
+      var fg = ctx.createLinearGradient(0, innerY, 0, innerY + innerH);
+      fg.addColorStop(0, pal[0]);
+      fg.addColorStop(0.5, pal[1]);
+      fg.addColorStop(1, pal[2]);
+      fillRoundRect(ctx, innerX, innerY, Math.max(innerR * 2, Math.min(innerW, fillW)), innerH, innerR, fg, null, 0);
+
+      if (fillW > 18 && h >= 14) {
+        var offset = (t * 36) % 22;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        for (var sx = innerX - 12 + offset; sx < innerX + fillW - 4; sx += 22) {
+          var x1 = Math.max(innerX + 2, sx);
+          var x2 = Math.min(innerX + fillW - 2, sx + 9);
+          var x3 = Math.min(innerX + fillW - 2, sx + 3);
+          var x4 = Math.max(innerX + 2, sx - 6);
+          if (x2 > x1 && x3 > x4) {
+            ctx.beginPath();
+            ctx.moveTo(x1, innerY + 1);
+            ctx.lineTo(x2, innerY + 1);
+            ctx.lineTo(x3, innerY + innerH - 1);
+            ctx.lineTo(x4, innerY + innerH - 1);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+      }
+
+      if (fillW > 6) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.fillRect(innerX + fillW - 3, innerY + 2, 2.5, Math.max(2, innerH - 4));
+      }
+    }
+
+    // Optional Shield bar overlay along top edge
+    if (shieldRatio > 0.01) {
+      var shW = Math.max(4, innerW * shieldRatio);
+      fillRoundRect(ctx, innerX, innerY, shW, Math.max(3, innerH * 0.34), 2, '#7DD3FC', '#0284C7', 1);
+    }
+
+    // Optional frenzy alert notch
+    if (opts.alertMarker && opts.alertMarker > 0 && opts.alertMarker < 1) {
+      var mx = innerX + innerW * opts.alertMarker;
+      ctx.fillStyle = '#FACC15';
+      ctx.fillRect(mx - 1.5, innerY - 1, 3, innerH + 2);
+    }
+
+    // Layer 5: Top acrylic glass highlight
+    fillRoundRect(ctx, innerX + 2, innerY + 1, Math.max(4, innerW - 4), Math.max(2, innerH * 0.32), innerR, 'rgba(255, 255, 255, 0.36)', null, 0);
+
+    // Optional wave node beads
+    if (opts.nodes && opts.nodes > 1) {
+      for (var n = 0; n < opts.nodes; n++) {
+        var nx = innerX + ((n + 1) / opts.nodes) * innerW;
+        var isCur = n === (opts.activeNode || 0);
+        var isBossEnd = opts.bossEndNode && n === opts.nodes - 1;
+        drawGlossyCircle(ctx, nx, y + h * 0.5, isCur ? 6.5 : 5, isBossEnd ? '#FCA5A5' : '#FEF08A', isBossEnd ? '#DC2626' : (n <= (opts.activeNode || 0) ? '#F59E0B' : '#475569'), 2);
+        if (isBossEnd) drawStrokedText(ctx, '💀', nx, y + h * 0.5, 'bold 10px sans-serif', '#FFFFFF', null, 0);
+      }
+    }
+
+    // Optional centered label
+    if (opts.label) {
+      drawStrokedText(ctx, opts.label, x + w * 0.5, y + h * 0.5, opts.font || ('bold ' + Math.max(12, Math.round(h * 0.56)) + 'px sans-serif'), '#FFFFFF', TEXT_STROKE, 3);
+    }
+
+    // Optional left break-out 2.5D circular badge
+    if (opts.badgeIcon || opts.badgeImg) {
+      var br = Math.round(h * 0.72);
+      var bx = x - 4;
+      var by = y + h * 0.5;
+      if (opts.frenzy || ratio >= 0.99) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(250, 204, 21, ' + (0.65 + 0.35 * Math.sin(t * 8)) + ')';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(bx, by, br + 4, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.fillStyle = '#2A1409';
+      ctx.beginPath(); ctx.arc(bx, by + 3, br, 0, Math.PI * 2); ctx.fill();
+      drawGlossyCircle(ctx, bx, by, br, pal[0], pal[2], 3);
+      if (opts.badgeImg) {
+        ctx.drawImage(opts.badgeImg, bx - br * 0.75, by - br * 0.75, br * 1.5, br * 1.5);
+      } else {
+        drawStrokedText(ctx, opts.badgeIcon, bx, by + 1, 'bold ' + Math.round(br * 1.05) + 'px sans-serif', '#FFFFFF', TEXT_STROKE, 2.5);
+      }
+    }
+    ctx.restore();
+  }
+
   return {
     OUTLINE: OUTLINE,
     TEXT_STROKE: TEXT_STROKE,
@@ -2126,6 +2316,7 @@
     drawStrokedText: drawStrokedText,
     drawWrappedText: drawWrappedText,
     drawCandyButton: drawCandyButton,
+    drawProgressBar25D: drawProgressBar25D,
     drawChapterBackground: drawChapterBackground,
     drawSnackPlatter: drawSnackPlatter,
     drawMiniSnackIcon: drawMiniSnackIcon,

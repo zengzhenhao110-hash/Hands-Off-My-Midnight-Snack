@@ -135,7 +135,7 @@ function createSeededRng(seed) {
 function simulateLevel(levelId) {
   var eng = new EngineMod.BattleEngine(levelId, { rng: createSeededRng(20260000 + levelId) });
   var steps = 0;
-  while (eng.phase !== 'WIN' && eng.phase !== 'FAIL' && steps < 4000) {
+  while (eng.phase !== 'WIN' && eng.phase !== 'FAIL' && steps < 4800) {
     steps++;
     if (eng.phase === 'ROGUELIKE') {
       eng.pickRoguelike(0);

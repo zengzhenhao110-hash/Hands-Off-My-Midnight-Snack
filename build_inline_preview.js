@@ -10,6 +10,7 @@ var OUTPUT_HTML = path.join(ROOT, 'preview_inline.html');
 var MODULE_ORDER = [
   'js/config.js',
   'js/platform.js',
+  'js/analytics.js',
   'js/storage.js',
   'js/assets.js',
   'js/audio.js',

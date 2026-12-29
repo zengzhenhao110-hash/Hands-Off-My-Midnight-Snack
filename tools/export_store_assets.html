@@ -117,7 +117,8 @@
         AD_05: 'adunit-wx-durian-placeholder',
         AD_06: 'adunit-wx-offline-placeholder',
         AD_07: 'adunit-wx-supply-placeholder',
-        AD_08: 'adunit-wx-daily-placeholder'
+        AD_08: 'adunit-wx-daily-placeholder',
+        AD_09: 'adunit-wx-lv5boost-placeholder'
       },
       douyin: {
         AD_01: 'adunit-tt-revive-placeholder',
@@ -127,7 +128,8 @@
         AD_05: 'adunit-tt-durian-placeholder',
         AD_06: 'adunit-tt-offline-placeholder',
         AD_07: 'adunit-tt-supply-placeholder',
-        AD_08: 'adunit-tt-daily-placeholder'
+        AD_08: 'adunit-tt-daily-placeholder',
+        AD_09: 'adunit-tt-lv5boost-placeholder'
       }
     },
     AD_LIMITS: {
@@ -138,18 +140,20 @@
       AD_05: 1,
       AD_06: 1,
       AD_07: 3,
-      AD_08: 1
+      AD_08: 1,
+      AD_09: 1
     },
     AD_DAILY_GLOBAL_LIMIT: 15,
     AD_META: {
       AD_01: { title: '请大厨紧急救场', desc: '恢复3份夜宵 + 全屏锅铲清怪 + 10秒攻速翻倍' },
-      AD_02: { title: '夜宵战利品翻倍', desc: '本局金币与食材奖励 × 2' },
+      AD_02: { title: '夜宵战利品翻倍', desc: '本局金币与食材翻倍（30%概率暴击3倍！）' },
       AD_03: { title: '流派菜单刷新', desc: '重新抽取 3 张强化卡' },
       AD_04: { title: '传说时刻·全员都要', desc: '本轮 3 张强化卡全部带走' },
       AD_05: { title: '限定助战·榴莲大炮', desc: '本局立刻派出 3 级榴莲大炮助战' },
       AD_06: { title: '离线厨房收益翻倍', desc: '离线产出金币 × 2' },
       AD_07: { title: '免费补给箱', desc: '领取 1 张召唤券 + 2 皮肤碎片 + 80 金币' },
-      AD_08: { title: '每日菜单重试', desc: '获得今日菜单额外挑战机会 1 次' }
+      AD_08: { title: '每日菜单重试', desc: '获得今日菜单额外挑战机会 1 次' },
+      AD_09: { title: '缺1合5星免费补位', desc: '立即空降同款4级美食凑齐满星' }
     },
     RESERVED_IAP_SKUS: [
       { id: 'privilege_adfree', tier: 'monthly', enabled: false },
@@ -165,7 +169,8 @@
       ch2_stove: 'assets/bg/ch2_stove.jpg',
       ch3_table: 'assets/bg/ch3_table.jpg',
       ch4_locker: 'assets/bg/ch4_locker.jpg',
-      ch5_izakaya: 'assets/bg/ch5_izakaya.jpg'
+      ch5_izakaya: 'assets/bg/ch5_izakaya.jpg',
+      home_kitchen: 'assets/bg/home_kitchen.jpg'
     },
     foods: {
       food_01: 'assets/foods/food_01.png',
@@ -179,7 +184,8 @@
       food_09: 'assets/foods/food_09.png',
       food_10: 'assets/foods/food_10.png',
       food_11: 'assets/foods/food_11.png',
-      food_12: 'assets/foods/food_12.png'
+      food_12: 'assets/foods/food_12.png',
+      minion_bun: 'assets/foods/minion_bun.png'
     },
     foodEvolutions: {
       food_01_lv3: 'assets/foods/food_01_lv3.png',
@@ -228,29 +234,139 @@
       boss_raccoon: 'assets/enemies/boss_raccoon.png'
     },
     ui: {
-      chef_girl: 'assets/ui/chef_girl.png',
-      wood_shelf: 'assets/ui/wood_shelf.jpg',
       bowl_base: 'assets/ui/bowl_base.png',
+      chef_girl: 'assets/ui/chef_girl.png',
+      chef_girl_happy: 'assets/ui/chef_girl_happy.png',
+      chef_girl_shock: 'assets/ui/chef_girl_shock.png',
+      chef_spatula: 'assets/ui/chef_spatula.png',
       greedy_cat: 'assets/ui/greedy_cat.png',
-      logo_title: 'assets/ui/logo_title.png'
+      icon_wokhei: 'assets/ui/icon_wokhei.png',
+      logo_title: 'assets/ui/logo_title.png',
+      star_chest: 'assets/ui/star_chest.png',
+      supply_box: 'assets/ui/supply_box.png',
+      wood_shelf: 'assets/ui/wood_shelf.jpg'
+    },
+    props: {
+      prop_milk: 'assets/props/prop_milk.png',
+      prop_egg: 'assets/props/prop_egg.png',
+      prop_pot: 'assets/props/prop_pot.png',
+      prop_bowl: 'assets/props/prop_bowl.png',
+      prop_locker: 'assets/props/prop_locker.png',
+      prop_barrel: 'assets/props/prop_barrel.png',
+      slot_ice_lock: 'assets/props/slot_ice_lock.png',
+      slot_buff_atk: 'assets/props/slot_buff_atk.png',
+      slot_buff_aspd: 'assets/props/slot_buff_aspd.png'
+    },
+    snacks: {
+      snack_burger: 'assets/snacks/snack_burger.png',
+      snack_onigiri: 'assets/snacks/snack_onigiri.png',
+      snack_fries: 'assets/snacks/snack_fries.png',
+      snack_milktea: 'assets/snacks/snack_milktea.png',
+      snack_baozi: 'assets/snacks/snack_baozi.png'
+    },
+    vfx: {
+      proj_punch_wave: 'assets/vfx/proj_punch_wave.png',
+      proj_fry_arrow: 'assets/vfx/proj_fry_arrow.png',
+      proj_boba_pearl: 'assets/vfx/proj_boba_pearl.png',
+      proj_pizza_disc: 'assets/vfx/proj_pizza_disc.png',
+      proj_sushi_slash: 'assets/vfx/proj_sushi_slash.png',
+      proj_durian_bomb: 'assets/vfx/proj_durian_bomb.png'
     }
   };
 
   var AvailableExternalAssets = {
+    "bg:ch1_fridge": "assets/bg/ch1_fridge.jpg",
+    "bg:ch2_stove": "assets/bg/ch2_stove.jpg",
+    "bg:ch3_table": "assets/bg/ch3_table.jpg",
+    "bg:ch4_locker": "assets/bg/ch4_locker.jpg",
+    "bg:ch5_izakaya": "assets/bg/ch5_izakaya.jpg",
+    "bg:home_kitchen": "assets/bg/home_kitchen.jpg",
     "foods:food_01": "assets/foods/food_01.png",
+    "foodEvolutions:food_01_lv3": "assets/foods/food_01_lv3.png",
+    "foodEvolutions:food_01_lv5": "assets/foods/food_01_lv5.png",
     "foods:food_02": "assets/foods/food_02.png",
+    "foodEvolutions:food_02_lv3": "assets/foods/food_02_lv3.png",
+    "foodEvolutions:food_02_lv5": "assets/foods/food_02_lv5.png",
     "foods:food_03": "assets/foods/food_03.png",
+    "foodEvolutions:food_03_lv3": "assets/foods/food_03_lv3.png",
+    "foodEvolutions:food_03_lv5": "assets/foods/food_03_lv5.png",
     "foods:food_04": "assets/foods/food_04.png",
+    "foodEvolutions:food_04_lv3": "assets/foods/food_04_lv3.png",
+    "foodEvolutions:food_04_lv5": "assets/foods/food_04_lv5.png",
     "foods:food_05": "assets/foods/food_05.png",
+    "foodEvolutions:food_05_lv3": "assets/foods/food_05_lv3.png",
+    "foodEvolutions:food_05_lv5": "assets/foods/food_05_lv5.png",
+    "foods:food_06": "assets/foods/food_06.png",
+    "foodEvolutions:food_06_lv3": "assets/foods/food_06_lv3.png",
+    "foodEvolutions:food_06_lv5": "assets/foods/food_06_lv5.png",
     "foods:food_07": "assets/foods/food_07.png",
+    "foodEvolutions:food_07_lv3": "assets/foods/food_07_lv3.png",
+    "foodEvolutions:food_07_lv5": "assets/foods/food_07_lv5.png",
     "foods:food_08": "assets/foods/food_08.png",
+    "foodEvolutions:food_08_lv3": "assets/foods/food_08_lv3.png",
+    "foodEvolutions:food_08_lv5": "assets/foods/food_08_lv5.png",
+    "foods:food_09": "assets/foods/food_09.png",
+    "foodEvolutions:food_09_lv3": "assets/foods/food_09_lv3.png",
+    "foodEvolutions:food_09_lv5": "assets/foods/food_09_lv5.png",
+    "foods:food_10": "assets/foods/food_10.png",
+    "foodEvolutions:food_10_lv3": "assets/foods/food_10_lv3.png",
+    "foodEvolutions:food_10_lv5": "assets/foods/food_10_lv5.png",
+    "foods:food_11": "assets/foods/food_11.png",
+    "foodEvolutions:food_11_lv3": "assets/foods/food_11_lv3.png",
+    "foodEvolutions:food_11_lv5": "assets/foods/food_11_lv5.png",
     "foods:food_12": "assets/foods/food_12.png",
+    "foodEvolutions:food_12_lv3": "assets/foods/food_12_lv3.png",
+    "foodEvolutions:food_12_lv5": "assets/foods/food_12_lv5.png",
+    "foods:minion_bun": "assets/foods/minion_bun.png",
+    "enemies:ant": "assets/enemies/ant.png",
+    "enemies:bat": "assets/enemies/bat.png",
+    "enemies:beetle": "assets/enemies/beetle.png",
+    "enemies:boss_cat": "assets/enemies/boss_cat.png",
+    "enemies:boss_cockroach": "assets/enemies/boss_cockroach.png",
+    "enemies:boss_fly": "assets/enemies/boss_fly.png",
+    "enemies:boss_raccoon": "assets/enemies/boss_raccoon.png",
+    "enemies:boss_rat": "assets/enemies/boss_rat.png",
+    "enemies:cat": "assets/enemies/cat.png",
+    "enemies:cockroach": "assets/enemies/cockroach.png",
+    "enemies:crow": "assets/enemies/crow.png",
+    "enemies:elite_rat": "assets/enemies/elite_rat.png",
     "enemies:fly": "assets/enemies/fly.png",
+    "enemies:hedgehog": "assets/enemies/hedgehog.png",
+    "enemies:mosquito": "assets/enemies/mosquito.png",
     "enemies:rat": "assets/enemies/rat.png",
+    "enemies:snail": "assets/enemies/snail.png",
+    "enemies:spider": "assets/enemies/spider.png",
     "ui:bowl_base": "assets/ui/bowl_base.png",
     "ui:chef_girl": "assets/ui/chef_girl.png",
+    "ui:chef_girl_happy": "assets/ui/chef_girl_happy.png",
+    "ui:chef_girl_shock": "assets/ui/chef_girl_shock.png",
+    "ui:chef_spatula": "assets/ui/chef_spatula.png",
+    "ui:greedy_cat": "assets/ui/greedy_cat.png",
+    "ui:icon_wokhei": "assets/ui/icon_wokhei.png",
     "ui:logo_title": "assets/ui/logo_title.png",
-    "ui:wood_shelf": "assets/ui/wood_shelf.jpg"
+    "ui:star_chest": "assets/ui/star_chest.png",
+    "ui:supply_box": "assets/ui/supply_box.png",
+    "ui:wood_shelf": "assets/ui/wood_shelf.jpg",
+    "props:prop_barrel": "assets/props/prop_barrel.png",
+    "props:prop_bowl": "assets/props/prop_bowl.png",
+    "props:prop_egg": "assets/props/prop_egg.png",
+    "props:prop_locker": "assets/props/prop_locker.png",
+    "props:prop_milk": "assets/props/prop_milk.png",
+    "props:prop_pot": "assets/props/prop_pot.png",
+    "props:slot_buff_aspd": "assets/props/slot_buff_aspd.png",
+    "props:slot_buff_atk": "assets/props/slot_buff_atk.png",
+    "props:slot_ice_lock": "assets/props/slot_ice_lock.png",
+    "snacks:snack_baozi": "assets/snacks/snack_baozi.png",
+    "snacks:snack_burger": "assets/snacks/snack_burger.png",
+    "snacks:snack_fries": "assets/snacks/snack_fries.png",
+    "snacks:snack_milktea": "assets/snacks/snack_milktea.png",
+    "snacks:snack_onigiri": "assets/snacks/snack_onigiri.png",
+    "vfx:proj_boba_pearl": "assets/vfx/proj_boba_pearl.png",
+    "vfx:proj_durian_bomb": "assets/vfx/proj_durian_bomb.png",
+    "vfx:proj_fry_arrow": "assets/vfx/proj_fry_arrow.png",
+    "vfx:proj_pizza_disc": "assets/vfx/proj_pizza_disc.png",
+    "vfx:proj_punch_wave": "assets/vfx/proj_punch_wave.png",
+    "vfx:proj_sushi_slash": "assets/vfx/proj_sushi_slash.png"
   };
 
   function gridPt(r, c) {
@@ -746,13 +862,22 @@
   ];
 
   var SIGNIN_REWARDS = [
-    { day: 1, label: '金币×120', type: 'coins', amount: 120 },
-    { day: 2, label: '召唤券×2', type: 'tickets', amount: 2 },
+    { day: 1, label: '金币×120+券×2', type: 'coins', amount: 120, tickets: 2 },
+    { day: 2, label: '寿司忍者(永久)', type: 'unlock_food', foodId: 'food_08', amount: 1 },
     { day: 3, label: '食材×12', type: 'ingredients', amount: 12 },
     { day: 4, label: '碎片×5', type: 'shards', amount: 5 },
     { day: 5, label: '金币×300', type: 'coins', amount: 300 },
     { day: 6, label: '召唤券×3', type: 'tickets', amount: 3 },
-    { day: 7, label: '蛋糕甜心外观', type: 'skin', amount: 1 }
+    { day: 7, label: '黄金汉堡王皮肤', type: 'skin', skinId: 'golden_burger', amount: 1 }
+  ];
+
+  var IAP_SKUS = [
+    { id: 'iap_first_6', title: '大厨破冰礼', priceCny: 6, limitPerAccount: 1, enabled: false },
+    { id: 'iap_adfree_forever', title: '终身免广特权卡', priceCny: 30, limitPerAccount: 1, enabled: false },
+    { id: 'iap_month_18', title: '夜宵月卡', priceCny: 18, durationDays: 30, enabled: false },
+    { id: 'iap_pass_30', title: '深夜食堂战令', priceCny: 30, durationDays: 30, enabled: false },
+    { id: 'iap_fund_68', title: '守夜成长基金', priceCny: 68, limitPerAccount: 1, enabled: false },
+    { id: 'iap_daily_1', title: '每日特惠补给', priceCny: 1, dailyLimit: 1, enabled: false }
   ];
 
   var ACHIEVEMENTS = [
@@ -821,22 +946,26 @@
   };
 
   var ROGUELIKE_POOL = [
-    { id: 'rg_spicy_team', category: 'spicy', name: '热辣浇头', desc: '全队普攻附带每秒6点灼烧（叠3层）', rarity: 'rare', isAttackBuff: true, effect: { teamBurnDps: 6 } },
-    { id: 'rg_spicy_boost', category: 'spicy', name: '特辣猛火', desc: '灼烧伤害提升 +35%，持续时间 +2秒', rarity: 'epic', isAttackBuff: true, requiresBurn: true, effect: { burnBonusPct: 0.35, burnDurationBonus: 2 } },
-    { id: 'rg_freeze_slow', category: 'freeze', name: '加冰去糖', desc: '减速效果提升 +20%，持续 +1秒', rarity: 'common', isAttackBuff: false, effect: { slowBonusPct: 0.2, slowDurationBonus: 1 } },
-    { id: 'rg_freeze_chance', category: 'freeze', name: '急冻冰镇', desc: '全队攻击有 +15% 概率冰冻敌人1秒', rarity: 'epic', isAttackBuff: false, effect: { freezeChanceBonus: 0.15 } },
-    { id: 'rg_crit_rate', category: 'crit', name: '精准点穴', desc: '全队暴击率 +10%，暴击伤害 +50%', rarity: 'rare', isAttackBuff: true, effect: { critChanceBonus: 0.1, critDmgBonus: 0.5 } },
-    { id: 'rg_crit_boss', category: 'crit', name: '大厨特训', desc: '对精英与首领伤害 +25%，暴击率 +8%', rarity: 'legendary', isAttackBuff: true, effect: { bossDmgBonus: 0.25, critChanceBonus: 0.08 } },
-    { id: 'rg_eco_discount', category: 'economy', name: '批发进货', desc: '召唤价格降低 20%，击退金币 +30%', rarity: 'rare', isAttackBuff: false, effect: { summonDiscount: 0.2, goldGainBonus: 0.3 } },
-    { id: 'rg_eco_merge', category: 'economy', name: '合家欢返利', desc: '每次合成返还 20 金币，立即 +80 金币', rarity: 'epic', isAttackBuff: false, effect: { mergeRefund: 20, instantGold: 80 } },
-    { id: 'rg_gen_atk', category: 'general', name: '加量不加价', desc: '全队攻击力 +20%', rarity: 'common', isAttackBuff: true, effect: { teamAtkBonus: 0.2 } },
-    { id: 'rg_gen_aspd', category: 'general', name: '极速出餐', desc: '全队攻击速度 +15%', rarity: 'common', isAttackBuff: true, effect: { teamAspdBonus: 0.15 } },
-    { id: 'rg_gen_spatula', category: 'general', name: '铁锅神手', desc: '大厨锅铲冷却 -30%，并立即刷新冷却', rarity: 'rare', isAttackBuff: false, effect: { spatulaCdReduce: 0.3, resetSpatula: true } },
-    { id: 'rg_gen_upgrade', category: 'general', name: '主厨特调', desc: '随机 1 名场上美食免费升 1 级（最高5级）', rarity: 'legendary', isAttackBuff: false, effect: { freeUpgradeOne: true } },
-    { id: 'rg_chili_wide', category: 'spicy', name: '烈焰加宽', desc: '辣椒火焰柱宽度 +50%，喷火时间 +1.5秒', rarity: 'epic', isAttackBuff: true, requiresFood: 'food_05', effect: { flameWidthBonus: 0.5, flameDurBonus: 1.5 } },
-    { id: 'rg_baozi_extra', category: 'general', name: '蒸笼加倍', desc: '包子肉盾每次多召唤 +1 个小笼包小弟', rarity: 'rare', isAttackBuff: false, requiresFood: 'food_04', effect: { extraMinions: 1 } },
-    { id: 'rg_milktea_laser', category: 'freeze', name: '高压奶茶光束', desc: '奶茶法师发射贯穿全列粗壮激光，伤害 +30%', rarity: 'epic', isAttackBuff: true, requiresFood: 'food_03', effect: { milkteaLaser: true, teamAtkBonus: 0.08 } },
-    { id: 'rg_pizza_giant', category: 'crit', name: '巨无霸飞盘', desc: '披萨飞盘体积 +45%，怪群弹跳次数 +3 次', rarity: 'legendary', isAttackBuff: true, requiresFood: 'food_07', effect: { pizzaSizeBonus: 0.45, pizzaBounceBonus: 3 } }
+    { id: 'rg_spicy_team', category: 'spicy', archetype: 'flame', name: '热辣浇头', desc: '全队普攻附带每秒6点灼烧（叠3层）', rarity: 'rare', isAttackBuff: true, effect: { teamBurnDps: 6 } },
+    { id: 'rg_spicy_boost', category: 'spicy', archetype: 'flame', name: '特辣猛火', desc: '灼烧伤害提升 +35%，持续时间 +2秒', rarity: 'epic', isAttackBuff: true, requiresBurn: true, effect: { burnBonusPct: 0.35, burnDurationBonus: 2 } },
+    { id: 'rg_freeze_slow', category: 'freeze', archetype: 'frost', name: '加冰去糖', desc: '减速效果提升 +20%，持续 +1秒', rarity: 'common', isAttackBuff: false, effect: { slowBonusPct: 0.2, slowDurationBonus: 1 } },
+    { id: 'rg_freeze_chance', category: 'freeze', archetype: 'frost', name: '急冻冰镇', desc: '全队攻击有 +15% 概率冰冻敌人1秒', rarity: 'epic', isAttackBuff: false, effect: { freezeChanceBonus: 0.15 } },
+    { id: 'rg_crit_rate', category: 'crit', archetype: 'crit', name: '精准点穴', desc: '全队暴击率 +10%，暴击伤害 +50%', rarity: 'rare', isAttackBuff: true, effect: { critChanceBonus: 0.1, critDmgBonus: 0.5 } },
+    { id: 'rg_crit_boss', category: 'crit', archetype: 'crit', name: '大厨特训', desc: '对精英与首领伤害 +25%，暴击率 +8%', rarity: 'legendary', isAttackBuff: true, effect: { bossDmgBonus: 0.25, critChanceBonus: 0.08 } },
+    { id: 'rg_eco_discount', category: 'economy', archetype: 'swarm', name: '批发进货', desc: '召唤价格降低 20%，击退金币 +30%', rarity: 'rare', isAttackBuff: false, effect: { summonDiscount: 0.2, goldGainBonus: 0.3 } },
+    { id: 'rg_eco_merge', category: 'economy', archetype: 'swarm', name: '合家欢返利', desc: '每次合成返还 20 金币，立即 +80 金币', rarity: 'epic', isAttackBuff: false, effect: { mergeRefund: 20, instantGold: 80 } },
+    { id: 'rg_gen_atk', category: 'general', archetype: 'flame', name: '加量不加价', desc: '全队攻击力 +20%', rarity: 'common', isAttackBuff: true, effect: { teamAtkBonus: 0.2 } },
+    { id: 'rg_gen_aspd', category: 'general', archetype: 'crit', name: '极速出餐', desc: '全队攻击速度 +15%', rarity: 'common', isAttackBuff: true, effect: { teamAspdBonus: 0.15 } },
+    { id: 'rg_gen_spatula', category: 'general', archetype: 'swarm', name: '铁锅神手', desc: '大厨锅铲冷却 -30%，并立即刷新冷却', rarity: 'rare', isAttackBuff: false, effect: { spatulaCdReduce: 0.3, resetSpatula: true } },
+    { id: 'rg_gen_upgrade', category: 'general', archetype: 'crit', name: '主厨特调', desc: '随机 1 名场上美食免费升 1 级（最高5级）', rarity: 'legendary', isAttackBuff: false, effect: { freeUpgradeOne: true } },
+    { id: 'rg_chili_wide', category: 'spicy', archetype: 'flame', name: '烈焰加宽', desc: '辣椒火焰柱宽度 +50%，喷火时间 +1.5秒', rarity: 'epic', isAttackBuff: true, requiresFood: 'food_05', effect: { flameWidthBonus: 0.5, flameDurBonus: 1.5 } },
+    { id: 'rg_baozi_extra', category: 'general', archetype: 'swarm', name: '蒸笼加倍', desc: '包子肉盾每次多召唤 +1 个小笼包小弟', rarity: 'rare', isAttackBuff: false, requiresFood: 'food_04', effect: { extraMinions: 1 } },
+    { id: 'rg_milktea_laser', category: 'freeze', archetype: 'frost', name: '高压奶茶光束', desc: '奶茶法师发射贯穿全列粗壮激光，伤害 +30%', rarity: 'epic', isAttackBuff: true, requiresFood: 'food_03', effect: { milkteaLaser: true, teamAtkBonus: 0.08 } },
+    { id: 'rg_pizza_giant', category: 'crit', archetype: 'crit', name: '巨无霸飞盘', desc: '披萨飞盘体积 +45%，怪群弹跳次数 +3 次', rarity: 'legendary', isAttackBuff: true, requiresFood: 'food_07', effect: { pizzaSizeBonus: 0.45, pizzaBounceBonus: 3 } },
+    { id: 'rg_flame_nova', category: 'spicy', archetype: 'flame', name: '烈焰爆燃', desc: '灼烧叠满3层触发范围爆燃伤害', rarity: 'legendary', isAttackBuff: true, requiresBurn: true, effect: { flameNova: true } },
+    { id: 'rg_frost_shatter', category: 'freeze', archetype: 'frost', name: '碎冰暴击', desc: '对冰冻目标暴击伤害 +100%', rarity: 'epic', isAttackBuff: true, effect: { frostShatterBonus: 1.0 } },
+    { id: 'rg_swarm_boom', category: 'general', archetype: 'swarm', name: '连环自爆', desc: '小笼包血量移速 +50%，阵亡强力眩晕击退', rarity: 'epic', isAttackBuff: false, requiresFood: 'food_04', effect: { minionBoostPct: 0.5, minionStunBonus: 0.6 } },
+    { id: 'rg_crit_execute', category: 'crit', archetype: 'crit', name: '处决一击', desc: '暴击附带目标已损生命 6% 额外伤害', rarity: 'legendary', isAttackBuff: true, effect: { critExecutePct: 0.06 } }
   ];
 
   function getFoodAtk(foodId, level) {
@@ -874,6 +1003,7 @@
     getLevelConfig: getLevelConfig,
     DECOR_ITEMS: DECOR_ITEMS,
     SIGNIN_REWARDS: SIGNIN_REWARDS,
+    IAP_SKUS: IAP_SKUS,
     ACHIEVEMENTS: ACHIEVEMENTS,
     getDailyChallengeConfig: getDailyChallengeConfig,
     RARITY_STYLES: RARITY_STYLES,
@@ -1312,6 +1442,10 @@
       }
 
       if (cell.buffType) {
+        var bPropImg = NS.Assets ? NS.Assets.getImage('props', cell.buffType === 'aspd' ? 'slot_buff_aspd' : 'slot_buff_atk') : null;
+        if (bPropImg) {
+          drawImageContain(ctx, bPropImg, cx, cy, 98, 66);
+        }
         var bLabel = cell.buffType === 'aspd' ? '⚡攻速+25%' : '🔥伤害+30%';
         var bBg = cell.buffType === 'aspd' ? '#D97706' : '#DC2626';
         fillRoundRect(ctx, cx - 42, rect.y + rect.h - 24, 84, 20, 8, bBg, OUTLINE, 2);
@@ -1327,7 +1461,10 @@
     ctx.ellipse(cx, cy + 8, rx - 6, ry - 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    if (ch === 1) {
+    var lockImg = (ch === 1 && NS.Assets) ? NS.Assets.getImage('props', 'slot_ice_lock') : null;
+    if (lockImg) {
+      drawImageContain(ctx, lockImg, cx, cy - 2, 86, 74);
+    } else if (ch === 1) {
       var ix = cx - 36, iy = cy - 26, iw = 72, ih = 48;
       fillRoundRect(ctx, ix, iy + 6, iw, ih - 6, 14, 'rgba(125, 211, 252, 0.62)', isHover ? '#EF4444' : '#38BDF8', 2.8);
       fillRoundRect(ctx, ix + 4, iy, iw - 8, ih - 12, 12, 'rgba(224, 242, 254, 0.78)', 'rgba(255, 255, 255, 0.9)', 2);
@@ -1615,9 +1752,16 @@
 
   // ==================== WOODEN PLATTER + 5 MINI SNACK ICONS ====================
   function drawMiniSnackIcon(ctx, idx, x, y, scale) {
+    var snackKeys = ['snack_burger', 'snack_onigiri', 'snack_fries', 'snack_milktea', 'snack_baozi'];
+    var extSnack = (NS.Assets && snackKeys[idx]) ? NS.Assets.getImage('snacks', snackKeys[idx]) : null;
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(scale || 1, scale || 1);
+    if (extSnack) {
+      drawImageContain(ctx, extSnack, 0, 0, 50, 44);
+      ctx.restore();
+      return;
+    }
     ctx.lineJoin = 'round';
     if (idx === 0) {
       // Mini burger
@@ -2185,10 +2329,14 @@
     if (!e.isBoss) {
       var barW = r * 2, barX = e.x - barW * 0.5, barY = e.y - r - 16;
       fillRoundRect(ctx, barX, barY, barW, 9, 4, '#3B1F0E', null, 0);
-      fillRoundRect(ctx, barX + 1, barY + 1, (barW - 2) * Math.max(0, e.hp / e.maxHp), 7, 3, '#EF4444', null, 0);
-      if (e.shield > 0 && e.maxShield > 0) {
-        fillRoundRect(ctx, barX + 1, barY - 6, (barW - 2) * Math.max(0, e.shield / e.maxShield), 5, 2, '#38BDF8', null, 0);
-      }
+      var hpRatio = Math.max(0, Math.min(1, e.hp / Math.max(1, e.maxHp)));
+      var lagRatio = Math.max(hpRatio, Math.min(1, (e.lagHp !== undefined ? e.lagHp : e.hp) / Math.max(1, e.maxHp)));
+      var shRatio = (e.shield > 0 && e.maxShield > 0) ? Math.min(1, e.shield / e.maxShield) : 0;
+      drawProgressBar25D(ctx, {
+        x: barX, y: barY, w: barW, h: e.isElite ? 12 : 10,
+        ratio: hpRatio, lagRatio: lagRatio, shieldRatio: shRatio,
+        theme: 'enemy', time: time || 0
+      });
     }
   }
 
@@ -2305,12 +2453,17 @@
 
   function drawMiniBun(ctx, m, time) {
     var hop = -Math.abs(Math.sin(m.walkPhase || 0)) * 5;
+    var extBun = NS.Assets ? NS.Assets.getImage('foods', 'minion_bun') : null;
     ctx.save();
     ctx.translate(m.x, m.y + hop);
     ctx.fillStyle = 'rgba(74, 44, 29, 0.2)';
     ctx.beginPath(); ctx.ellipse(0, 18, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
-    drawGlossyCircle(ctx, 0, 0, 17, '#FFFFFF', '#FEF3C7', 3.5);
-    drawCuteEyes(ctx, 0, -1, 5.5, 'attack', time, m.x);
+    if (extBun) {
+      drawImageContain(ctx, extBun, 0, -2, 42, 42);
+    } else {
+      drawGlossyCircle(ctx, 0, 0, 17, '#FFFFFF', '#FEF3C7', 3.5);
+      drawCuteEyes(ctx, 0, -1, 5.5, 'attack', time, m.x);
+    }
     fillRoundRect(ctx, -14, -24, 28, 5, 2, '#3B1F0E', null, 0);
     fillRoundRect(ctx, -13, -23, 26 * Math.max(0, m.hp / m.maxHp), 3, 1, '#22C55E', null, 0);
     ctx.restore();
@@ -2319,8 +2472,20 @@
   function drawObstacleProp(ctx, ob, time) {
     var cx = ob.x;
     var cy = ob.y;
+    var propMap = { milk: 'prop_milk', egg_tray: 'prop_egg', pot: 'prop_pot', bowl: 'prop_bowl', locker_post: 'prop_locker', barrel: 'prop_barrel' };
+    var propKey = propMap[ob.type];
+    var extProp = (NS.Assets && propKey) ? NS.Assets.getImage('props', propKey) : null;
     ctx.save();
     // Soft ground contact shadow
+    ctx.fillStyle = 'rgba(74, 44, 29, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + ob.h * 0.42, ob.w * 0.46, ob.h * 0.18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (extProp) {
+      drawImageContain(ctx, extProp, cx, cy - 6, Math.max(96, ob.w * 1.12), Math.max(96, ob.h * 1.25));
+      ctx.restore();
+      return;
+    }
     ctx.fillStyle = 'rgba(74, 44, 29, 0.24)';
     ctx.beginPath();
     ctx.ellipse(cx, cy + ob.h * 0.42, ob.w * 0.46, ob.h * 0.18, 0, 0, Math.PI * 2);
@@ -2621,11 +2786,16 @@
       ctx.translate(proj.x, proj.y - elev);
       ctx.rotate(proj.angle || 0);
       ctx.scale(ps, ps);
-      drawGlossyCircle(ctx, 0, 0, 15, '#BEF264', '#65A30D', 3.5);
-      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2.5;
-      for (var sp = 0; sp < 6; sp++) {
-        var sa = (sp / 6) * Math.PI * 2;
-        ctx.beginPath(); ctx.moveTo(Math.cos(sa) * 12, Math.sin(sa) * 12); ctx.lineTo(Math.cos(sa) * 20, Math.sin(sa) * 20); ctx.stroke();
+      var extDurianVfx = NS.Assets ? NS.Assets.getImage('vfx', 'proj_durian_bomb') : null;
+      if (extDurianVfx) {
+        drawImageContain(ctx, extDurianVfx, 0, 0, 44, 44);
+      } else {
+        drawGlossyCircle(ctx, 0, 0, 15, '#BEF264', '#65A30D', 3.5);
+        ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2.5;
+        for (var sp = 0; sp < 6; sp++) {
+          var sa = (sp / 6) * Math.PI * 2;
+          ctx.beginPath(); ctx.moveTo(Math.cos(sa) * 12, Math.sin(sa) * 12); ctx.lineTo(Math.cos(sa) * 20, Math.sin(sa) * 20); ctx.stroke();
+        }
       }
       ctx.restore();
       return;
@@ -2633,10 +2803,25 @@
 
     ctx.save();
     ctx.translate(proj.x, proj.y);
-    var useFlight = (t === 'burger' || t === 'fries' || t === 'steam' || t === 'flame' || t === 'noodle');
+    var useFlight = (t === 'burger' || t === 'fries' || t === 'steam' || t === 'flame' || t === 'noodle' || t === 'sushi');
     ctx.rotate(useFlight ? (proj.flightAngle || 0) : (proj.angle || 0));
     ctx.scale(ps, ps);
     ctx.lineJoin = 'round';
+
+    var vfxMap = {
+      burger: 'proj_punch_wave',
+      fries: 'proj_fry_arrow',
+      boba: 'proj_boba_pearl',
+      pizza: 'proj_pizza_disc',
+      sushi: 'proj_sushi_slash',
+      durian: 'proj_durian_bomb'
+    };
+    var extVfx = (NS.Assets && vfxMap[t]) ? NS.Assets.getImage('vfx', vfxMap[t]) : null;
+    if (extVfx) {
+      drawImageContain(ctx, extVfx, 0, 0, t === 'pizza' ? 44 : 38, t === 'pizza' ? 32 : 38);
+      ctx.restore();
+      return;
+    }
 
     if (t === 'burger') {
       // Half-moon comic punch shockwave arc
@@ -3011,6 +3196,141 @@
     return false;
   }
 
+  function drawProgressBar25D(ctx, opts) {
+    opts = opts || {};
+    var x = opts.x || 0;
+    var y = opts.y || 0;
+    var w = Math.max(16, opts.w || 200);
+    var h = Math.max(8, opts.h || 24);
+    var ratio = Math.max(0, Math.min(1, opts.ratio || 0));
+    var lagRatio = opts.lagRatio !== undefined && opts.lagRatio !== null ? Math.max(ratio, Math.min(1, opts.lagRatio)) : ratio;
+    var shieldRatio = Math.max(0, Math.min(1, opts.shieldRatio || 0));
+    var t = opts.time || 0;
+    var theme = opts.theme || 'wok';
+
+    var palettes = {
+      wok: opts.frenzy ? ['#FDE047', '#EF4444', '#991B1B'] : ['#FEF08A', '#F97316', '#C2410C'],
+      boss: ['#FCA5A5', '#EF4444', '#991B1B'],
+      wave: ['#BAE6FD', '#38BDF8', '#0369A1'],
+      enemy: ['#FCA5A5', '#EF4444', '#B91C1C'],
+      star: ['#FEF08A', '#F59E0B', '#B45309'],
+      exp: ['#86EFAC', '#22C55E', '#15803D']
+    };
+    var pal = palettes[theme] || palettes.wok;
+    var r = Math.min(Math.round(h * 0.48), 16);
+    var depth = Math.max(2, Math.round(h * 0.18));
+    var pad = h >= 20 ? 3 : 1.5;
+    var innerX = x + pad;
+    var innerY = y + pad;
+    var innerW = Math.max(4, w - pad * 2);
+    var innerH = Math.max(4, h - pad * 2);
+    var innerR = Math.max(2, r - pad);
+
+    ctx.save();
+    // Layer 1: 2.5D extrusion bevel + dark border + trough
+    fillRoundRect(ctx, x, y + depth, w, h, r, '#2A1409', null, 0);
+    fillRoundRect(ctx, x, y, w, h, r, '#1F1109', '#3B1F0E', h >= 20 ? 3.5 : 2);
+
+    // Layer 2: Top recessed inner shadow
+    fillRoundRect(ctx, innerX, innerY, innerW, Math.max(2, innerH * 0.25), innerR, 'rgba(0, 0, 0, 0.36)', null, 0);
+
+    // Layer 3: Damage lag buffer bar
+    if (lagRatio > ratio + 0.005) {
+      var lagW = Math.max(4, innerW * lagRatio);
+      fillRoundRect(ctx, innerX, innerY, lagW, innerH, innerR, '#FEF08A', null, 0);
+    }
+
+    // Layer 4: 3-stop vertical gradient liquid fill + geometric candy stripes + bright edge
+    var fillW = Math.round(innerW * ratio);
+    if (fillW > 2) {
+      var fg = ctx.createLinearGradient(0, innerY, 0, innerY + innerH);
+      fg.addColorStop(0, pal[0]);
+      fg.addColorStop(0.5, pal[1]);
+      fg.addColorStop(1, pal[2]);
+      fillRoundRect(ctx, innerX, innerY, Math.max(innerR * 2, Math.min(innerW, fillW)), innerH, innerR, fg, null, 0);
+
+      if (fillW > 18 && h >= 14) {
+        var offset = (t * 36) % 22;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        for (var sx = innerX - 12 + offset; sx < innerX + fillW - 4; sx += 22) {
+          var x1 = Math.max(innerX + 2, sx);
+          var x2 = Math.min(innerX + fillW - 2, sx + 9);
+          var x3 = Math.min(innerX + fillW - 2, sx + 3);
+          var x4 = Math.max(innerX + 2, sx - 6);
+          if (x2 > x1 && x3 > x4) {
+            ctx.beginPath();
+            ctx.moveTo(x1, innerY + 1);
+            ctx.lineTo(x2, innerY + 1);
+            ctx.lineTo(x3, innerY + innerH - 1);
+            ctx.lineTo(x4, innerY + innerH - 1);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+      }
+
+      if (fillW > 6) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.fillRect(innerX + fillW - 3, innerY + 2, 2.5, Math.max(2, innerH - 4));
+      }
+    }
+
+    // Optional Shield bar overlay along top edge
+    if (shieldRatio > 0.01) {
+      var shW = Math.max(4, innerW * shieldRatio);
+      fillRoundRect(ctx, innerX, innerY, shW, Math.max(3, innerH * 0.34), 2, '#7DD3FC', '#0284C7', 1);
+    }
+
+    // Optional frenzy alert notch
+    if (opts.alertMarker && opts.alertMarker > 0 && opts.alertMarker < 1) {
+      var mx = innerX + innerW * opts.alertMarker;
+      ctx.fillStyle = '#FACC15';
+      ctx.fillRect(mx - 1.5, innerY - 1, 3, innerH + 2);
+    }
+
+    // Layer 5: Top acrylic glass highlight
+    fillRoundRect(ctx, innerX + 2, innerY + 1, Math.max(4, innerW - 4), Math.max(2, innerH * 0.32), innerR, 'rgba(255, 255, 255, 0.36)', null, 0);
+
+    // Optional wave node beads
+    if (opts.nodes && opts.nodes > 1) {
+      for (var n = 0; n < opts.nodes; n++) {
+        var nx = innerX + ((n + 1) / opts.nodes) * innerW;
+        var isCur = n === (opts.activeNode || 0);
+        var isBossEnd = opts.bossEndNode && n === opts.nodes - 1;
+        drawGlossyCircle(ctx, nx, y + h * 0.5, isCur ? 6.5 : 5, isBossEnd ? '#FCA5A5' : '#FEF08A', isBossEnd ? '#DC2626' : (n <= (opts.activeNode || 0) ? '#F59E0B' : '#475569'), 2);
+        if (isBossEnd) drawStrokedText(ctx, '💀', nx, y + h * 0.5, 'bold 10px sans-serif', '#FFFFFF', null, 0);
+      }
+    }
+
+    // Optional centered label
+    if (opts.label) {
+      drawStrokedText(ctx, opts.label, x + w * 0.5, y + h * 0.5, opts.font || ('bold ' + Math.max(12, Math.round(h * 0.56)) + 'px sans-serif'), '#FFFFFF', TEXT_STROKE, 3);
+    }
+
+    // Optional left break-out 2.5D circular badge
+    if (opts.badgeIcon || opts.badgeImg) {
+      var br = Math.round(h * 0.72);
+      var bx = x - 4;
+      var by = y + h * 0.5;
+      if (opts.frenzy || ratio >= 0.99) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(250, 204, 21, ' + (0.65 + 0.35 * Math.sin(t * 8)) + ')';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(bx, by, br + 4, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.fillStyle = '#2A1409';
+      ctx.beginPath(); ctx.arc(bx, by + 3, br, 0, Math.PI * 2); ctx.fill();
+      drawGlossyCircle(ctx, bx, by, br, pal[0], pal[2], 3);
+      if (opts.badgeImg) {
+        ctx.drawImage(opts.badgeImg, bx - br * 0.75, by - br * 0.75, br * 1.5, br * 1.5);
+      } else {
+        drawStrokedText(ctx, opts.badgeIcon, bx, by + 1, 'bold ' + Math.round(br * 1.05) + 'px sans-serif', '#FFFFFF', TEXT_STROKE, 2.5);
+      }
+    }
+    ctx.restore();
+  }
+
   return {
     OUTLINE: OUTLINE,
     TEXT_STROKE: TEXT_STROKE,
@@ -3019,6 +3339,7 @@
     drawStrokedText: drawStrokedText,
     drawWrappedText: drawWrappedText,
     drawCandyButton: drawCandyButton,
+    drawProgressBar25D: drawProgressBar25D,
     drawChapterBackground: drawChapterBackground,
     drawSnackPlatter: drawSnackPlatter,
     drawMiniSnackIcon: drawMiniSnackIcon,

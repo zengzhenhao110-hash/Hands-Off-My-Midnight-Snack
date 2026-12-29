@@ -36,6 +36,7 @@
     this.shareCardCanvas = null;
     this.pressedHit = null;
     this.doubleClaimed = false;
+    this.doubleMult = 2;
     this.doubleAnim = 0;
     this.toast = null;
     this.time = 0;
@@ -91,6 +92,7 @@
     this.selectedCellIdx = -1;
     Ad.resetSession();
     this.doubleClaimed = false;
+    this.doubleMult = 2;
     this.pauseOpen = false;
     this.settingsOpen = false;
     this.signinOpen = false;
@@ -106,25 +108,49 @@
       metaCritDmgBonus: Storage.getMetaCritDmgBonus ? Storage.getMetaCritDmgBonus() : 0,
       callbacks: {
         summon: function (d) { Audio.playSummon(); Platform.track('summon', d); },
-        merge: function (d) { Audio.playMerge(d.level); Platform.vibrate('light'); Platform.track('merge', d); },
+        merge: function (d) {
+          Audio.playMerge(d.level);
+          Platform.vibrate('light');
+          if (NS.Analytics) NS.Analytics.track('merge_milestone', { foodId: d.foodId, toLevel: d.level });
+        },
         shoot: function (fid) { Audio.playShoot(fid); },
         crit: function () { Audio.playCrit(); },
+        coin: function () { if (Audio.playCoin) Audio.playCoin(); },
         freeze: function () { Audio.playFreeze(); },
         spatula: function () { Audio.playSpatula(); Platform.vibrate('heavy'); },
-        wokHei: function () { Audio.playWokHei(); Audio.setBgmMode('wokhei'); Platform.vibrate('heavy'); },
+        wokHei: function () {
+          Audio.playWokHei();
+          Audio.setBgmMode('wokhei');
+          Platform.vibrate('heavy');
+          if (NS.Analytics) NS.Analytics.track('wokhei_trigger', { levelId: levelId });
+        },
         lv5Merge: function () { Audio.playLv5Celebration(); Platform.vibrate('heavy'); },
         steal: function () { Audio.playSteal(); },
         recover: function () { Audio.playRecover(); },
-        bossWarn: function () { Audio.playBossAlarm(); Audio.setBgmMode('boss'); },
-        roguelikePick: function (card) { Platform.track('roguelike_select', { id: card.id }); },
+        bossWarn: function () {
+          Audio.playBossAlarm();
+          Audio.setBgmMode('boss');
+          if (NS.Analytics) NS.Analytics.track('boss_warn', { levelId: levelId });
+        },
+        bossActive: function () { Audio.setBgmMode('boss'); },
+        roguelikeOpen: function () { if (Audio.playCardFlip) Audio.playCardFlip(); },
+        roguelikePick: function (card) {
+          if (NS.Analytics) NS.Analytics.track('roguelike_pick', { cardId: card.id, archetype: card.archetype || 'general' });
+        },
         tutorialComplete: function (key) {
           var s = Storage.get();
           s.tutorialDone[key] = true;
           if (key === 'lv3') s.speed2xUnlocked = true;
           Storage.save();
+          if (NS.Analytics) NS.Analytics.track('guide_step', { step: key });
         },
         win: function (sum) {
           Audio.playWin();
+          if (Audio.playStar) {
+            for (var si = 0; si < (sum.stars || 0); si++) {
+              (function (idx) { setTimeout(function () { Audio.playStar(idx); }, 260 + idx * 240); })(si);
+            }
+          }
           Audio.setBgmMode('home');
           Platform.recorderStop();
           if (sum.mode === 'daily') {
@@ -140,7 +166,7 @@
           }
           Storage.recordStats({ merges: sum.mergeCount, kills: sum.kills, wins: 1, wokHeis: sum.wokHeiCount, bossKills: sum.bossKills });
           Platform.setFriendRankScore(Storage.get());
-          Platform.track('level_win', sum);
+          if (NS.Analytics) NS.Analytics.track('level_end', { levelId: sum.levelId, mode: sum.mode, result: 'win', stars: sum.stars, durationSec: sum.elapsed, maxUnitLv: sum.maxLevelReached, reviveCount: sum.reviveCount });
         },
         fail: function (sum) {
           Audio.playFail();
@@ -153,14 +179,14 @@
             Storage.recordStats({ endlessBest: sum.waveReached });
           }
           Storage.recordStats({ merges: sum.mergeCount, kills: sum.kills, wokHeis: sum.wokHeiCount, bossKills: sum.bossKills });
-          Platform.track('level_fail', sum);
+          if (NS.Analytics) NS.Analytics.track('level_end', { levelId: sum.levelId, mode: sum.mode, result: 'fail', stars: 0, durationSec: sum.elapsed, maxUnitLv: sum.maxLevelReached, reviveCount: sum.reviveCount });
         }
       }
     });
 
     Audio.setBgmMode(this.engine.levelCfg.hasBoss ? 'boss' : 'battle');
     Platform.recorderStart();
-    Platform.track('level_start', { levelId: levelId, mode: mode || 'campaign' });
+    if (NS.Analytics) NS.Analytics.track('level_start', { levelId: levelId, mode: mode || 'campaign' });
     self._resetDrag();
   };
 
@@ -209,6 +235,7 @@
       shareCardCanvas: this.shareCardCanvas,
       pressedHit: this.pressedHit,
       doubleClaimed: this.doubleClaimed,
+      doubleMult: this.doubleMult,
       doubleAnim: this.doubleAnim,
       toast: this.toast,
       mockAd: Ad.getMockAdState(),
@@ -331,7 +358,13 @@
         this.screen = 'LEVEL_SELECT';
         break;
       case 'btn_tab_chapter': this.selectedChapter = data; break;
-      case 'btn_star_chest': Storage.claimStarChest(data); break;
+      case 'btn_star_chest':
+        var chestRes = Storage.claimStarChest(data);
+        if (chestRes.ok) {
+          if (Audio.playChest) Audio.playChest();
+          if (NS.Analytics) NS.Analytics.track('star_chest_claim', { chestId: data });
+        }
+        break;
       case 'btn_back_home': this.screen = 'HOME'; break;
       case 'btn_pick_level': this.startLevel(data, 'campaign'); break;
       case 'btn_codex': this.screen = 'CODEX'; break;
@@ -342,6 +375,8 @@
       case 'btn_codex_upgrade':
         var upRes = Storage.upgradeFoodMeta(data);
         if (upRes.ok) {
+          if (Audio.playCoin) Audio.playCoin();
+          if (NS.Analytics) NS.Analytics.track('codex_upgrade', { foodId: data, level: upRes.level });
           this.showToast('升至Lv.' + upRes.level + '！永久暴击伤害 +' + upRes.critBonusPct + '%', '#4ADE80', 2.2);
         } else if (upRes.reason === 'NO_ING') {
           this.showToast('还差 ' + upRes.need + ' 份食材！闯关可获取', '#F59E0B', 2.0);
@@ -350,7 +385,13 @@
         }
         break;
       case 'btn_decor': this.screen = 'DECOR'; break;
-      case 'btn_decor_upgrade': Storage.upgradeDecor(data); break;
+      case 'btn_decor_upgrade':
+        var decRes = Storage.upgradeDecor(data);
+        if (decRes.ok) {
+          if (Audio.playChest) Audio.playChest();
+          if (NS.Analytics) NS.Analytics.track('decor_upgrade', { decorId: data });
+        }
+        break;
       case 'btn_daily': this.screen = 'DAILY'; break;
       case 'btn_daily_start': this.startLevel(901, 'daily'); break;
       case 'btn_daily_retry_ad':
@@ -361,7 +402,14 @@
       case 'btn_rank': this.screen = 'RANK'; break;
       case 'btn_rank_share': Platform.shareReport({ levelId: save.unlockedLevel }); break;
       case 'btn_signin': this.signinOpen = true; break;
-      case 'btn_signin_claim': Storage.claimSignin(); break;
+      case 'btn_signin_claim':
+        var siRes = Storage.claimSignin();
+        if (siRes.ok) {
+          if (Audio.playChest) Audio.playChest();
+          if (NS.Analytics) NS.Analytics.track('signin_claim', { day: siRes.reward.day, type: siRes.reward.type });
+          this.showToast('签到成功：' + siRes.reward.label + '！', '#4ADE80', 2.2);
+        }
+        break;
       case 'btn_signin_close': this.signinOpen = false; break;
       case 'btn_achieve': this.achieveOpen = true; break;
       case 'btn_ach_claim': Storage.claimAchievement(data); break;
@@ -385,6 +433,7 @@
             d.skinShards += 2;
             d.totalCoins += 80;
             Storage.save();
+            if (Audio.playChest) Audio.playChest();
             self.showToast('补给箱已领取：+80金币 +1召唤券 +2碎片！', '#4ADE80', 2.4);
           },
           onCancel: function () {
@@ -425,6 +474,14 @@
           });
         }
         break;
+      case 'btn_ad09_lv5boost':
+        if (this.engine) {
+          Ad.showRewardedAd('AD_09', {
+            onReward: function () { self.engine.grantLv5Boost(); },
+            onFallback: function (msg) { self.engine.pushBanner(msg, '#38BDF8', 2.2); }
+          });
+        }
+        break;
       case 'btn_rg_pick': if (this.engine) this.engine.pickRoguelike(data); break;
       case 'btn_rg_refresh':
         if (this.engine) {
@@ -447,14 +504,18 @@
           var sum = this.engine.getSummary();
           Ad.showRewardedAd('AD_02', {
             onReward: function () {
+              var isCrit3x = Math.random() < 0.30;
+              var mult = isCrit3x ? 3 : 2;
               self.doubleClaimed = true;
+              self.doubleMult = mult;
               self.doubleAnim = 0.85;
               Storage.markRunDoubled(self.engine.runId);
               var s = Storage.get();
-              s.totalCoins += sum.rewardCoins;
-              s.totalIngredients += sum.rewardIngredients;
+              s.totalCoins += sum.rewardCoins * (mult - 1);
+              s.totalIngredients += sum.rewardIngredients * (mult - 1);
               Storage.save();
-              self.showToast('+' + sum.rewardCoins + '金币 +' + sum.rewardIngredients + '食材 已翻倍到账！', '#FACC15', 2.5);
+              if (Audio.playCoin) Audio.playCoin();
+              self.showToast(isCrit3x ? ('💥 3倍暴击！+' + sum.rewardCoins * 3 + '金币 +' + sum.rewardIngredients * 3 + '食材！') : ('+' + sum.rewardCoins * 2 + '金币 +' + sum.rewardIngredients * 2 + '食材 已翻倍到账！'), '#FACC15', 2.5);
             },
             onCancel: function () {
               self.showToast('未完整观看广告，暂未发放奖励', '#F59E0B', 2.0);
@@ -466,6 +527,7 @@
       case 'btn_res_share':
         if (this.engine) {
           var sumShare = this.engine.getSummary();
+          if (NS.Analytics) NS.Analytics.track('share_report', { levelId: sumShare.levelId, stars: sumShare.stars });
           var cardCanvas = NS.RenderArt.generateShareCard(sumShare, save);
           if (Platform.env === 'WECHAT' || Platform.env === 'DOUYIN') {
             Platform.shareReport(sumShare, cardCanvas);

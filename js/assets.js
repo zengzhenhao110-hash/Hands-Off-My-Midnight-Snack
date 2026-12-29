@@ -32,7 +32,7 @@
     var avail = Config.AvailableExternalAssets;
     var hasAvailMap = Boolean(avail && typeof avail === 'object');
     var inlineData = root.__INLINE_ASSET_DATA__ || null;
-    ['bg', 'foods', 'foodEvolutions', 'enemies', 'ui'].forEach(function (group) {
+    ['bg', 'foods', 'foodEvolutions', 'enemies', 'ui', 'props', 'snacks', 'vfx'].forEach(function (group) {
       var map = manifest[group] || {};
       Object.keys(map).forEach(function (key) {
         var fullKey = group + ':' + key;
@@ -85,6 +85,10 @@
   function getFoodImage(id, level) {
     if (!Config.MonetizationConfig.ENABLE_EXTERNAL_ASSETS) return null;
     var lv = level || 1;
+    if (id === 'food_01' && NS.Storage && NS.Storage.get().skins && NS.Storage.get().skins.golden_burger) {
+      var skinImg = getImage('foodEvolutions', 'food_01_lv5');
+      if (skinImg) return skinImg;
+    }
     if (lv >= 5) {
       var img5 = getImage('foodEvolutions', id + '_lv5');
       if (img5) return img5;

@@ -2,6 +2,7 @@
 
 require('./js/config.js');
 require('./js/platform.js');
+require('./js/analytics.js');
 require('./js/storage.js');
 require('./js/assets.js');
 require('./js/audio.js');

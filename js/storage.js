@@ -85,7 +85,9 @@
       speed2xUnlocked: false,
       tutorialDone: { lv1: false, lv2: false, lv3: false },
       settings: { music: true, sfx: true, vibration: true, quality: 'high' },
-      adStats: { day: todayStr(), totalCount: 0, dailySlots: {} }
+      adStats: { day: todayStr(), totalCount: 0, dailySlots: {} },
+      skins: { golden_burger: false },
+      privilege: { adFreeForever: false, adFreeTickets: 0 }
     };
   }
 
@@ -149,6 +151,8 @@
       _data.settings = Object.assign(def.settings, p.settings || {});
       _data.adStats = Object.assign(def.adStats, p.adStats || {});
       _data.adStats.dailySlots = (p.adStats && p.adStats.dailySlots) || {};
+      _data.skins = Object.assign(def.skins, p.skins || {});
+      _data.privilege = Object.assign(def.privilege, p.privilege || {});
     } catch (e) {
       _data = def;
     }
@@ -245,10 +249,24 @@
     var reward = NS.Config.SIGNIN_REWARDS[d.signin.daysClaimed];
     d.signin.daysClaimed += 1;
     d.signin.lastClaimDate = today;
-    if (reward.type === 'coins') d.totalCoins += reward.amount;
-    else if (reward.type === 'tickets') d.summonTickets += reward.amount;
+    if (reward.type === 'coins') {
+      d.totalCoins += reward.amount;
+      if (reward.tickets) d.summonTickets += reward.tickets;
+    } else if (reward.type === 'tickets') d.summonTickets += reward.amount;
     else if (reward.type === 'ingredients') d.totalIngredients += reward.amount;
     else if (reward.type === 'shards') d.skinShards += reward.amount;
+    else if (reward.type === 'unlock_food' && reward.foodId) {
+      if (d.unlockedFoods.indexOf(reward.foodId) === -1) {
+        d.unlockedFoods.push(reward.foodId);
+        if (!d.foodLevels) d.foodLevels = {};
+        d.foodLevels[reward.foodId] = d.foodLevels[reward.foodId] || 1;
+      } else {
+        d.totalCoins += 200;
+      }
+    } else if (reward.type === 'skin' && reward.skinId) {
+      if (!d.skins) d.skins = {};
+      d.skins[reward.skinId] = true;
+    }
     save();
     return { ok: true, reward: reward };
   }

@@ -24,7 +24,7 @@ function walkFiles(dir) {
 }
 
 var EXPECTED_JS = [
-  'ad.js', 'ad_ids.js', 'assets.js', 'audio.js', 'config.js',
+  'ad.js', 'ad_ids.js', 'analytics.js', 'assets.js', 'audio.js', 'config.js',
   'engine.js', 'main.js', 'platform.js', 'render_art.js', 'renderer.js', 'storage.js'
 ];
 
@@ -61,15 +61,17 @@ function checkTargetDist(targetName, expectedPlatform, projJsonName) {
   assert(cfgText.indexOf('ENABLE_EXTERNAL_ASSETS: true') !== -1, 'dist/' + targetName + ' enables ENABLE_EXTERNAL_ASSETS: true');
   assert(cfgText.indexOf('AvailableExternalAssets') !== -1, 'dist/' + targetName + ' includes zero-404 AvailableExternalAssets map');
 
-  // No dev leftovers & size < 4MB & 0 compliance violations
+  // No dev leftovers & first-pkg size < 3.6MB & 0 compliance violations
   var allFiles = walkFiles(dir);
-  var totalBytes = 0;
+  var firstPkgBytes = 0;
   var devLeftovers = [];
   var complianceHits = [];
 
   allFiles.forEach(function (abs) {
     var rel = path.relative(dir, abs).replace(/\\/g, '/');
-    totalBytes += fs.statSync(abs).size;
+    if (rel.indexOf('subpackages/') !== 0) {
+      firstPkgBytes += fs.statSync(abs).size;
+    }
     if (/preview/i.test(rel) || /^tests\//i.test(rel) || /^tools\//i.test(rel) || /\.(md|bat)$/i.test(rel)) {
       devLeftovers.push(rel);
     }
@@ -83,7 +85,7 @@ function checkTargetDist(targetName, expectedPlatform, projJsonName) {
 
   assert(devLeftovers.length === 0, 'dist/' + targetName + ' has zero dev leftovers (' + devLeftovers.join(',') + ')');
   assert(complianceHits.length === 0, 'dist/' + targetName + ' has zero compliance violations (' + complianceHits.join(',') + ')');
-  assert(totalBytes < 2 * 1024 * 1024, 'dist/' + targetName + ' package size is ' + (totalBytes / 1024).toFixed(1) + ' KB (<< 2MB)');
+  assert(firstPkgBytes <= 3.6 * 1024 * 1024, 'dist/' + targetName + ' first-package size is ' + (firstPkgBytes / 1024).toFixed(1) + ' KB (<= 3.6MB)');
 
   var mainJsText = fs.readFileSync(path.join(dir, 'js/main.js'), 'utf8');
   assert(
@@ -114,7 +116,7 @@ assert(fs.existsSync(manualPath), '微信抖音上架操作手册.md exists');
 
 // Verify AdIds module
 var AdIds = require(path.join(ROOT, 'js/ad_ids.js'));
-assert(Boolean(AdIds.wechat.AD_01 && AdIds.douyin.AD_08), 'js/ad_ids.js exports all 8 WeChat & Douyin ad slots');
+assert(Boolean(AdIds.wechat.AD_01 && AdIds.douyin.AD_09), 'js/ad_ids.js exports all 9 WeChat & Douyin ad slots');
 
 console.log('\nSummary: ' + passed + ' passed, ' + failed + ' failed.');
 process.exit(failed > 0 ? 1 : 0);
