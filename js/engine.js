@@ -133,6 +133,9 @@
     this.spatulaCd = 0;
     this.spatulaAnim = 0;
     this.hitStopTimer = 0;
+    this.slowMoTimer = 0;
+    this.timeScale = 1.0;
+    this.koFocus = null;
     this.shakeTimer = 0;
     this.shakeIntensity = 0;
 
@@ -226,6 +229,7 @@
     this.poisonZones = [];
     this.projectiles = [];
     this.effects = [];
+    this.debris = [];
     this.particles = [];
     this.floatingTexts = [];
     this.fleeingEnemies = [];
@@ -299,12 +303,24 @@
       done: false
     };
 
+    var tutV14Active = Boolean(this.mode === 'campaign' && levelCfg.id === 1 && (this.options.forceTutorialV14 || this.options.tutorialV14Pending));
+    this.tutorialV14 = {
+      active: tutV14Active,
+      completed: false,
+      skipped: false,
+      stepIndex: 0,
+      step: tutV14Active ? 'drag_to_buff' : null,
+      dragFromIdx: 3,
+      dragToIdx: 4,
+      synergyAutoTimer: 0
+    };
+
     if (this.mode === 'endless') {
       this.pushBanner('无尽守夜开始！坚持更多波次！', '#8B5CF6', 2.4);
     } else if (this.mode === 'daily') {
       this.pushBanner(levelCfg.name + ' 开始！', '#EC4899', 2.4);
     } else if (levelCfg.id === 1) {
-      this.pushBanner('冰箱保卫战开始！先守住这一波', '#F59E0B', 2.2);
+      this.pushBanner('守住 5 份夜宵 = ★★★ · 全丢光判负可复活', '#F59E0B', 2.4);
     } else if (levelCfg.id === 2) {
       this.pushBanner('发现同款美食，快试试合成！', '#F59E0B', 2.2);
     } else if (levelCfg.hasBoss) {
@@ -367,15 +383,19 @@
     ];
     var bosses = Config.BOSS_CODEX_KEYS;
     var isBoss = (idx + 1) % 5 === 0;
+    var extraElite = idx >= 2 ? Math.floor(idx / 2) : 0;
     var spawns = [
-      { type: pool[idx % pool.length], count: 6 + Math.min(12, idx), interval: Math.max(0.4, 0.9 - idx * 0.02) },
-      { type: pool[(idx + 3) % pool.length], count: 4 + Math.min(10, Math.floor(idx * 0.7)), interval: 0.75 }
+      { type: pool[idx % pool.length], count: 7 + Math.min(14, idx * 2), interval: Math.max(0.30, 0.82 - idx * 0.05) },
+      { type: pool[(idx + 3) % pool.length], count: 5 + Math.min(12, idx), interval: Math.max(0.42, 0.70 - idx * 0.03) }
     ];
+    if (extraElite > 0) {
+      spawns.push({ type: idx % 2 === 0 ? 'cat' : 'elite_rat', count: Math.min(5, extraElite + 1), interval: 0.9 });
+    }
     if (isBoss) {
       var bId = bosses[Math.floor(idx / 5) % bosses.length];
       spawns.unshift({ type: bId, count: 1, cols: [1] });
     }
-    return { delay: idx === 0 ? 1.0 : 2.5, isBossWave: isBoss, spawns: spawns };
+    return { delay: idx === 0 ? 1.0 : 2.2, isBossWave: isBoss, spawns: spawns };
   };
 
   BattleEngine.prototype._setupWave = function (idx) {
@@ -436,10 +456,6 @@
     this.waveGuideTimer = 2.2;
 
     if (w.isBossWave) {
-      if (this.mode === 'campaign' && !this.bossRoguelikeTriggered) {
-        this.bossRoguelikeTriggered = true;
-        this.triggerRoguelike();
-      }
       var bossType = null;
       for (var bi = 0; bi < w.spawns.length; bi++) {
         var bCand = Config.ENEMIES[w.spawns[bi].type];
@@ -475,9 +491,12 @@
 
   BattleEngine.prototype.getSummonCost = function () {
     var base = Config.getSummonCostByCount
-      ? Config.getSummonCostByCount(this.summonCount)
+      ? Config.getSummonCostByCount(this.summonCount, this.levelId)
       : Math.min(200, 50 + (this.summonCount || 0) * 20);
-    return Math.max(10, Math.round(base * (1 - this.buffs.summonDiscount)));
+    var disc = Math.min(0.35, this.buffs.summonDiscount || 0);
+    var finalCost = Math.round(base * (1 - disc));
+    if (this.summonCount > 0) return Math.max(60, finalCost);
+    return Math.max(10, finalCost);
   };
 
   BattleEngine.prototype.canSummon = function () {
@@ -508,7 +527,9 @@
           if (u.level === 1 && lv1Ids.indexOf(u.id) === -1) lv1Ids.push(u.id);
         }
       }
-      if (this.noMatchStreak >= 3 && (lv1Ids.length > 0 || mergeableIds.length > 0)) {
+      if (this.tutorialV14 && this.tutorialV14.active && this.tutorialV14.step === 'merge_drag' && this.getMergeablePairs().length === 0 && lv1Ids.length > 0) {
+        chosenId = lv1Ids[0];
+      } else if (this.noMatchStreak >= 3 && (lv1Ids.length > 0 || mergeableIds.length > 0)) {
         var pityPool = lv1Ids.length > 0 ? lv1Ids : mergeableIds;
         chosenId = pityPool[Math.floor(this.rng() * pityPool.length)];
       } else {
@@ -539,6 +560,14 @@
       this.tutorial.done = true;
       this.tutorial.step = null;
       this.emit('tutorialComplete', 'lv1');
+    }
+    if (this.tutorialV14 && this.tutorialV14.active && this.tutorialV14.step === 'summon_food') {
+      this.tutorialV14.stepIndex = 2;
+      this.tutorialV14.step = 'merge_drag';
+      if (this.getMergeablePairs().length === 0 && this.getUnlockedEmptyCells().length > 0) {
+        this.gold = Math.max(this.gold, this.getSummonCost());
+      }
+      this.emit('tutorialV14Step', { step: 'merge_drag', stepIndex: 2 });
     }
 
     this.recomputeSynergies(false);
@@ -577,7 +606,7 @@
     return false;
   };
 
-  BattleEngine.prototype._executeMerge = function (fromIdx, toIdx) {
+  BattleEngine.prototype._executeMerge = function (fromIdx, toIdx, opts) {
     var fromCell = this.cells[fromIdx];
     var toCell = this.cells[toIdx];
     if (!fromCell || !toCell || !fromCell.unit || !toCell.unit) return false;
@@ -615,15 +644,24 @@
       this.pushBanner('⚡ 觉醒！形态进化！', '#A855F7', 2.2);
     } else if (b.level >= 5) {
       var formName = (cfg.forms && cfg.forms[4]) || cfg.name;
+      this.hitStopTimer = Math.max(this.hitStopTimer, 0.065);
+      this.triggerShake(0.32, 9);
       this.pushBanner('✨ 满级诞生！' + formName + '降临 ✨', '#FACC15', 2.5);
       this._spawnParticles(375, 420, '#FDE047', 26, 220);
       this.emit('lv5Merge', { foodId: b.id, formName: formName });
     }
 
+    var manualBonus = (opts && opts.manual) ? 20 : 0;
+    if (manualBonus > 0) {
+      this.gold += manualBonus;
+      this.totalGoldEarned += manualBonus;
+      this.addFloatingText(pos.x, pos.y - 76, '✨ 手动合成 +' + manualBonus + '币!', '#34D399', 24, false, 'gold');
+      this.emit('coin');
+    }
     if (this.buffs.mergeRefund > 0) {
       this.gold += this.buffs.mergeRefund;
       this.totalGoldEarned += this.buffs.mergeRefund;
-      this.addFloatingText(pos.x, pos.y - 78, '+' + this.buffs.mergeRefund + '金币', '#34D399', 24, false, 'gold');
+      this.addFloatingText(pos.x, pos.y - 102, '+' + this.buffs.mergeRefund + '金币', '#34D399', 22, false, 'gold');
       this.emit('coin');
     }
 
@@ -633,8 +671,14 @@
       this.tutorial.step = null;
       this.emit('tutorialComplete', 'lv2');
     }
+    if (this.tutorialV14 && this.tutorialV14.active && this.tutorialV14.step === 'merge_drag') {
+      this.tutorialV14.stepIndex = 3;
+      this.tutorialV14.step = 'synergy_hint';
+      this.tutorialV14.synergyAutoTimer = 2.5;
+      this.emit('tutorialV14Step', { step: 'synergy_hint', stepIndex: 3 });
+    }
 
-    this.emit('merge', { foodId: b.id, level: b.level, cellIndex: toIdx });
+    this.emit('merge', { foodId: b.id, level: b.level, cellIndex: toIdx, manual: Boolean(manualBonus) });
     return true;
   };
 
@@ -645,7 +689,7 @@
     while (guard++ < 20) {
       var pairs = this.getMergeablePairs();
       if (pairs.length === 0) break;
-      if (this._executeMerge(pairs[0].from, pairs[0].to)) count++;
+      if (this._executeMerge(pairs[0].from, pairs[0].to, { manual: false })) count++;
       else break;
     }
     if (count > 0) this.recomputeSynergies(false);
@@ -660,7 +704,7 @@
     if (!fromCell || !fromCell.unit || !toCell || !toCell.unlocked) return { ok: false, action: 'bounce' };
 
     if (toCell.unit && toCell.unit.id === fromCell.unit.id && toCell.unit.level === fromCell.unit.level && toCell.unit.level < 5) {
-      this._executeMerge(fromIdx, toIdx);
+      this._executeMerge(fromIdx, toIdx, { manual: true });
       this.recomputeSynergies(false);
       return { ok: true, action: 'merge', level: toCell.unit.level };
     }
@@ -677,6 +721,16 @@
       else if (toCfg.culinaryRole === 'wok_melee') this.addFloatingText(toPos.x, toPos.y - 34, '🔥 锅气余温+35%!', '#FB923C', 20);
     }
     this.recomputeSynergies(false);
+    if (this.tutorialV14 && this.tutorialV14.active && this.tutorialV14.step === 'drag_to_buff' && toCell.buffType) {
+      var buffPos = getCellCenter(toCell.row, toCell.col);
+      var buffCfg = Config.FOODS[toCell.unit.id] || {};
+      var buffRange = (buffCfg.range || 260) * (1 + (toCell.unit.level - 1) * 0.05);
+      this.effects.push({ type: 'tutorial_range_flash', x: buffPos.x, y: buffPos.y, range: buffRange, timer: 0.75, maxTimer: 0.75 });
+      this.addFloatingText(buffPos.x, buffPos.y - 44, '站对位置！伤害飙升！', '#FACC15', 24, true);
+      this.tutorialV14.stepIndex = 1;
+      this.tutorialV14.step = 'summon_food';
+      this.emit('tutorialV14Step', { step: 'summon_food', stepIndex: 1 });
+    }
     this.emit('swap', { from: fromIdx, to: toIdx });
     return { ok: true, action: 'swap' };
   };
@@ -897,8 +951,8 @@
     if (this.phase !== 'PLAYING' || this.spatulaCd > 0) return false;
     this.spatulaCd = this.getSpatulaMaxCd();
     this.spatulaAnim = 0.85;
-    this.hitStopTimer = 0.08;
-    this.triggerShake(0.4, 11);
+    this.hitStopTimer = 0.065;
+    this.triggerShake(0.35, 6);
     this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_spatula_slam', x: 375, y: 520, size: 320, additive: true, timer: 0.48, maxTimer: 0.48 });
     for (var i = 0; i < this.enemies.length; i++) {
       var e = this.enemies[i];
@@ -909,7 +963,38 @@
       this.addFloatingText(e.x, e.y - 18, '拍扁!', '#FACC15', 26, true);
     }
     this.pushBanner('🍳 大厨锅铲！全屏拍扁眩晕2.2秒', '#FBBF24', 2.0);
+    if (this.tutorialV14 && this.tutorialV14.active && this.tutorialV14.step === 'spatula_clear') {
+      this.tutorialV14.active = false;
+      this.tutorialV14.completed = true;
+      this.tutorialV14.stepIndex = 5;
+      this.tutorialV14.step = null;
+      this.pushBanner('🎓 新手厨神出师啦！', '#4ADE80', 2.4);
+      this.emit('tutorialV14Complete', { completed: true });
+    }
     this.emit('spatula');
+    return true;
+  };
+
+  BattleEngine.prototype.getTutorialV14State = function () {
+    return this.tutorialV14;
+  };
+
+  BattleEngine.prototype.ackTutorialSynergy = function () {
+    if (!this.tutorialV14 || !this.tutorialV14.active || this.tutorialV14.step !== 'synergy_hint') return false;
+    this.tutorialV14.stepIndex = 4;
+    this.tutorialV14.step = 'spatula_clear';
+    this.tutorialV14.synergyAutoTimer = 0;
+    this.spatulaCd = 0;
+    this.emit('tutorialV14Step', { step: 'spatula_clear', stepIndex: 4 });
+    return true;
+  };
+
+  BattleEngine.prototype.skipTutorialV14 = function () {
+    if (!this.tutorialV14) return false;
+    this.tutorialV14.active = false;
+    this.tutorialV14.skipped = true;
+    this.tutorialV14.step = null;
+    this.emit('tutorialV14Skip', { skipped: true });
     return true;
   };
 
@@ -986,13 +1071,11 @@
     for (var b = 0; b < bu.length; b++) boardIds[bu[b].unit.id] = true;
 
     var pool = Config.ROGUELIKE_POOL.filter(function (card) {
-      if (card.requiresFood) {
-        if (self.summonPool.indexOf(card.requiresFood) === -1 && !boardIds[card.requiresFood]) {
-          return false;
-        }
+      if (card.requiresFood && !boardIds[card.requiresFood]) {
+        return false;
       }
       if (card.requiresBurn) {
-        if (self.buffs.teamBurnDps <= 0 && self.summonPool.indexOf('food_05') === -1 && !boardIds.food_05) {
+        if (self.buffs.teamBurnDps <= 0 && !boardIds.food_05) {
           return false;
         }
       }
@@ -1157,7 +1240,7 @@
   BattleEngine.prototype._spawnEnemy = function (typeId, col) {
     var cfg = Config.ENEMIES[typeId] || Config.ENEMIES.rat;
     var chScale = this.mode === 'endless'
-      ? Math.pow(1.08, this.waveIndex)
+      ? (2.3 * Math.pow(1.42, this.waveIndex))
       : (this.levelCfg.hpScale || 1.0);
     var waveScale = this.mode === 'endless' ? 1 : (1 + this.waveIndex * 0.12);
     var hp;
@@ -1194,6 +1277,9 @@
     if (NS.Storage) NS.Storage.markEnemySeen(cfg.id, cfg.isBoss);
 
     var speedScale = (terrain && terrain.pathSpeedScale) ? terrain.pathSpeedScale : 1;
+    if (this.mode === 'endless' && this.waveIndex >= 2) {
+      speedScale *= (1 + Math.min(0.85, (this.waveIndex - 1) * 0.22));
+    }
     var totalLaneDist = computeLaneLength(wps);
     var enemy = {
       uid: this.nextUid++,
@@ -1268,7 +1354,7 @@
   BattleEngine.prototype._spawnParticles = function (x, y, color, count, speed, additive) {
     var q = getQualityMode();
     var isLow = q === 'low';
-    var cap = isLow ? 45 : (q === 'medium' ? 90 : 140);
+    var cap = isLow ? 45 : (q === 'medium' ? 60 : 110);
     if (this.particles.length >= cap) return;
     var actualCount = isLow ? Math.max(1, Math.ceil(count * 0.4)) : (q === 'medium' ? Math.max(1, Math.ceil(count * 0.7)) : count);
     for (var i = 0; i < actualCount && this.particles.length < cap; i++) {
@@ -1286,6 +1372,31 @@
         maxTimer: 0.55
       });
     }
+  };
+
+  BattleEngine.prototype._spawnDebris = function (x, y, count) {
+    var q = getQualityMode();
+    var n = q === 'low' ? 3 : Math.max(4, Math.min(8, count || 6));
+    var colors = ['#FACC15', '#FB923C', '#E2E8F0', '#F59E0B'];
+    for (var i = 0; i < n; i++) {
+      if (this.debris.length >= 42) this.debris.shift();
+      var ang = -Math.PI * 0.1 - this.rng() * Math.PI * 0.8 + (this.rng() - 0.5) * 0.8;
+      var spd = 110 + this.rng() * 140;
+      this.debris.push({
+        x: x + (this.rng() - 0.5) * 16,
+        y: y + (this.rng() - 0.5) * 12,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 60,
+        gravity: 540,
+        rot: this.rng() * Math.PI * 2,
+        rotSpd: (this.rng() < 0.5 ? -1 : 1) * (5 + this.rng() * 6),
+        size: 16 + this.rng() * 10,
+        color: colors[i % colors.length],
+        timer: 0.58 + this.rng() * 0.18,
+        maxTimer: 0.76
+      });
+    }
+    this.emit('debrisShatter');
   };
 
   BattleEngine.prototype._pushEffect = function (ef) {
@@ -1324,9 +1435,17 @@
     }
     var nearCount = 0;
     var proxSq = 46 * 46;
+    var numericDmg = !isCrit && /^\d+$/.test(String(text || '')) ? parseInt(text, 10) : 0;
     for (var i = 0; i < this.floatingTexts.length; i++) {
       var ft = this.floatingTexts[i];
-      if (ft.kind !== 'gold' && distSq(ft.x, ft.y, x, y) < proxSq) nearCount++;
+      if (ft.kind !== 'gold' && distSq(ft.x, ft.y, x, y) < proxSq) {
+        if (numericDmg > 0 && !ft.isCrit && ft.age < 0.10 && /^\d+$/.test(String(ft.text || ''))) {
+          ft.text = String(parseInt(ft.text, 10) + numericDmg);
+          ft.timer = Math.max(ft.timer, 0.85);
+          return;
+        }
+        nearCount++;
+      }
     }
     if (nearCount >= 3 && !isCrit) return;
     if (this.floatingTexts.length >= ftCap) {
@@ -1366,7 +1485,7 @@
     if (!prop || prop.broken) return false;
     var dealt = Math.max(1, Math.round(dmg || 25));
     prop.hp = Math.max(0, prop.hp - dealt);
-    prop.hitFlash = 0.10;
+    prop.hitFlash = 0.07;
     prop.shakeTimer = 0.18;
     this._spawnParticles(prop.x, prop.y, '#FACC15', 4, 90, true);
     this.addFloatingText(prop.x, prop.y - 26, '-' + dealt, '#FEF08A', 20);
@@ -1375,10 +1494,13 @@
       var bounty = prop.bountyGold || 80;
       this.gold += bounty;
       this.totalGoldEarned += bounty;
+      this.triggerShake(0.22, 6);
+      this._spawnDebris(prop.x, prop.y, 7);
       this._spawnParticles(prop.x, prop.y, '#FACC15', 14, 150, true);
       this._pushEffect({ type: 'splash', x: prop.x, y: prop.y, radius: 75, timer: 0.32, maxTimer: 0.32 });
       this.addFloatingText(prop.x, prop.y - 44, '+' + bounty + '币!', '#FACC15', 28, false, 'gold');
       this.pushBanner('🥚 敲碎赏金蛋盒！+' + bounty + '币 解锁强力餐盘', '#FACC15', 2.2);
+      if (NS.RenderArt && typeof NS.RenderArt.invalidateStageCache === 'function') NS.RenderArt.invalidateStageCache();
       this.emit('propBreak', { type: prop.type, bountyGold: bounty, source: source || 'tap' });
 
       if (typeof prop.row === 'number' && typeof prop.col === 'number') {
@@ -1453,7 +1575,7 @@
     if (opts.meltRatio && (enemy.slowTimer > 0 || enemy.freezeTimer > 0)) dmg += rawDmg * opts.meltRatio;
 
     var finalDmg = Math.max(1, Math.round(dmg));
-    enemy.hitFlash = 0.06;
+    enemy.hitFlash = 0.07;
     enemy.hitSquash = 0.14;
     if (opts.hitDirX !== undefined && !opts.isBurn && enemy.carryingSnackIdx < 0) {
       if (!enemy.hitKnockCd || enemy.hitKnockCd <= 0) {
@@ -1470,6 +1592,7 @@
       this._spawnParticles(enemy.x, enemy.y, '#38BDF8', 4, 120, true);
     }
     var hitShield = enemy.shield > 0 || (enemy.id === 'beetle' && !opts.isBurn && !opts.isSplash);
+    var prevShield = enemy.shield || 0;
     var totalDealt = finalDmg;
     if (enemy.shield > 0) {
       var shMult = opts.shieldMult || 1.0;
@@ -1477,6 +1600,13 @@
       enemy.shield -= absorbed;
       finalDmg = Math.max(0, finalDmg - Math.round(absorbed / shMult));
       totalDealt = absorbed + finalDmg;
+      if (prevShield > 0 && enemy.shield <= 0) {
+        this._spawnDebris(enemy.x, enemy.y, 6);
+        if (enemy.isBoss) {
+          this.hitStopTimer = Math.max(this.hitStopTimer, 0.065);
+          this.triggerShake(0.24, 5);
+        }
+      }
     }
     enemy.hp -= finalDmg;
     var srcFoodId = opts.sourceFoodId || opts.foodId || null;
@@ -1530,6 +1660,7 @@
     if (isCrit) {
       this.addFloatingText(enemy.x + (this.rng() * 24 - 12), enemy.y - 26, '⚡' + shown + '!', '#FFE047', 42, true);
       this._spawnParticles(enemy.x, enemy.y, '#FACC15', 5, 110);
+      this.triggerShake(0.10, 2);
       this.emit('crit');
     } else if (!opts.silentNumber) {
       this.addFloatingText(enemy.x + (this.rng() * 20 - 10), enemy.y - 16, String(shown), opts.color || '#FFFBEB', 26, false);
@@ -1560,6 +1691,11 @@
     if (enemy.isBoss) {
       this.bossKills += 1;
       this.lastBossHpPct = 0;
+      this.hitStopTimer = Math.max(this.hitStopTimer, 0.065);
+      this.triggerShake(0.35, 9);
+      this._spawnDebris(enemy.x, enemy.y, 8);
+    } else if (enemy.isElite) {
+      this._spawnDebris(enemy.x, enemy.y, 5);
     }
     this.emit('coin');
 
@@ -1570,7 +1706,7 @@
     }
     var affixGold = (this.endlessAffix && this.endlessAffix.goldGainBonus) ? this.endlessAffix.goldGainBonus : 0;
     goldGain = Math.round(goldGain * (1 + this.buffs.goldGainBonus + affixGold));
-    if (this.wokHeiTimer > 0) goldGain *= 2;
+    if (this.wokHeiTimer > 0) goldGain = Math.round(goldGain * 1.35);
 
     if (eSkinTheme) {
       if (eSkinTheme.smokeBomb) {
@@ -1638,9 +1774,23 @@
     });
     this.emit('enemyFlee', enemy.id);
 
-    if (this.kills >= this.nextRoguelikeKills && (!this.allWavesSpawned || this.mode === 'endless')) {
+    if (this.mode === 'endless' && this.kills >= this.nextRoguelikeKills) {
       this.nextRoguelikeKills += 25;
       this.triggerRoguelike();
+    }
+
+    if (this.mode !== 'endless' && this.allWavesSpawned && this.phase === 'PLAYING') {
+      var aliveCount = 0;
+      for (var al = 0; al < this.enemies.length; al++) {
+        if (!this.enemies[al]._dead && this.enemies[al].hp > 0) aliveCount++;
+      }
+      if (aliveCount === 0 && this.slowMoTimer <= 0) {
+        this.slowMoTimer = 0.45;
+        this.timeScale = 0.25;
+        this.koFocus = { x: enemy.x, y: enemy.y, timer: 0.45, maxTimer: 0.45 };
+        this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_ko_flash', x: enemy.x, y: enemy.y, size: 220, additive: true, timer: 0.45, maxTimer: 0.45 });
+        this.emit('slowmoKo');
+      }
     }
   };
 
@@ -1946,6 +2096,19 @@
       if (this.spatulaAnim > 0) this.spatulaAnim = Math.max(0, this.spatulaAnim - dt);
       return;
     }
+    if (this.slowMoTimer > 0) {
+      this.slowMoTimer = Math.max(0, this.slowMoTimer - dt);
+      if (this.koFocus) this.koFocus.timer = this.slowMoTimer;
+      if (this.slowMoTimer === 0) {
+        this.timeScale = 1.0;
+        this.koFocus = null;
+      } else {
+        this.timeScale = 0.25;
+      }
+      dt = dt * this.timeScale;
+    } else {
+      this.timeScale = 1.0;
+    }
     this.elapsed += dt;
 
     if (this.shakeTimer > 0) {
@@ -1985,8 +2148,9 @@
     this.passiveGoldTimer += dt;
     if (this.passiveGoldTimer >= 1.0) {
       this.passiveGoldTimer -= 1.0;
-      this.gold += 2;
-      this.totalGoldEarned += 2;
+      var pGold = (this.mode !== 'campaign' || this.levelId >= 11) ? 2 : 1;
+      this.gold += pGold;
+      this.totalGoldEarned += pGold;
     }
 
     if (!this.allWavesSpawned) {
@@ -1999,17 +2163,14 @@
           this._spawnEnemy(nextSpawn.type, nextSpawn.col);
         }
         if (this.waveQueue.length === 0 && this.enemies.length === 0) {
+          var finishedWave = this.waveIndex;
           var hasMoreWaves = this.mode === 'endless' || (this.waveIndex + 1 < this.levelCfg.waves.length);
+          this._setupWave(this.waveIndex + 1);
+          if (NS.RenderArt && typeof NS.RenderArt.invalidateStageCache === 'function') NS.RenderArt.invalidateStageCache();
           if (hasMoreWaves && (this.levelId >= 3 || this.mode !== 'campaign')) {
-            var nextIsBoss = this.mode === 'campaign' && this.levelCfg.waves[this.waveIndex + 1] && this.levelCfg.waves[this.waveIndex + 1].isBossWave;
-            if (!nextIsBoss) {
-              this._setupWave(this.waveIndex + 1);
+            if (this.mode !== 'campaign' || (this.levelId <= 10 ? (finishedWave === 1 || finishedWave === 3) : (finishedWave >= 1 && finishedWave <= 3))) {
               this.triggerRoguelike();
-            } else {
-              this._setupWave(this.waveIndex + 1);
             }
-          } else {
-            this._setupWave(this.waveIndex + 1);
           }
         }
       }
@@ -2682,7 +2843,7 @@
           this._damageEnemy(blocker, m.atk, { sourceFoodId: m.sourceFoodId || 'food_04' });
         }
         m.hp -= 16 * dt;
-        this._pushEnemyBackAlongPath(blocker, 10 * dt);
+        if (blocker.carryingSnackIdx < 0) this._pushEnemyBackAlongPath(blocker, 10 * dt);
       } else if (m.waypoints && m.wpIndex >= 0) {
         var mWp = m.waypoints[m.wpIndex];
         var mdx = mWp.x - m.x;
@@ -2708,7 +2869,7 @@
           for (var kb = 0; kb < this.enemies.length; kb++) {
             var kbe = this.enemies[kb];
             if (!kbe._dead && distSq(kbe.x, kbe.y, m.x, m.y) <= boomSq) {
-              this._pushEnemyBackAlongPath(kbe, 90);
+              if (kbe.carryingSnackIdx < 0) this._pushEnemyBackAlongPath(kbe, 90);
               kbe.stunTimer = Math.max(kbe.stunTimer, 0.6 + this.buffs.minionStunBonus);
               this._damageEnemy(kbe, m.atk * 1.5, { sourceFoodId: m.sourceFoodId || 'food_04' });
             }
@@ -2794,6 +2955,15 @@
       ft.y = Math.min(960, ft.y + ft.vy * dt);
       if (ft.timer <= 0) this.floatingTexts.splice(f, 1);
     }
+    for (var db = this.debris.length - 1; db >= 0; db--) {
+      var dItem = this.debris[db];
+      dItem.timer -= dt;
+      dItem.x += dItem.vx * dt;
+      dItem.vy += dItem.gravity * dt;
+      dItem.y += dItem.vy * dt;
+      dItem.rot += dItem.rotSpd * dt;
+      if (dItem.timer <= 0) this.debris.splice(db, 1);
+    }
     for (var ef = this.effects.length - 1; ef >= 0; ef--) {
       var eItem = this.effects[ef];
       eItem.timer -= dt;
@@ -2818,8 +2988,14 @@
       this.speechBubbles[sb].timer -= dt;
       if (this.speechBubbles[sb].timer <= 0) this.speechBubbles.splice(sb, 1);
     }
+    if (this.tutorialV14 && this.tutorialV14.active && this.tutorialV14.step === 'synergy_hint' && this.tutorialV14.synergyAutoTimer > 0) {
+      this.tutorialV14.synergyAutoTimer -= dt;
+      if (this.tutorialV14.synergyAutoTimer <= 0) {
+        this.ackTutorialSynergy();
+      }
+    }
 
-    if (this.mode !== 'endless' && this.allWavesSpawned && this.enemies.length === 0 && this.phase === 'PLAYING') {
+    if (this.mode !== 'endless' && this.allWavesSpawned && this.enemies.length === 0 && this.slowMoTimer <= 0 && this.phase === 'PLAYING') {
       this.phase = 'WIN';
       this.emit('win', this.getSummary());
     }
@@ -2937,11 +3113,18 @@
       ? (this.mode === 'daily' ? (this.levelCfg.rewardIngredients || 15) : (3 + stars * 2))
       : 1;
     var mvp = this.getMvpFood();
+    var badges = [];
+    if (this.phase === 'WIN') {
+      if (intact === 5 && this.reviveCount === 0) badges.push('🛡️ 无伤守夜');
+      if (this.elapsed <= 75) badges.push('⚡ 速通达人');
+      if (this.maxLevelReached >= 4) badges.push('🌟 高星厨师');
+    }
     return {
       mode: this.mode,
       levelId: this.levelId,
       win: this.phase === 'WIN',
       stars: stars,
+      badges: badges,
       waveReached: this.waveIndex + 1,
       intactSnacks: intact,
       elapsed: Math.round(this.elapsed),

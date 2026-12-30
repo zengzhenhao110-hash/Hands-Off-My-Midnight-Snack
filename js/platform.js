@@ -97,6 +97,8 @@
     var scale = 1;
     var offsetX = 0;
     var offsetY = 0;
+    var lastRectSyncTs = 0;
+    var rectDirty = false;
 
     if (!api && typeof document !== 'undefined') {
       canvas = canvas || document.getElementById('gameCanvas');
@@ -142,6 +144,8 @@
       cachedRect.top = info.top;
       cachedRect.width = nextCssW;
       cachedRect.height = nextCssH;
+      lastRectSyncTs = Date.now();
+      rectDirty = false;
 
       var targetW = Math.max(1, Math.round(nextCssW * nextDpr));
       var targetH = Math.max(1, Math.round(nextCssH * nextDpr));
@@ -194,6 +198,8 @@
       }
       if (typeof root.addEventListener === 'function') {
         try {
+          root.addEventListener('resize', function () { updateMetrics(); });
+          root.addEventListener('scroll', function () { rectDirty = true; }, { passive: true });
           root.addEventListener('orientationchange', function () {
             if (typeof setTimeout === 'function') setTimeout(updateMetrics, 80);
             else updateMetrics();
@@ -215,10 +221,30 @@
       updateMetrics();
     }
 
+    function refreshRectIfNeeded(force) {
+      if (api || _simulatedDevice || !canvas || typeof canvas.getBoundingClientRect !== 'function') return;
+      var now = Date.now();
+      if (!force && !rectDirty && now - lastRectSyncTs <= 120) return;
+      lastRectSyncTs = now;
+      rectDirty = false;
+      var r = canvas.getBoundingClientRect();
+      if (!r || r.width <= 10 || r.height <= 10) return;
+      var sizeChanged = Math.abs(r.width - cachedRect.width) > 0.5 || Math.abs(r.height - cachedRect.height) > 0.5;
+      cachedRect.left = r.left || 0;
+      cachedRect.top = r.top || 0;
+      if (sizeChanged) {
+        updateMetrics();
+      }
+    }
+
     function screenToLogical(clientX, clientY) {
+      var physW = canvas ? canvas.width : (cssW * dpr);
+      var physH = canvas ? canvas.height : (cssH * dpr);
+      var effScaleX = physW / Math.max(1, cachedRect.width);
+      var effScaleY = physH / Math.max(1, cachedRect.height);
       return {
-        x: ((clientX - cachedRect.left) * dpr - offsetX) / scale,
-        y: ((clientY - cachedRect.top) * dpr - offsetY) / scale
+        x: ((clientX - cachedRect.left) * effScaleX - offsetX) / scale,
+        y: ((clientY - cachedRect.top) * effScaleY - offsetY) / scale
       };
     }
 
@@ -234,6 +260,7 @@
       canvas: canvas,
       ctx: canvas ? canvas.getContext('2d') : null,
       updateMetrics: updateMetrics,
+      refreshRectIfNeeded: refreshRectIfNeeded,
       setDprCap: setDprCap,
       getViewportMetrics: getViewportMetrics,
       screenToLogical: screenToLogical,
@@ -264,6 +291,7 @@
 
     if (api) {
       api.onTouchStart(function (e) {
+        if (canvasHelper.refreshRectIfNeeded) canvasHelper.refreshRectIfNeeded();
         var t = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]);
         if (!t) return;
         if (activeTouchId !== null) return;
@@ -299,6 +327,7 @@
     canvas.addEventListener('touchstart', function (e) {
       e.preventDefault();
       _lastTouchTs = Date.now();
+      if (canvasHelper.refreshRectIfNeeded) canvasHelper.refreshRectIfNeeded();
       var t = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]);
       if (!t || activeTouchId !== null) return;
       activeTouchId = t.identifier !== undefined ? t.identifier : 0;
@@ -330,6 +359,7 @@
 
     canvas.addEventListener('mousedown', function (e) {
       if (Date.now() - _lastTouchTs < 500) return;
+      if (canvasHelper.refreshRectIfNeeded) canvasHelper.refreshRectIfNeeded();
       mouseDown = true;
       var p = canvasHelper.screenToLogical(e.clientX, e.clientY);
       if (handlers.onDown) handlers.onDown(p.x, p.y);
@@ -536,7 +566,7 @@
       { name: '深夜汉堡王', title: '老鼠克星', level: 10, endless: 6, isSelf: false, isNpc: true, tag: '电脑对手示例' },
       { name: '珍珠奶茶仙', title: '', level: 5, endless: 3, isSelf: false, isNpc: true, tag: '电脑对手示例' },
       {
-        name: '我(夜宵守护者)',
+        name: (save.playerName && save.playerName.trim()) ? save.playerName.trim() : '我(夜宵守护者)',
         title: (save.achievements && save.achievements.equippedTitle) || '新手大厨',
         level: save.unlockedLevel || 1,
         endless: save.endlessBestWave || 0,
@@ -576,6 +606,92 @@
     }
   }
 
+  function openTextInput(opts, onConfirm, onCancel) {
+    opts = opts || {};
+    var defVal = String(opts.defaultValue || '');
+    var maxLen = opts.maxLength || 12;
+    var api = getMiniGameApi();
+    if (api && typeof api.showKeyboard === 'function') {
+      try {
+        var done = false;
+        var finish = function (val, ok) {
+          if (done) return;
+          done = true;
+          try { if (api.offKeyboardConfirm) api.offKeyboardConfirm(onKbConfirm); } catch (e0) {}
+          try { if (api.offKeyboardComplete) api.offKeyboardComplete(onKbComplete); } catch (e1) {}
+          try { if (api.hideKeyboard) api.hideKeyboard(); } catch (e2) {}
+          if (ok && onConfirm) onConfirm(val);
+          else if (!ok && onCancel) onCancel();
+        };
+        var onKbConfirm = function (res) { finish((res && res.value) || '', true); };
+        var onKbComplete = function (res) { finish((res && res.value) || '', Boolean(res && res.value)); };
+        if (api.onKeyboardConfirm) api.onKeyboardConfirm(onKbConfirm);
+        if (api.onKeyboardComplete) api.onKeyboardComplete(onKbComplete);
+        api.showKeyboard({
+          defaultValue: defVal,
+          maxLength: maxLen,
+          multiple: false,
+          confirmHold: false,
+          confirmType: 'done'
+        });
+        return;
+      } catch (e3) {}
+    }
+
+    if (typeof document !== 'undefined' && document.body && typeof document.createElement === 'function') {
+      var old = document.getElementById('ns-name-input-overlay');
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+      var overlay = document.createElement('div');
+      overlay.id = 'ns-name-input-overlay';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(16,8,4,0.72);display:flex;align-items:center;justify-content:center;';
+      var box = document.createElement('div');
+      box.style.cssText = 'width:300px;background:#FFFBEB;border:4px solid #78350F;border-radius:20px;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,0.45);font-family:sans-serif;text-align:center;';
+      var title = document.createElement('div');
+      title.textContent = opts.title || '输入厨神大名（最多8汉字）';
+      title.style.cssText = 'font-size:16px;font-weight:bold;color:#78350F;margin-bottom:12px;';
+      var inp = document.createElement('input');
+      inp.type = 'text';
+      inp.maxLength = maxLen;
+      inp.value = defVal;
+      inp.placeholder = opts.placeholder || '例如：深夜干饭王';
+      inp.style.cssText = 'width:100%;box-sizing:border-box;padding:10px 12px;font-size:16px;font-weight:bold;color:#4A2C1D;background:#FFF8EB;border:2px solid #D97706;border-radius:10px;outline:none;margin-bottom:14px;';
+      var btnRow = document.createElement('div');
+      btnRow.style.cssText = 'display:flex;gap:10px;justify-content:center;';
+      var btnCancel = document.createElement('button');
+      btnCancel.textContent = '取消';
+      btnCancel.style.cssText = 'flex:1;padding:9px;border-radius:10px;border:2px solid #94A3B8;background:#E2E8F0;color:#475569;font-weight:bold;font-size:14px;cursor:pointer;';
+      var btnOk = document.createElement('button');
+      btnOk.textContent = '确定';
+      btnOk.style.cssText = 'flex:1;padding:9px;border-radius:10px;border:2px solid #15803D;background:#22C55E;color:#FFF;font-weight:bold;font-size:14px;cursor:pointer;';
+      var cleanup = function () {
+        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      };
+      btnCancel.onclick = function () { cleanup(); if (onCancel) onCancel(); };
+      btnOk.onclick = function () { var val = inp.value; cleanup(); if (onConfirm) onConfirm(val); };
+      inp.onkeydown = function (ev) {
+        if (ev.key === 'Enter') btnOk.onclick();
+        else if (ev.key === 'Escape') btnCancel.onclick();
+      };
+      btnRow.appendChild(btnCancel);
+      btnRow.appendChild(btnOk);
+      box.appendChild(title);
+      box.appendChild(inp);
+      box.appendChild(btnRow);
+      overlay.appendChild(box);
+      document.body.appendChild(overlay);
+      setTimeout(function () { try { inp.focus(); inp.select(); } catch (e4) {} }, 20);
+      return;
+    }
+
+    if (typeof root.prompt === 'function') {
+      var res = root.prompt(opts.title || '输入厨神大名', defVal);
+      if (res !== null && onConfirm) onConfirm(res);
+      else if (onCancel) onCancel();
+      return;
+    }
+    if (onCancel) onCancel();
+  }
+
   function getTrackLogs() {
     return _logs.slice();
   }
@@ -602,6 +718,7 @@
     getFriendRankList: getFriendRankList,
     recorderStart: recorderStart,
     recorderStop: recorderStop,
+    openTextInput: openTextInput,
     track: track,
     getTrackLogs: getTrackLogs
   };

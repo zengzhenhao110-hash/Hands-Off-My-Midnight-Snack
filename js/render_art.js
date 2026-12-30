@@ -16,7 +16,39 @@
   var _gradCacheCount = 0;
   var _gradCacheCtx = null;
   var _stageCache = { key: '', canvas: null, ctx: null };
+  var _stageCacheStats = { builds: 0, hits: 0 };
   var _btnFeedback = { pressTime: 0, flashes: {} };
+  var _tintedSpriteCache = {};
+  var _tintedSpriteCount = 0;
+  var _brothCache = { canvas: null, ctx: null, lastUpdateTime: -1, updateCount: 0 };
+
+  function getTintedSkinSprite(img, cacheKey, tintColor, alpha) {
+    if (!img || !tintColor) return img;
+    var fullKey = cacheKey + '|' + tintColor;
+    if (_tintedSpriteCache[fullKey]) return _tintedSpriteCache[fullKey];
+    var off = createStageOffscreen(96, 96);
+    if (!off || !off.ctx) return img;
+    var octx = off.ctx;
+    try {
+      octx.clearRect(0, 0, 96, 96);
+      drawImageContain(octx, img, 48, 48, 88, 88);
+      octx.save();
+      octx.globalCompositeOperation = 'source-atop';
+      octx.globalAlpha = alpha || 0.22;
+      octx.fillStyle = tintColor;
+      octx.fillRect(0, 0, 96, 96);
+      octx.restore();
+      if (_tintedSpriteCount >= 48) {
+        _tintedSpriteCache = {};
+        _tintedSpriteCount = 0;
+      }
+      _tintedSpriteCache[fullKey] = off.canvas;
+      _tintedSpriteCount++;
+      return off.canvas;
+    } catch (e) {
+      return img;
+    }
+  }
 
   function setButtonFeedbackState(st) {
     _btnFeedback.pressTime = (st && typeof st.pressTime === 'number') ? st.pressTime : 0;
@@ -100,9 +132,9 @@
     ctx.restore();
   }
 
-  var NO_LINE_START_RE = /^[，。！？、；：）》】」』”’.,!?;:)\]｝]+$/;
+  var NO_LINE_START_RE = /^[，。！？、；：）》】」』”’~.,!?;:)\]｝]+$/;
   var NO_LINE_END_RE = /^[（《【「『“‘(\[｛]+$/;
-  var TEXT_TOKEN_RE = /[+-]?\d+(?:\.\d+)?(?:%|秒|级|次|币|格|★|倍|x|X)?|[A-Za-z0-9_.'-]+|\s+|./g;
+  var TEXT_TOKEN_RE = /眩晕|击退|灼烧|冰冻|暴击|穿透|减速|夜宵|美食|首领|厨神|火锅|烧烤|夜市|冰箱|[+-]?\d+(?:\.\d+)?(?:%|秒|级|次|币|格|★|倍|x|X)?|[A-Za-z0-9_.'-]+|\s+|./g;
 
   function wrapTextLines(ctx, text, maxW) {
     var raw = String(text || '');
@@ -164,7 +196,7 @@
     return lines;
   }
 
-  function drawWrappedText(ctx, text, x, y, maxW, lineH, font, color, align, topAlign) {
+  function drawWrappedText(ctx, text, x, y, maxW, lineH, font, color, align, topAlign, strokeColor, strokeWidth) {
     ctx.save();
     ctx.font = font;
     ctx.fillStyle = color;
@@ -173,6 +205,12 @@
     var lines = wrapTextLines(ctx, text, maxW);
     var startY = topAlign ? y : (y - ((lines.length - 1) * lineH) * 0.5);
     for (var j = 0; j < lines.length; j++) {
+      if (strokeColor && strokeWidth) {
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = strokeWidth;
+        ctx.lineJoin = 'round';
+        ctx.strokeText(lines[j], x, startY + j * lineH);
+      }
       ctx.fillText(lines[j], x, startY + j * lineH);
     }
     ctx.restore();
@@ -1013,7 +1051,7 @@
     return 'road_tex_fridge';
   }
 
-  function getOrBuildStageCache(chapter, quality, decor, levelId, terrain) {
+  function getOrBuildStageCache(chapter, quality, decor, levelId, terrain, extraKey) {
     var ch = chapter || 1;
     var q = quality || 'high';
     var lv = levelId || ch;
@@ -1045,8 +1083,9 @@
         if (NS.Assets.getImage('props', terrain.specialTiles[ti].type)) tileMask |= (1 << ti);
       }
     }
-    var key = lv + '|' + ch + '|' + bgKey + '|' + ((terrain && terrain.name) || '') + '|' + q + '|' + (decor.fridge_magnet ? 1 : 0) + '|' + (decor.lamp ? 1 : 0) + '|' + (hasBg ? 1 : 0) + '|' + (hasRoadTex ? 1 : 0) + '|' + (hasGate ? 1 : 0) + '|' + propMask + '|' + tileMask;
+    var key = lv + '|' + ch + '|' + bgKey + '|' + ((terrain && terrain.visualStage) || 1) + '|' + ((terrain && terrain.ambientTint) || '') + '|' + ((terrain && terrain.name) || '') + '|' + q + '|' + (decor.fridge_magnet ? 1 : 0) + '|' + (decor.lamp ? 1 : 0) + '|' + (hasBg ? 1 : 0) + '|' + (hasRoadTex ? 1 : 0) + '|' + (hasGate ? 1 : 0) + '|' + propMask + '|' + tileMask + '|' + (extraKey || '');
     if (_stageCache.key === key && _stageCache.canvas) {
+      _stageCacheStats.hits++;
       return _stageCache.canvas;
     }
 
@@ -1058,6 +1097,7 @@
     _stageCache.canvas = off.canvas;
     _stageCache.ctx = off.ctx;
     _stageCache.key = key;
+    _stageCacheStats.builds++;
 
     var octx = off.ctx;
     octx.save();
@@ -1069,8 +1109,12 @@
     return _stageCache.canvas;
   }
 
-  function drawChapterBackground(ctx, chapter, time, quality, decor, levelId, terrain) {
-    var cached = getOrBuildStageCache(chapter, quality, decor, levelId, terrain);
+  function getStageCacheStats() {
+    return { builds: _stageCacheStats.builds, hits: _stageCacheStats.hits, key: _stageCache.key };
+  }
+
+  function drawChapterBackground(ctx, chapter, time, quality, decor, levelId, terrain, extraKey) {
+    var cached = getOrBuildStageCache(chapter, quality, decor, levelId, terrain, extraKey);
     if (cached) {
       ctx.fillStyle = '#4A2C1D';
       ctx.fillRect(0, 0, Config.CANVAS.WIDTH, Config.CANVAS.HEIGHT);
@@ -1209,13 +1253,25 @@
     ctx.save();
     ctx.rotate(aim);
     if (id === 'food_01') {
-      var punchExt = prog < 0.30 ? (10 - (prog / 0.30) * 8) : (prog < 0.55 ? 36 : 24);
-      var sideY = (anim.attackSide || 1) * 12;
-      drawGlossyCircle(ctx, punchExt, sideY, 12, '#FCA5A5', '#DC2626', 3.2);
-      if (prog >= 0.28 && prog <= 0.58) {
-        ctx.strokeStyle = '#FACC15';
-        ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.arc(punchExt + 10, sideY, 16, -0.8, 0.8); ctx.stroke();
+      if (prog >= 0.22 && prog <= 0.72) {
+        var wp = (prog - 0.22) / 0.50;
+        var dist = 46 + wp * 32;
+        var sideY = (anim.attackSide || 1) * 10;
+        var windImg = NS.Assets ? NS.Assets.getImage('vfx', 'vfx_punch_wind') : null;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = Math.max(0, 1 - wp * 0.85);
+        if (windImg) {
+          drawImageContain(ctx, windImg, dist, sideY, 46 + wp * 14, 46 + wp * 14);
+        } else {
+          ctx.strokeStyle = '#FACC15';
+          ctx.lineWidth = 4.5;
+          ctx.beginPath(); ctx.arc(dist, sideY, 16 + wp * 6, -0.85, 0.85); ctx.stroke();
+          ctx.strokeStyle = '#FB923C';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(dist - 6, sideY, 12 + wp * 4, -0.7, 0.7); ctx.stroke();
+        }
+        ctx.restore();
       }
     } else if (id === 'food_02') {
       var pull = prog < 0.30 ? (prog / 0.30) * 12 : 0;
@@ -1384,24 +1440,30 @@
     ctx.scale(sx * tf.facingDir, sy);
     ctx.translate(0, -24);
 
-    if (lv >= 3) {
+    if (lv >= 2) {
       ctx.save();
-      ctx.strokeStyle = lv >= 5 ? '#FACC15' : (lv === 4 ? '#C084FC' : '#38BDF8');
-      ctx.lineWidth = lv >= 5 ? 4.8 : 3.2;
-      ctx.globalAlpha = lv >= 5 ? (0.72 + 0.28 * Math.sin(t * 6)) : 0.55;
-      ctx.beginPath(); ctx.arc(0, -2, lv >= 5 ? 40 : 37, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = lv >= 5 ? '#FACC15' : (lv === 4 ? '#E879F9' : (lv === 3 ? '#38BDF8' : '#4ADE80'));
+      ctx.lineWidth = lv >= 5 ? 4.8 : (lv === 4 ? 3.8 : (lv === 3 ? 3.2 : 2.6));
+      ctx.globalAlpha = lv >= 5 ? (0.72 + 0.28 * Math.sin(t * 6)) : (lv === 4 ? 0.68 : (lv === 3 ? 0.55 : 0.48));
+      ctx.beginPath(); ctx.arc(0, -2, lv >= 5 ? 40 : (lv === 4 ? 39 : 36), 0, Math.PI * 2); ctx.stroke();
+      if (lv === 4) {
+        ctx.strokeStyle = '#FACC15';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.arc(0, -2, 33, 0, Math.PI * 2); ctx.stroke();
+      }
       ctx.restore();
     }
 
-    if (skinId && skinId !== 'default') {
-      var skinTheme = Config.FOOD_SKIN_THEME_MAP && Config.FOOD_SKIN_THEME_MAP[skinId];
-      var auraImg = (skinTheme && skinTheme.auraKey && NS.Assets) ? NS.Assets.getImage('vfx', skinTheme.auraKey) : null;
+    var skinTheme = (skinId && skinId !== 'default' && Config.FOOD_SKIN_THEME_MAP) ? Config.FOOD_SKIN_THEME_MAP[skinId] : null;
+    var isCollectorFood = Boolean(Config.COLLECTOR_SKIN_IDS && Config.COLLECTOR_SKIN_IDS[id]);
+    if (skinTheme) {
+      var auraImg = (skinTheme.auraKey && NS.Assets) ? NS.Assets.getImage('vfx', skinTheme.auraKey) : null;
       if (auraImg && quality !== 'low') {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.72 + 0.18 * Math.sin(t * 5);
+        ctx.globalAlpha = 0.42 + 0.12 * Math.sin(t * 5);
         ctx.rotate(t * 1.4);
-        drawImageContain(ctx, auraImg, 0, -2, 92, 92);
+        drawImageContain(ctx, auraImg, 0, -2, 86, 86);
         ctx.restore();
       }
     }
@@ -1409,7 +1471,10 @@
     drawTierEvolutionBack(ctx, id, lv, t, quality);
 
     if (extImg) {
-      drawImageContain(ctx, extImg, 0, -6, 86, 86);
+      var foodDrawImg = (skinTheme && !isCollectorFood && skinTheme.tintColor)
+        ? getTintedSkinSprite(extImg, 'food:' + id + ':' + lv, skinTheme.tintColor, 0.22)
+        : extImg;
+      drawImageContain(ctx, foodDrawImg, 0, -6, 86, 86);
     } else {
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
@@ -1604,6 +1669,12 @@
       }
 
     }
+    if (skinTheme && !isCollectorFood && skinTheme.accKey && NS.Assets) {
+      var accImg = NS.Assets.getImage('skins', skinTheme.accKey);
+      if (accImg) {
+        drawImageContain(ctx, accImg, 0, -34, 72, 54);
+      }
+    }
     drawTierEvolutionFront(ctx, id, lv, t);
     drawAttackWeaponOverlay(ctx, id, anim, t);
     ctx.restore();
@@ -1663,8 +1734,15 @@
     ctx.scale(sx, sy);
     ctx.translate(0, -r * 0.82);
 
+    var eTheme = (skinId && skinId !== 'default' && e.id !== 'rat' && e.id !== 'elite_rat' && Config.ENEMY_SKIN_THEME_MAP)
+      ? Config.ENEMY_SKIN_THEME_MAP[skinId]
+      : null;
+
     if (extImg) {
-      drawImageContain(ctx, extImg, 0, -r * 0.1, r * 2.4, r * 2.4);
+      var eDrawImg = (eTheme && eTheme.color)
+        ? getTintedSkinSprite(extImg, 'enemy:' + e.id, eTheme.color, 0.18)
+        : extImg;
+      drawImageContain(ctx, eDrawImg, 0, -r * 0.1, r * 2.4, r * 2.4);
       if (flash) {
         ctx.save();
         ctx.globalAlpha = 0.65;
@@ -1919,6 +1997,49 @@
         ctx.strokeStyle = '#F472B6';
         ctx.lineWidth = 5;
         ctx.beginPath(); ctx.arc(ef.x, ef.y, 24 + prog * (ef.radius || 120), 0, Math.PI * 2); ctx.stroke();
+      } else if (ef.type === 'tutorial_range_flash') {
+        var tr = (ef.range || 240) * (0.65 + prog * 0.45);
+        ctx.strokeStyle = '#FACC15';
+        ctx.lineWidth = 6 * (1 - prog * 0.5);
+        ctx.beginPath(); ctx.arc(ef.x, ef.y, tr, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawWeatherParticles(ctx, weather, time, quality) {
+    if (!weather || quality === 'low') return;
+    var count = quality === 'medium' ? 8 : 14;
+    var t = time || 0;
+    ctx.save();
+    for (var i = 0; i < count; i++) {
+      var seed = i * 73.13;
+      if (weather === 'snow' || weather === 'snowstorm') {
+        var spd = weather === 'snowstorm' ? 95 : 48;
+        var sx = (seed * 3.1 + t * (weather === 'snowstorm' ? 65 : 18) + Math.sin(t * 2 + i) * 18) % 750;
+        var sy = 160 + ((seed * 5.7 + t * spd) % 860);
+        ctx.globalAlpha = 0.45 + 0.25 * Math.sin(t * 3 + i);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath(); ctx.arc(sx, sy, weather === 'snowstorm' ? 3.5 : 2.8, 0, Math.PI * 2); ctx.fill();
+      } else if (weather === 'rain' || weather === 'storm') {
+        var rx = (seed * 4.3 + t * 50) % 750;
+        var ry = 160 + ((seed * 7.1 + t * 340) % 860);
+        ctx.globalAlpha = weather === 'storm' ? 0.48 : 0.34;
+        ctx.strokeStyle = weather === 'storm' ? '#C4B5FD' : '#7DD3FC';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 6, ry + 18); ctx.stroke();
+      } else if (weather === 'sparks' || weather === 'steam') {
+        var fx = (seed * 2.9 + Math.sin(t * 1.8 + i) * 24) % 750;
+        var fy = 1020 - ((seed * 4.1 + t * (weather === 'sparks' ? 68 : 42)) % 840);
+        ctx.globalAlpha = 0.42 + 0.25 * Math.sin(t * 4 + i);
+        ctx.fillStyle = weather === 'sparks' ? '#FB923C' : 'rgba(255,255,255,0.65)';
+        ctx.beginPath(); ctx.arc(fx, fy, weather === 'sparks' ? 3.2 : 5.5, 0, Math.PI * 2); ctx.fill();
+      } else if (weather === 'sakura' || weather === 'gold' || weather === 'neon') {
+        var gx = (seed * 3.7 + Math.sin(t * 1.4 + i) * 26) % 750;
+        var gy = 160 + ((seed * 5.3 + t * 44) % 860);
+        ctx.globalAlpha = 0.45 + 0.25 * Math.sin(t * 2.5 + i);
+        ctx.fillStyle = weather === 'sakura' ? '#F9A8D4' : (weather === 'neon' ? (i % 2 === 0 ? '#22D3EE' : '#F472B6') : '#FACC15');
+        ctx.beginPath(); ctx.arc(gx, gy, 3.2, 0, Math.PI * 2); ctx.fill();
       }
     }
     ctx.restore();
@@ -2461,9 +2582,10 @@
 
     ctx.save();
     ctx.translate(proj.x, proj.y);
-    var useFlight = (t === 'burger' || t === 'fries' || t === 'steam' || t === 'flame' || t === 'noodle' || t === 'sushi');
+    var useFlight = (t === 'burger' || t === 'fries' || t === 'steam' || t === 'flame' || t === 'noodle' || t === 'sushi' || t === 'skewer' || t === 'ice_jelly' || t === 'oyster');
     ctx.rotate(useFlight ? (proj.flightAngle || 0) : (proj.angle || 0));
-    ctx.scale(ps, ps);
+    if (useFlight) ctx.scale(ps * 1.22, ps * 0.82);
+    else ctx.scale(ps, ps);
     ctx.lineJoin = 'round';
 
     var vfxMap = {
@@ -2618,23 +2740,8 @@
     ctx.globalAlpha = alpha !== undefined ? alpha : 1;
     ctx.font = font;
 
-    var paragraphs = raw.split('\n');
-    var lines = [];
     var innerMaxW = Math.max(60, maxWidth - 28);
-    for (var pi = 0; pi < paragraphs.length; pi++) {
-      var chars = paragraphs[pi].split('');
-      var cur = '';
-      for (var ci = 0; ci < chars.length; ci++) {
-        var test = cur + chars[ci];
-        if (ctx.measureText(test).width > innerMaxW && cur.length > 0) {
-          lines.push(cur);
-          cur = chars[ci];
-        } else {
-          cur = test;
-        }
-      }
-      if (cur) lines.push(cur);
-    }
+    var lines = wrapTextLines(ctx, raw, innerMaxW);
     if (lines.length === 0) lines.push('');
     if (lines.length > maxLines) {
       lines = lines.slice(0, maxLines);
@@ -2715,10 +2822,12 @@
     fillRoundRect(ctx, 60, 42, W - 120, 96, 22, '#FEF08A', OUTLINE, 5);
     drawStrokedText(ctx, '别动我的夜宵', W * 0.5, 90, 'bold 44px sans-serif', '#F97316', TEXT_STROKE, 6);
 
-    var modeTitle = summary.mode === 'endless'
-      ? ('无尽守夜 · 第 ' + (summary.waveReached || 1) + ' 波')
-      : ('守夜成功 · 第 ' + (summary.levelId || 1) + ' 关');
-    drawStrokedText(ctx, modeTitle, W * 0.5, 182, 'bold 30px sans-serif', '#16A34A', TEXT_STROKE, 4);
+    var modeTitle = summary.mode === 'rank_invite'
+      ? ('主线第 ' + (summary.levelId || 1) + ' 关 · 无尽第 ' + (summary.waveReached || 0) + ' 波')
+      : (summary.mode === 'endless'
+        ? ('无尽守夜 · 第 ' + (summary.waveReached || 1) + ' 波')
+        : ('守夜成功 · 第 ' + (summary.levelId || 1) + ' 关'));
+    drawStrokedText(ctx, modeTitle, W * 0.5, 182, 'bold 28px sans-serif', '#16A34A', TEXT_STROKE, 4);
 
     var mvpId = summary.mvpFoodId || 'food_01';
     var mvpLv = summary.mvpFoodLevel || 1;
@@ -2736,8 +2845,252 @@
     drawStrokedText(ctx, '累计合成：' + (summary.mergeCount || 0) + ' 次   |   最高连击：' + (summary.maxCombo || 0), W * 0.5, 662, 'bold 22px sans-serif', '#78350F', null, 0);
     drawStrokedText(ctx, '守住夜宵：' + (summary.intactSnacks || 5) + ' / 5 份', W * 0.5, 704, 'bold 22px sans-serif', '#16A34A', null, 0);
 
-    drawStrokedText(ctx, '今晚夜宵我守住了，你能守几波？', W * 0.5, 774, 'bold 24px sans-serif', '#B45309', null, 0);
+    drawStrokedText(ctx, summary.mode === 'rank_invite' ? '深夜守夜邀战书，敢来比守几波？' : '今晚夜宵我守住了，你能守几波？', W * 0.5, 774, 'bold 23px sans-serif', '#B45309', null, 0);
     return canvas;
+  }
+
+  function getBrothStats() {
+    return { updates: _brothCache.updateCount, lastUpdateTime: _brothCache.lastUpdateTime };
+  }
+
+  function drawBoilingBrothOverlay(ctx, chapter, isFever, time, quality) {
+    if (quality === 'low') return false;
+    if (!(chapter === 2 || chapter === 5 || chapter === 8 || isFever)) return false;
+    var t = time || 0;
+    if (!_brothCache.canvas) {
+      var off = createStageOffscreen(180, 180);
+      if (!off) return false;
+      _brothCache.canvas = off.canvas;
+      _brothCache.ctx = off.ctx;
+      _brothCache.lastUpdateTime = -1;
+    }
+    var bctx = _brothCache.ctx;
+    if (_brothCache.lastUpdateTime < 0 || (t - _brothCache.lastUpdateTime) >= (1 / 15)) {
+      _brothCache.lastUpdateTime = t;
+      _brothCache.updateCount++;
+      bctx.clearRect(0, 0, 180, 180);
+      // Layer 1: Warm-red-gold color cycling base broth
+      var bgG = bctx.createLinearGradient(0, 0, 180, 180);
+      var shift = 0.5 + 0.5 * Math.sin(t * 2.2);
+      bgG.addColorStop(0, isFever ? 'rgba(220, 38, 38, 0.42)' : 'rgba(234, 88, 12, 0.28)');
+      bgG.addColorStop(0.5, 'rgba(249, 115, 22, ' + (0.24 + shift * 0.14).toFixed(2) + ')');
+      bgG.addColorStop(1, 'rgba(250, 204, 21, 0.26)');
+      bctx.fillStyle = bgG;
+      bctx.fillRect(0, 0, 180, 180);
+      // Layer 2: Flow drift bands
+      bctx.fillStyle = 'rgba(253, 224, 71, 0.20)';
+      for (var bd = 0; bd < 4; bd++) {
+        var bx = (bd * 48 + Math.sin(t * 1.8 + bd) * 16) % 180;
+        var by = (bd * 44 + t * 24) % 180;
+        bctx.beginPath(); bctx.ellipse(bx, by, 34, 14, 0.35, 0, Math.PI * 2); bctx.fill();
+      }
+      // Layer 3: Edge heat glow rim
+      bctx.strokeStyle = 'rgba(251, 146, 60, 0.42)';
+      bctx.lineWidth = 6;
+      bctx.strokeRect(3, 3, 174, 174);
+      // Layer 4: Cooled spice crust flecks
+      bctx.fillStyle = 'rgba(127, 29, 29, 0.24)';
+      for (var cr = 0; cr < 5; cr++) {
+        bctx.beginPath();
+        bctx.arc((cr * 39 + 18) % 160, (cr * 53 + Math.cos(t + cr) * 12) % 160, 4 + (cr % 3), 0, Math.PI * 2);
+        bctx.fill();
+      }
+      // Layer 5: Rising boiling broth bubbles
+      for (var bb = 0; bb < 7; bb++) {
+        var bbx = 16 + ((bb * 27 + Math.sin(t * 3 + bb) * 8) % 148);
+        var bby = 170 - ((t * (28 + (bb % 3) * 10) + bb * 26) % 160);
+        var bbr = 3.5 + ((bb * 2 + Math.sin(t * 5 + bb)) % 4);
+        bctx.strokeStyle = 'rgba(254, 240, 138, 0.72)';
+        bctx.lineWidth = 1.6;
+        bctx.beginPath(); bctx.arc(bbx, bby, Math.max(2, bbr), 0, Math.PI * 2); bctx.stroke();
+      }
+      // Layer 6: Rising wok-hei sparks
+      bctx.fillStyle = 'rgba(254, 240, 138, 0.85)';
+      for (var sp = 0; sp < 5; sp++) {
+        var spx = 20 + ((sp * 37 + Math.sin(t * 4 + sp) * 14) % 140);
+        var spy = 174 - ((t * 42 + sp * 34) % 170);
+        bctx.beginPath(); bctx.arc(spx, spy, 1.8, 0, Math.PI * 2); bctx.fill();
+      }
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = isFever ? 0.42 : (chapter === 8 ? 0.28 : 0.20);
+    // Tile along side & bottom broth edges without obscuring center lane units
+    ctx.drawImage(_brothCache.canvas, 0, 168, 128, 760);
+    ctx.drawImage(_brothCache.canvas, 622, 168, 128, 760);
+    if (isFever) ctx.drawImage(_brothCache.canvas, 128, 932, 494, 84);
+    ctx.restore();
+    return true;
+  }
+
+  function drawRoadsideHerbs(ctx, terrain, enemies, time, quality) {
+    if (quality === 'low' || !terrain || !terrain.lanes || terrain.lanes.length === 0) return;
+    var t = time || 0;
+    var pts = terrain.lanes[0];
+    if (!pts || pts.length < 2) return;
+    ctx.save();
+    var count = 0;
+    for (var i = 0; i < pts.length - 1 && count < 12; i++) {
+      var p0 = pts[i], p1 = pts[i + 1];
+      for (var s = 0.25; s <= 0.75 && count < 12; s += 0.5) {
+        var hx = p0.x + (p1.x - p0.x) * s + (count % 2 === 0 ? -46 : 46);
+        var hy = p0.y + (p1.y - p0.y) * s;
+        if (hx < 26 || hx > 724 || hy < 190 || hy > 940) continue;
+        var bend = Math.sin(t * 2.4 + count * 0.9) * 0.16;
+        if (enemies && enemies.length > 0) {
+          for (var ei = 0; ei < enemies.length; ei++) {
+            var en = enemies[ei];
+            var dx = hx - en.x, dy = hy - en.y;
+            var dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist < 44) {
+              var push = (1 - dist / 44) * 0.85;
+              bend += (dx >= 0 ? 1 : -1) * push;
+              break;
+            }
+          }
+        }
+        ctx.save();
+        ctx.translate(hx, hy);
+        ctx.rotate(bend);
+        ctx.strokeStyle = '#15803D';
+        ctx.fillStyle = '#4ADE80';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 4);
+        ctx.quadraticCurveTo(-5, -8, -2, -16);
+        ctx.quadraticCurveTo(3, -8, 0, 4);
+        ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(4, 4);
+        ctx.quadraticCurveTo(10, -6, 9, -13);
+        ctx.quadraticCurveTo(5, -5, 4, 4);
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+        count++;
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawBattleForegroundDepth(ctx, chapter, time, quality) {
+    if (quality === 'low') return;
+    var t = time || 0;
+    ctx.save();
+    // Soft foreground corner warm lanterns / cool fridge mist for 2D near-plane occlusion depth
+    var cornerCol = chapter === 1 ? 'rgba(224, 242, 254, 0.18)' : 'rgba(253, 224, 71, 0.14)';
+    var lg = ctx.createRadialGradient(28, 176, 6, 28, 176, 120);
+    lg.addColorStop(0, cornerCol);
+    lg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = lg;
+    ctx.fillRect(0, 146, 160, 160);
+    var rg = ctx.createRadialGradient(722, 176, 6, 722, 176, 120);
+    rg.addColorStop(0, cornerCol);
+    rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(590, 146, 160, 160);
+    // Subtle foreground rising steam wisps
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+    for (var i = 0; i < 4; i++) {
+      var sx = 90 + i * 190 + Math.sin(t * 0.9 + i) * 18;
+      var sy = 960 - ((t * 22 + i * 95) % 240);
+      ctx.beginPath(); ctx.ellipse(sx, sy, 22, 10, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawModelViewerStage(ctx, viewer, cx, cy, stageW, stageH, time, quality) {
+    viewer = viewer || {};
+    var yaw = viewer.yaw || 0;
+    var zoom = viewer.zoom || 1.0;
+    var t = time || 0;
+    var safeStageW = Math.min(stageW, 424);
+    var stageImg = NS.Assets ? NS.Assets.getImage('ui', 'ui_wardrobe_stage') : null;
+    if (stageImg) ctx.drawImage(stageImg, cx - safeStageW * 0.5, cy - stageH * 0.5, safeStageW, stageH);
+    else fillRoundRect(ctx, cx - safeStageW * 0.5, cy - stageH * 0.5, safeStageW, stageH, 20, '#29150A', '#D97706', 4);
+
+    // Top spotlight cone
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    var cone = ctx.createRadialGradient(cx, cy - 30, 12, cx, cy + 20, 175);
+    cone.addColorStop(0, 'rgba(254, 240, 138, 0.24)');
+    cone.addColorStop(1, 'rgba(254, 240, 138, 0)');
+    ctx.fillStyle = cone;
+    ctx.beginPath(); ctx.arc(cx, cy + 10, 175, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // 2.5D Rosewood Turntable Pedestal (strictly <= 380px inside scroll columns)
+    var baseY = cy + stageH * 0.25;
+    var ttImg = NS.Assets ? NS.Assets.getImage('ui', 'ui_3d_turntable') : null;
+    var ttW = Math.min(350, safeStageW - 44);
+    ctx.save();
+    ctx.translate(cx, baseY);
+    if (ttImg) {
+      drawImageContain(ctx, ttImg, 0, 10, ttW, 86);
+    } else {
+      ctx.fillStyle = '#4A2812'; ctx.strokeStyle = '#FACC15'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(0, 12, 114, 34, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    // Turntable angle tick ring
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 92, 24, 0, yaw * 0.35 - 0.9, yaw * 0.35 + 0.9);
+    ctx.stroke();
+    // Dynamic offset contact shadow
+    var shadowOffX = -yaw * 14;
+    ctx.fillStyle = 'rgba(18, 8, 3, 0.45)';
+    ctx.beginPath(); ctx.ellipse(shadowOffX, 4, 48 * zoom, 15 * zoom, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // Pseudo-3D perspective model transform
+    var scaleX = Math.max(0.88, Math.cos(yaw * 0.44));
+    var modelCy = cy + 6;
+    ctx.save();
+    ctx.translate(cx, modelCy);
+    if (typeof ctx.transform === 'function') {
+      ctx.transform(1, yaw * 0.06, 0, 1, 0, 0);
+    } else {
+      ctx.rotate(yaw * 0.04);
+    }
+    ctx.scale(scaleX * zoom, zoom);
+    ctx.translate(-cx, -modelCy);
+
+    var isAtk = viewer.animMode === 'attack' || (viewer.previewAnim && viewer.previewAnim > 0);
+    var atkVal = viewer.animMode === 'attack' ? ((t % 0.65) < 0.34 ? (0.34 - (t % 0.65)) : 0) : (viewer.previewAnim || 0);
+    if (viewer.kind === 'enemy') {
+      var info = (Config.ENEMIES && Config.ENEMIES[viewer.id]) || {};
+      drawEnemy(ctx, {
+        id: viewer.id, x: cx, y: modelCy - 6,
+        radius: info.isBoss ? 44 : 34,
+        walkPhase: isAtk ? t * 8 : t * 3.5,
+        flying: info.flying, isBoss: info.isBoss,
+        hideHpBar: true, hp: 100, maxHp: 100, shield: 0,
+        carryingSnackIdx: -1, hitSquash: isAtk ? 0.10 : 0,
+        skinId: viewer.skinId || 'default'
+      }, t, viewer.skinId || 'default');
+    } else {
+      drawFoodUnit(ctx, viewer.id || 'food_01', cx, modelCy, 1.48, viewer.previewLv || 1, t, {
+        idlePhase: 0, attackAnim: atkVal, attackDur: 0.34,
+        aimAngle: -Math.PI * 0.5 + yaw * 0.35,
+        skinId: viewer.skinId || 'default'
+      }, false, quality || 'high', viewer.skinId || 'default');
+    }
+    ctx.restore();
+
+    // Sweeping specular sheen reacting to yaw
+    if (quality !== 'low') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.22;
+      var sheenX = cx + yaw * 48;
+      var sheenG = ctx.createLinearGradient(sheenX - 28, modelCy - 70, sheenX + 28, modelCy + 50);
+      sheenG.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      sheenG.addColorStop(0.5, 'rgba(255, 251, 235, 0.85)');
+      sheenG.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = sheenG;
+      ctx.beginPath(); ctx.ellipse(sheenX, modelCy - 10, 44 * zoom, 62 * zoom, 0.32, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
   }
 
   // ==================== CONCEPT-ART COMMERCIAL COMPONENTS ====================
@@ -3046,6 +3399,31 @@
     ctx.restore();
   }
 
+  function drawDebrisShards(ctx, debris) {
+    if (!debris || debris.length === 0) return;
+    var shardImg = NS.Assets ? NS.Assets.getImage('vfx', 'vfx_debris_shards') : null;
+    ctx.save();
+    for (var i = 0; i < debris.length; i++) {
+      var d = debris[i];
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, d.timer / 0.28));
+      ctx.translate(d.x, d.y);
+      ctx.rotate(d.rot || 0);
+      if (shardImg) {
+        drawImageContain(ctx, shardImg, 0, 0, d.size || 20, d.size || 20);
+      } else {
+        ctx.fillStyle = d.color || '#FACC15';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-6, -4); ctx.lineTo(5, -6); ctx.lineTo(7, 4); ctx.lineTo(-4, 6);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   return {
     OUTLINE: OUTLINE,
     TEXT_STROKE: TEXT_STROKE,
@@ -3064,6 +3442,13 @@
     createStageOffscreen: createStageOffscreen,
     drawImageContain: drawImageContain,
     invalidateStageCache: invalidateStageCache,
+    getStageCacheStats: getStageCacheStats,
+    getBrothStats: getBrothStats,
+    drawBoilingBrothOverlay: drawBoilingBrothOverlay,
+    drawRoadsideHerbs: drawRoadsideHerbs,
+    drawBattleForegroundDepth: drawBattleForegroundDepth,
+    drawModelViewerStage: drawModelViewerStage,
+    drawDebrisShards: drawDebrisShards,
     drawChapterBackground: drawChapterBackground,
     traceSmoothRoadPath: traceSmoothRoadPath,
     drawSnackPlatter: drawSnackPlatter,
@@ -3082,6 +3467,7 @@
     drawProjectile: drawProjectile,
     drawProjectileGlow: drawProjectileGlow,
     drawAdditiveEffects: drawAdditiveEffects,
+    drawWeatherParticles: drawWeatherParticles,
     drawSpriteEffects: drawSpriteEffects,
     drawAdditiveParticles: drawAdditiveParticles,
     drawParticles: drawParticles,

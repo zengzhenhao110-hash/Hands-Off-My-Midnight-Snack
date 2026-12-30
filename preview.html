@@ -31,12 +31,13 @@
     .phone-frame {
       position: relative; height: calc(100vh - 82px); max-height: 850px;
       aspect-ratio: 750 / 1334; max-width: 98vw; border-radius: 22px; overflow: hidden;
-      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65), 0 0 0 4px #4a2c1d; background: #fffbeb;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65), 0 0 0 4px #4a2c1d; background: #2A1409;
     }
     #gameCanvas { width: 100%; height: 100%; display: block; touch-action: none; }
     @media (max-width: 540px) and (orientation: portrait), (pointer: coarse) {
-      .debug-bar { display: none; }
-      .phone-frame { aspect-ratio: auto; height: 100vh; height: 100dvh; width: 100vw; max-height: none; max-width: none; border-radius: 0; box-shadow: none; }
+      html, body { background: #2A1409; justify-content: flex-start; }
+      .debug-bar { display: none !important; height: 0 !important; padding: 0 !important; margin: 0 !important; border: 0 !important; overflow: hidden !important; }
+      .phone-frame { aspect-ratio: auto; height: 100vh; height: 100dvh; width: 100vw; max-height: none; max-width: none; border-radius: 0; box-shadow: none; background: #2A1409; }
     }
   </style>
 </head>

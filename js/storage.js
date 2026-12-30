@@ -54,6 +54,7 @@
       totalIngredients: 0,
       summonTickets: 0,
       skinShards: 0,
+      trialSkinTickets: 0,
       endlessBestWave: 0,
       endlessBestTime: 0,
       unlockedFoods: ['food_01', 'food_02', 'food_03', 'food_04'],
@@ -93,7 +94,11 @@
       },
       speed2xUnlocked: false,
       tutorialDone: { lv1: false, lv2: false, lv3: false },
-      settings: { music: true, sfx: true, vibration: true, quality: 'high', bgmTrack: 'auto' },
+      tutorialV14: { completed: false, skipped: false, step: 0 },
+      playerName: '',
+      hasNamedChef: false,
+      lastPraiseThemeIds: [],
+      settings: { music: true, sfx: true, vibration: true, quality: 'high', bgmTrack: 'auto', homeBgTheme: 'auto' },
       adStats: { day: todayStr(), totalCount: 0, fallbackCount: 0, dailySlots: {} },
       skins: { golden_burger: false },
       privilege: { adFreeForever: false, adFreeTickets: 0 },
@@ -101,6 +106,7 @@
       levelDpsHistory: [],
       talents: { talent_gold: 0, talent_atk: 0, talent_slot: 0 },
       shop: { dailyFreeDate: '', adWatchMilestone: 0 },
+      gacha: { day: todayStr(), freeUsed: 0, pityCounter: 0, totalPulls: 0 },
       foodSkins: { unlocked: {}, equipped: {}, adProgress: {} },
       enemySkins: { unlocked: {}, equipped: {}, adProgress: {} }
     };
@@ -158,6 +164,10 @@
     merged.supplyBox = Object.assign({}, def.supplyBox, p.supplyBox || {});
     merged.offline = Object.assign({}, def.offline, p.offline || {});
     merged.tutorialDone = Object.assign({}, def.tutorialDone, p.tutorialDone || {});
+    merged.tutorialV14 = Object.assign({}, def.tutorialV14, p.tutorialV14 || {});
+    merged.playerName = typeof p.playerName === 'string' ? p.playerName : '';
+    merged.hasNamedChef = Boolean(p.hasNamedChef || (merged.playerName && merged.playerName.length > 0));
+    merged.lastPraiseThemeIds = Array.isArray(p.lastPraiseThemeIds) ? p.lastPraiseThemeIds.slice(0, 5) : [];
     merged.settings = Object.assign({}, def.settings, p.settings || {});
     merged.adStats = Object.assign({}, def.adStats, p.adStats || {});
     merged.adStats.fallbackCount = (p.adStats && typeof p.adStats.fallbackCount === 'number') ? p.adStats.fallbackCount : 0;
@@ -168,6 +178,8 @@
     merged.levelDpsHistory = Array.isArray(p.levelDpsHistory) ? p.levelDpsHistory.slice(0, 20) : [];
     merged.talents = Object.assign({}, def.talents, p.talents || {});
     merged.shop = Object.assign({}, def.shop, p.shop || {});
+    merged.gacha = Object.assign({}, def.gacha, p.gacha || {});
+    merged.trialSkinTickets = typeof p.trialSkinTickets === 'number' ? p.trialSkinTickets : 0;
     merged.foodSkins = Object.assign({}, def.foodSkins, p.foodSkins || {});
     merged.foodSkins.unlocked = Object.assign({}, (p.foodSkins && p.foodSkins.unlocked) || {});
     merged.foodSkins.equipped = Object.assign({}, (p.foodSkins && p.foodSkins.equipped) || {});
@@ -206,6 +218,11 @@
     }
     if (_data.adStats.day !== today) {
       _data.adStats = { day: today, totalCount: 0, fallbackCount: 0, dailySlots: {} };
+    }
+    if (!_data.gacha || _data.gacha.day !== today) {
+      var prevPity = (_data.gacha && _data.gacha.pityCounter) || 0;
+      var prevTotal = (_data.gacha && _data.gacha.totalPulls) || 0;
+      _data.gacha = { day: today, freeUsed: 0, pityCounter: prevPity, totalPulls: prevTotal };
     }
     return _data;
   }
@@ -283,8 +300,19 @@
     local.codexClaimed = unionBoolMap(local.codexClaimed, r.codexClaimed);
     local.doubledRuns = unionBoolMap(local.doubledRuns, r.doubledRuns);
     local.tutorialDone = unionBoolMap(local.tutorialDone, r.tutorialDone);
+    if (r.tutorialV14 && (r.tutorialV14.completed || r.tutorialV14.skipped)) {
+      local.tutorialV14 = Object.assign({}, local.tutorialV14 || {}, r.tutorialV14);
+    }
+    if (!local.playerName && r.playerName) {
+      local.playerName = r.playerName;
+      local.hasNamedChef = true;
+    }
     local.skins = unionBoolMap(local.skins, r.skins);
-    local.talents = maxNumMap(local.talents, r.talents);
+      local.talents = maxNumMap(local.talents, r.talents);
+      if (r.gacha) {
+        if (!local.gacha) local.gacha = { day: todayStr(), freeUsed: 0, pityCounter: 0, totalPulls: 0 };
+        local.gacha.totalPulls = Math.max(local.gacha.totalPulls || 0, r.gacha.totalPulls || 0);
+      }
     if (r.foodStats && typeof r.foodStats === 'object') {
       if (!local.foodStats) local.foodStats = {};
       Object.keys(r.foodStats).forEach(function (fid) {
@@ -481,7 +509,7 @@
     if (levelId >= d.unlockedLevel && levelId < 80) d.unlockedLevel = levelId + 1;
     d.totalCoins += coins || 0;
     d.totalIngredients += ingredients || 0;
-    if (levelId >= 3) d.speed2xUnlocked = true;
+    if (levelId >= 2) d.speed2xUnlocked = true;
     // Chapter unlocks
     if (levelId >= 10) {
       ['food_05', 'food_06', 'food_07', 'food_08'].forEach(function (fid) {
@@ -578,6 +606,7 @@
     }
 
     var shop = !d.shop || d.shop.dailyFreeDate !== today;
+    var gacha = !d.gacha || d.gacha.day !== today || (d.gacha.freeUsed || 0) < 1;
 
     return {
       signin: signin,
@@ -586,8 +615,46 @@
       achieve: achieve,
       decor: decor,
       starChest: starChest,
-      shop: shop
+      shop: shop,
+      gacha: gacha
     };
+  }
+
+  function getHomeRedDots() {
+    var d = get();
+    var raw = getRedDots();
+    var out = {
+      signin: raw.signin,
+      supplyBox: raw.supplyBox,
+      codex: raw.codex,
+      achieve: raw.achieve,
+      decor: raw.decor,
+      starChest: raw.starChest,
+      shop: raw.shop,
+      gacha: raw.gacha,
+      daily: !(d.daily && d.daily.completed)
+    };
+    if ((d.unlockedLevel || 1) <= 3) {
+      var order = ['signin', 'gacha', 'supplyBox', 'codex', 'shop', 'starChest', 'decor', 'achieve', 'daily'];
+      var lit = 0;
+      for (var i = 0; i < order.length; i++) {
+        var k = order[i];
+        if (out[k]) {
+          if (lit < 2) lit++;
+          else out[k] = false;
+        }
+      }
+    }
+    return out;
+  }
+
+  function claimAddMiniProgramTip() {
+    var d = get();
+    if (d.miniProgramAdded) return { ok: false, already: true };
+    d.miniProgramAdded = true;
+    d.totalCoins = (d.totalCoins || 0) + 50;
+    save({ reason: 'add_miniprogram' });
+    return { ok: true, coins: 50 };
   }
 
   function claimStarChest(chestId) {
@@ -1051,7 +1118,7 @@
         candidates.push({
           id: 'chest_' + ch.id,
           label: rem1 === 0 ? ('已达标！可领' + ch.label + ' (100%)') : ('差 ' + rem1 + '★ 领' + ch.label + ' (' + Math.round(r1 * 100) + '%)'),
-          cur: stars,
+          cur: Math.min(stars, ch.stars),
           target: ch.stars,
           remain: rem1,
           ratio: r1,
@@ -1068,7 +1135,7 @@
     candidates.push({
       id: 'ad_ticket',
       label: rem2 === 0 ? '即将领取免广快通券！(100%)' : ('差 ' + rem2 + ' 次激励视频领免广券 (' + Math.round(r2 * 100) + '%)'),
-      cur: adCur,
+      cur: Math.min(adCur, 5),
       target: 5,
       remain: rem2,
       ratio: r2,
@@ -1097,7 +1164,7 @@
       candidates.push({
         id: 'food_up_' + mainFood,
         label: rem3 === 0 ? (fName + '可立即升星强化！(100%)') : ('差 ' + rem3 + ' 食材升' + fName + ' (' + Math.round(r3 * 100) + '%)'),
-        cur: ingCur,
+        cur: Math.min(ingCur, ingCost),
         target: ingCost,
         remain: rem3,
         ratio: r3,
@@ -1113,7 +1180,7 @@
       candidates.push({
         id: 'golden_burger_shards',
         label: rem4 === 0 ? '碎片已满！可兑换黄金汉堡王 (100%)' : ('差 ' + rem4 + ' 碎片换黄金汉堡王 (' + Math.round(r4 * 100) + '%)'),
-        cur: shCur,
+        cur: Math.min(shCur, 20),
         target: 20,
         remain: rem4,
         ratio: r4,
@@ -1137,6 +1204,328 @@
     if (bestNear && bestNear.ratio >= 0.80) return bestNear;
     if (bestReady) return bestReady;
     return bestNear || bestAny;
+  }
+
+  function _syncGachaState() {
+    var d = get();
+    var today = todayStr();
+    if (!d.gacha) d.gacha = { day: today, freeUsed: 0, pityCounter: 0, totalPulls: 0 };
+    if (d.gacha.day !== today) {
+      d.gacha.day = today;
+      d.gacha.freeUsed = 0;
+    }
+    return d.gacha;
+  }
+
+  function getGachaState() {
+    var g = _syncGachaState();
+    var gCfg = (NS.Config && NS.Config.GACHA_CONFIG) || { singleCoinCost: 150, multiCoinCost: 680, pityLimit: 5, dailyFreeLimit: 1, dailyAdLimit: 5 };
+    var adUsed = (NS.Ad && NS.Ad.getUsedCount) ? NS.Ad.getUsedCount('AD_11') : 0;
+    var adLimit = (NS.Ad && NS.Ad.getLimit) ? NS.Ad.getLimit('AD_11') : gCfg.dailyAdLimit;
+    var pityCur = g.pityCounter || 0;
+    return {
+      day: g.day,
+      freeUsed: g.freeUsed || 0,
+      freeRemaining: Math.max(0, gCfg.dailyFreeLimit - (g.freeUsed || 0)),
+      adUsed: adUsed,
+      adRemaining: Math.max(0, adLimit - adUsed),
+      pityCounter: pityCur,
+      pityLimit: gCfg.pityLimit,
+      untilPity: Math.max(1, gCfg.pityLimit - pityCur),
+      totalPulls: g.totalPulls || 0,
+      singleCoinCost: gCfg.singleCoinCost,
+      multiCoinCost: gCfg.multiCoinCost
+    };
+  }
+
+  function _pickUnownedGachaSkin(rng) {
+    var cfg = NS.Config || {};
+    var collectorIds = cfg.COLLECTOR_SKIN_IDS || {};
+    var foodThemes = (cfg.FOOD_SKIN_THEMES || []).filter(function (t) { return t.id !== 'default'; });
+    var enemyThemes = (cfg.ENEMY_SKIN_THEMES || []).filter(function (t) { return t.id !== 'default'; });
+    var foodKeys = Object.keys(cfg.FOODS || {});
+    var enemyKeys = getEnemyRosterKeys();
+
+    var collectorPool = [];
+    var extraPool = [];
+    var i, j, fid, eid, th;
+
+    for (i = 0; i < foodKeys.length; i++) {
+      fid = foodKeys[i];
+      for (j = 0; j < foodThemes.length; j++) {
+        th = foodThemes[j];
+        if (!isFoodSkinUnlocked(fid, th.id)) {
+          var fEntry = { kind: 'food', entityId: fid, entityName: cfg.FOODS[fid].shortName || cfg.FOODS[fid].name, skinId: th.id, skinName: th.name };
+          if (collectorIds[fid]) collectorPool.push(fEntry);
+          else extraPool.push(fEntry);
+        }
+      }
+    }
+    for (i = 0; i < enemyKeys.length; i++) {
+      eid = enemyKeys[i];
+      var eInfo = (cfg.ENEMIES && cfg.ENEMIES[eid]) || {};
+      for (j = 0; j < enemyThemes.length; j++) {
+        th = enemyThemes[j];
+        if (!isEnemySkinUnlocked(eid, th.id)) {
+          var eEntry = { kind: 'enemy', entityId: eid, entityName: eInfo.name || eid, skinId: th.id, skinName: th.name };
+          if (collectorIds[eid]) collectorPool.push(eEntry);
+          else extraPool.push(eEntry);
+        }
+      }
+    }
+
+    var pool = collectorPool.length > 0 ? collectorPool : extraPool;
+    if (pool.length === 0) return null;
+    return pool[Math.floor(rng() * pool.length) % pool.length];
+  }
+
+  function rollGacha(mode, rngFn) {
+    var d = get();
+    var g = _syncGachaState();
+    var gCfg = (NS.Config && NS.Config.GACHA_CONFIG) || { singleCoinCost: 150, multiCoinCost: 680, multiCount: 5, pityLimit: 5, dailyFreeLimit: 1, duplicateSkinShards: 10 };
+    var rng = typeof rngFn === 'function' ? rngFn : Math.random;
+    var count = 1;
+
+    if (mode === 'free') {
+      if ((g.freeUsed || 0) >= gCfg.dailyFreeLimit) return { ok: false, reason: 'FREE_USED' };
+      g.freeUsed = (g.freeUsed || 0) + 1;
+    } else if (mode === 'ad') {
+      count = 1;
+    } else if (mode === 'coin_1') {
+      if ((d.totalCoins || 0) < gCfg.singleCoinCost) {
+        return { ok: false, reason: 'NO_COINS', need: gCfg.singleCoinCost - (d.totalCoins || 0), cost: gCfg.singleCoinCost };
+      }
+      d.totalCoins -= gCfg.singleCoinCost;
+    } else if (mode === 'coin_5') {
+      count = gCfg.multiCount || 5;
+      if ((d.totalCoins || 0) < gCfg.multiCoinCost) {
+        return { ok: false, reason: 'NO_COINS', need: gCfg.multiCoinCost - (d.totalCoins || 0), cost: gCfg.multiCoinCost };
+      }
+      d.totalCoins -= gCfg.multiCoinCost;
+    } else {
+      return { ok: false, reason: 'INVALID_MODE' };
+    }
+
+    var items = [];
+    var hasJackpot = false;
+    for (var i = 0; i < count; i++) {
+      g.totalPulls = (g.totalPulls || 0) + 1;
+      g.pityCounter = (g.pityCounter || 0) + 1;
+      var isPity = g.pityCounter >= gCfg.pityLimit;
+      var roll = rng();
+
+      if (isPity || roll < 0.16) {
+        g.pityCounter = 0;
+        hasJackpot = true;
+        var picked = _pickUnownedGachaSkin(rng);
+        if (picked) {
+          var b = _skinBucket(picked.kind).bucket;
+          b.unlocked[picked.entityId + ':' + picked.skinId] = true;
+          if (!b.equipped[picked.entityId] || b.equipped[picked.entityId] === 'default') {
+            b.equipped[picked.entityId] = picked.skinId;
+          }
+          items.push({
+            type: 'skin',
+            capsule: 'gold',
+            isPity: isPity,
+            kind: picked.kind,
+            entityId: picked.entityId,
+            skinId: picked.skinId,
+            title: picked.entityName + '·' + picked.skinName,
+            desc: '永久皮肤' + (isPity ? '(保底)' : '')
+          });
+        } else {
+          var dupShards = gCfg.duplicateSkinShards || 10;
+          d.skinShards = (d.skinShards || 0) + dupShards;
+          items.push({
+            type: 'shards',
+            capsule: 'gold',
+            duplicateConvert: true,
+            amount: dupShards,
+            title: '重复皮肤转碎片 ×' + dupShards,
+            desc: '全皮肤已齐自动翻倍'
+          });
+        }
+      } else if (roll < 0.60) {
+        var shardAmt = 3 + Math.floor(rng() * 4);
+        d.skinShards = (d.skinShards || 0) + shardAmt;
+        items.push({
+          type: 'shards',
+          capsule: 'purple',
+          amount: shardAmt,
+          title: '皮肤碎片 ×' + shardAmt,
+          desc: '积攒兑换心仪外观'
+        });
+      } else if (roll < 0.85) {
+        d.totalIngredients = (d.totalIngredients || 0) + 4;
+        d.totalCoins = (d.totalCoins || 0) + 80;
+        items.push({
+          type: 'growth',
+          capsule: 'purple',
+          ingredients: 4,
+          coins: 80,
+          title: '食材×4 + 金币×80',
+          desc: '厨神育成礼包'
+        });
+      } else {
+        d.summonTickets = (d.summonTickets || 0) + 1;
+        d.trialSkinTickets = (d.trialSkinTickets || 0) + 1;
+        items.push({
+          type: 'ticket',
+          capsule: 'purple',
+          tickets: 1,
+          trialTickets: 1,
+          title: '召唤券×1 + 试穿券×1',
+          desc: '战备补给礼包'
+        });
+      }
+    }
+
+    save({ reason: 'gacha_' + mode });
+    return {
+      ok: true,
+      mode: mode,
+      items: items,
+      hasJackpot: hasJackpot,
+      pityCounter: g.pityCounter,
+      untilPity: Math.max(1, gCfg.pityLimit - g.pityCounter)
+    };
+  }
+
+  function isTutorialV14Pending() {
+    var d = get();
+    var t = d.tutorialV14 || {};
+    return !t.completed && !t.skipped;
+  }
+
+  function setTutorialV14State(patch) {
+    var d = get();
+    d.tutorialV14 = Object.assign({ completed: false, skipped: false, step: 0 }, d.tutorialV14 || {}, patch || {});
+    save({ reason: 'tutorial_v14' });
+    return d.tutorialV14;
+  }
+
+  function resetTutorialV14() {
+    return setTutorialV14State({ completed: false, skipped: false, step: 0 });
+  }
+
+  function sanitizeChefName(raw) {
+    var s = String(raw || '').replace(/[\r\n\t<>\\/"'`]/g, '').trim();
+    if (!s) return '';
+    var out = '';
+    var weight = 0;
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      var w = s.charCodeAt(i) > 127 ? 2 : 1;
+      if (weight + w > 16) break;
+      out += ch;
+      weight += w;
+    }
+    return out.trim();
+  }
+
+  function getPlayerName() {
+    var d = get();
+    return d.playerName || '';
+  }
+
+  function setPlayerName(raw) {
+    var cleaned = sanitizeChefName(raw);
+    if (!cleaned) return { ok: false, reason: 'EMPTY' };
+    var d = get();
+    d.playerName = cleaned;
+    d.hasNamedChef = true;
+    save({ reason: 'player_name' });
+    return { ok: true, name: cleaned };
+  }
+
+  function getRandomChefName(exclude) {
+    var pool = (NS.Config && NS.Config.RANDOM_CHEF_NAMES) || ['深夜干饭王'];
+    var filtered = pool.filter(function (n) { return n !== exclude; });
+    var arr = filtered.length > 0 ? filtered : pool;
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function formatCompactDmg(n) {
+    var v = Math.round(Number(n) || 0);
+    if (v >= 10000) return (v / 10000).toFixed(1).replace(/\.0$/, '') + '万';
+    return String(v);
+  }
+
+  function pickNextPraiseTheme(summary, rngFn) {
+    var d = get();
+    var themes = (NS.Config && NS.Config.PRAISE_THEMES) || [];
+    if (themes.length === 0) {
+      return { id: 0, name: '守夜大捷', effectType: 'confetti_gold', accentColor: '#FACC15', subTag: '守夜成功', text: '夜宵安稳如山！' };
+    }
+    var recent = Array.isArray(d.lastPraiseThemeIds) ? d.lastPraiseThemeIds : [];
+    var candidates = [];
+    for (var i = 0; i < themes.length; i++) {
+      if (recent.indexOf(themes[i].id) === -1) candidates.push(themes[i]);
+    }
+    if (candidates.length === 0) candidates = themes;
+    var rng = typeof rngFn === 'function' ? rngFn : Math.random;
+    var picked = candidates[Math.floor(rng() * candidates.length)] || themes[0];
+
+    var nextRecent = [picked.id].concat(recent.filter(function (id) { return id !== picked.id; })).slice(0, 5);
+    d.lastPraiseThemeIds = nextRecent;
+    save({ reason: 'praise_theme' });
+
+    var playerName = (d.playerName && d.playerName.trim()) ? d.playerName.trim() : '夜宵守护者';
+    var mvpId = (summary && summary.mvpFoodId) || 'food_01';
+    var mvpCfg = (NS.Config && NS.Config.FOODS && NS.Config.FOODS[mvpId]) || {};
+    var mvpName = mvpCfg.name || '汉堡队长';
+    var mvpDmg = 0;
+    if (summary && summary.damageByFood && summary.damageByFood[mvpId]) {
+      mvpDmg = summary.damageByFood[mvpId];
+    } else if (summary && summary.dpsBreakdown && summary.dpsBreakdown[0]) {
+      mvpDmg = summary.dpsBreakdown[0].dmg || 0;
+    }
+    var combo = Math.max(1, (summary && summary.maxCombo) || 0);
+    var snacks = (summary && typeof summary.intactSnacks === 'number') ? summary.intactSnacks : 5;
+
+    var text = picked.template
+      .replace(/\{name\}/g, playerName)
+      .replace(/\{mvp\}/g, mvpName)
+      .replace(/\{dmg\}/g, formatCompactDmg(mvpDmg))
+      .replace(/\{combo\}/g, String(combo))
+      .replace(/\{snacks\}/g, String(snacks));
+
+    return {
+      id: picked.id,
+      name: picked.name,
+      effectType: picked.effectType,
+      accentColor: picked.accentColor,
+      subTag: picked.subTag,
+      text: text
+    };
+  }
+
+  function getHomeBgTheme() {
+    var d = get();
+    return (d.settings && d.settings.homeBgTheme) || 'auto';
+  }
+
+  function setHomeBgTheme(themeId) {
+    var d = get();
+    if (!d.settings) d.settings = {};
+    var list = (NS.Config && NS.Config.HOME_BG_THEMES) || [];
+    var valid = list.some(function (it) { return it.id === themeId; });
+    d.settings.homeBgTheme = valid ? themeId : 'auto';
+    save({ reason: 'home_bg_theme' });
+    return d.settings.homeBgTheme;
+  }
+
+  function cycleHomeBgTheme() {
+    var list = (NS.Config && NS.Config.HOME_BG_THEMES) || [{ id: 'auto', name: '随章节联动' }];
+    var cur = getHomeBgTheme();
+    var idx = 0;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === cur) { idx = i; break; }
+    }
+    var next = list[(idx + 1) % list.length];
+    setHomeBgTheme(next.id);
+    return next;
   }
 
   return {
@@ -1165,6 +1554,8 @@
     recordLevelWin: recordLevelWin,
     unlockAllForDebug: unlockAllForDebug,
     getRedDots: getRedDots,
+    getHomeRedDots: getHomeRedDots,
+    claimAddMiniProgramTip: claimAddMiniProgramTip,
     claimStarChest: claimStarChest,
     getFoodMetaLevel: getFoodMetaLevel,
     getMetaCritDmgBonus: getMetaCritDmgBonus,
@@ -1196,6 +1587,19 @@
     unlockSkinByIap: unlockSkinByIap,
     getEnemyRosterKeys: getEnemyRosterKeys,
     getNextZeigarnikGoal: getNextZeigarnikGoal,
+    getGachaState: getGachaState,
+    rollGacha: rollGacha,
+    isTutorialV14Pending: isTutorialV14Pending,
+    setTutorialV14State: setTutorialV14State,
+    resetTutorialV14: resetTutorialV14,
+    sanitizeChefName: sanitizeChefName,
+    getPlayerName: getPlayerName,
+    setPlayerName: setPlayerName,
+    getRandomChefName: getRandomChefName,
+    pickNextPraiseTheme: pickNextPraiseTheme,
+    getHomeBgTheme: getHomeBgTheme,
+    setHomeBgTheme: setHomeBgTheme,
+    cycleHomeBgTheme: cycleHomeBgTheme,
     isMemoryFallback: isMemoryFallback
   };
 });

@@ -152,13 +152,15 @@ function splitDualSubpackages(outDir) {
     }
   });
 
-  // 2. subpackages/chapter_expand: ch2~8 + endless BGs, expanded enemies/props/ui/audio
+  // 2. subpackages/assets_bg: all non-ch1_fridge background JPGs (incl. V14 ch3~8 & home themes)
   var bgDir = path.join(outDir, 'assets/bg');
   if (fs.existsSync(bgDir)) {
     fs.readdirSync(bgDir).forEach(function (f) {
-      if (!/^(ch1_fridge)\./i.test(f)) moveFile('assets/bg/' + f, 'chapter_expand');
+      if (!/^(ch1_fridge)\./i.test(f)) moveFile('assets/bg/' + f, 'assets_bg');
     });
   }
+
+  // 3. subpackages/chapter_expand: expanded enemies/props/ui/audio
 
   var expEnemies = [
     'cat.png', 'snail.png', 'spider.png', 'mosquito.png', 'beetle.png', 'bat.png', 'hedgehog.png', 'crow.png',
@@ -188,18 +190,24 @@ function splitDualSubpackages(outDir) {
     'ui_ch_preview_6.png', 'ui_ch_preview_7.png', 'ui_ch_preview_8.png',
     'ui_chest_bronze.png', 'ui_chest_silver.png', 'ui_chest_gold.png',
     'ui_card_level_open.png', 'ui_card_level_boss.png', 'ui_card_level_lock.png',
-    'ui_card_epic_wood.png', 'ui_card_legend_wood.png',
+    'ui_card_common_wood.png', 'ui_card_epic_wood.png', 'ui_card_legend_wood.png',
+    'ui_card_elem_spicy.png', 'ui_card_elem_freeze.png', 'ui_card_elem_crit.png',
+    'ui_card_elem_economy.png', 'ui_card_elem_general.png',
+    'ui_gacha_machine.png', 'ui_gacha_capsule_gold.png', 'ui_gacha_capsule_purple.png',
     'icon_pack_starter.png', 'icon_pack_pass.png',
     'ui_stamp_victory.png', 'ui_stamp_defeat.png', 'ui_boss_alert_frame.png', 'ui_card_legendary_frame.png',
     'wood_shelf.jpg', 'ui_bgm_bar_frame.png', 'ui_dps_level_tag.png',
     'ui_reward_slot_normal.png', 'ui_reward_slot_gold.png', 'ui_wardrobe_stage.png',
     'ui_guide_header.png', 'badge_role_staple.png', 'badge_role_wok.png', 'badge_role_crispy.png', 'badge_role_flavor.png',
-    'ui_mascot_cushion.png',
+    'ui_mascot_cushion.png', 'greedy_cat.png',
+    'ui_3d_turntable.png', 'ui_dps_podium.png', 'ui_bounty_wanted_card.png',
+    'ui_tutorial_hand.png', 'ui_praise_ribbon.png', 'icon_home_theme.png',
+    'ui_panel_scroll.png', 'icon_cat_econ.png', 'icon_cat_spicy.png', 'icon_cat_frost.png', 'icon_cat_crit.png',
     'icon_reward_coins_s.png', 'icon_reward_coins_l.png', 'icon_reward_ticket.png',
     'icon_reward_ingredients.png', 'icon_reward_shards.png', 'icon_reward_skin_burger.png', 'icon_reward_title_badge.png'
   ].forEach(function (f) { moveFile('assets/ui/' + f, 'chapter_expand'); });
 
-  ['vfx_enemy_ink.png', 'vfx_enemy_web.png', 'vfx_slime_trail.png'].forEach(function (f) {
+  ['vfx_enemy_ink.png', 'vfx_enemy_web.png', 'vfx_slime_trail.png', 'vfx_coin_glow.png', 'vfx_debris_shards.png', 'vfx_ko_flash.png', 'vfx_boss_aura.png', 'vfx_enemy_shockwave.png', 'vfx_upgrade_arrow.png', 'vfx_chest_open_glow.png', 'vfx_shop_burst.png'].forEach(function (f) {
     moveFile('assets/vfx/' + f, 'chapter_expand');
   });
 
@@ -210,11 +218,19 @@ function splitDualSubpackages(outDir) {
   var expAudio = [
     'bgm_battle.mp3', 'bgm_boss.mp3', 'bgm_ch1_fridge.mp3', 'bgm_ch2_stove.mp3', 'bgm_ch3_table.mp3',
     'bgm_ch4_night.mp3', 'bgm_ch5_izakaya.mp3', 'bgm_ch6_bbq.mp3', 'bgm_ch7_market.mp3', 'bgm_ch8_hotpot.mp3', 'bgm_endless.mp3',
+    'bgm_showcase_3d.mp3', 'bgm_hotpot_lava.mp3',
+    'bgm_hype_wok_rock.mp3', 'bgm_hype_arcade_rush.mp3', 'bgm_hype_guochao_drum.mp3',
+    'bgm_fun_snack_party.mp3', 'bgm_fun_comedy_kitchen.mp3', 'bgm_fun_bubble_pop.mp3',
     'sfx_claw_snap.mp3', 'sfx_sizzle_grill.mp3', 'sfx_skewer_whoosh.mp3', 'sfx_bubble_poison.mp3',
     'sfx_laser_charge.mp3', 'sfx_frog_boing.mp3', 'sfx_oil_splash.mp3', 'sfx_shield_clang.mp3',
     'sfx_portal_warp.mp3', 'sfx_flame_roar.mp3', 'sfx_ice_chime.mp3', 'sfx_pizza_spin.mp3',
     'sfx_blade_slash.mp3', 'sfx_evolve_tier.mp3', 'sfx_combo_tier.mp3', 'sfx_synergy_boom.mp3',
-    'sfx_firework_pop.mp3', 'sfx_victory_fanfare.mp3', 'sfx_star_pop.mp3'
+    'sfx_firework_pop.mp3', 'sfx_victory_fanfare.mp3', 'sfx_star_pop.mp3',
+    'sfx_coin_scatter.mp3', 'sfx_coin_converge.mp3', 'sfx_slowmo_ko.mp3', 'sfx_debris_shatter.mp3',
+    'sfx_boss_roar.mp3', 'sfx_enemy_pounce.mp3', 'sfx_enemy_web_spit.mp3',
+    'sfx_model_rotate.mp3', 'sfx_model_zoom.mp3', 'sfx_broth_bubble.mp3', 'sfx_share_snap.mp3',
+    'sfx_gacha_spin.mp3', 'sfx_gacha_jackpot.mp3', 'sfx_card_element.mp3',
+    'sfx_name_engrave.mp3', 'sfx_praise_fanfare.mp3', 'sfx_tutorial_ding.mp3'
   ];
   expAudio.forEach(function (f) {
     var relFrom = 'assets/audio/' + f;
@@ -224,7 +240,7 @@ function splitDualSubpackages(outDir) {
     }
   });
 
-  ['hero_evo', 'chapter_expand'].forEach(function (subName) {
+  ['hero_evo', 'chapter_expand', 'assets_bg'].forEach(function (subName) {
     var subDir = path.join(outDir, 'subpackages', subName);
     ensureDir(subDir);
     fs.writeFileSync(path.join(subDir, 'game.js'), "'use strict';\n", 'utf8');
@@ -242,7 +258,8 @@ function splitDualSubpackages(outDir) {
   var gj = JSON.parse(fs.readFileSync(gjPath, 'utf8'));
   gj.subpackages = [
     { name: 'hero_evo', root: 'subpackages/hero_evo/' },
-    { name: 'chapter_expand', root: 'subpackages/chapter_expand/' }
+    { name: 'chapter_expand', root: 'subpackages/chapter_expand/' },
+    { name: 'assets_bg', root: 'subpackages/assets_bg/' }
   ];
   fs.writeFileSync(gjPath, JSON.stringify(gj, null, 2) + '\n', 'utf8');
 }
@@ -274,6 +291,33 @@ function buildTarget(targetName, platformConst, projectConfigFile) {
   });
 
   splitDualSubpackages(outDir);
+
+  // Strip unused IAP-only preview/pack assets physically when ENABLE_IAP is false
+  var distCfgPath = path.join(outDir, 'js/config.js');
+  var distCfgText = fs.readFileSync(distCfgPath, 'utf8');
+  if (distCfgText.indexOf('ENABLE_IAP: false') !== -1) {
+    var stripList = [
+      { rel: 'assets/bg/home_lobby_vip.jpg', key: 'bg:home_lobby_vip' },
+      { rel: 'assets/ui/icon_pack_pass.png', key: 'ui:icon_pack_pass' },
+      { rel: 'assets/ui/icon_pack_starter.png', key: 'ui:icon_pack_starter' },
+      { rel: 'assets/ui/icon_top_gem.png', key: 'ui:icon_top_gem' }
+    ];
+    stripList.forEach(function (it) {
+      [
+        path.join(outDir, it.rel),
+        path.join(outDir, 'subpackages/hero_evo', it.rel),
+        path.join(outDir, 'subpackages/chapter_expand', it.rel),
+        path.join(outDir, 'subpackages/assets_bg', it.rel)
+      ].forEach(function (p) {
+        if (fs.existsSync(p)) fs.unlinkSync(p);
+      });
+      var lineRe = new RegExp('[ \\t]*"' + it.key + '":\\s*"[^"]+",?\\r?\\n?', 'g');
+      distCfgText = distCfgText.replace(lineRe, '');
+    });
+    distCfgText = distCfgText.replace(/,(\s*\};)/g, '$1');
+    fs.writeFileSync(distCfgPath, distCfgText, 'utf8');
+  }
+
   var stats = calcDirStats(outDir, true);
   console.log('[build_release] ' + targetName + ' -> first-pkg ' + stats.fileCount + ' files, ' + (stats.totalBytes / 1024).toFixed(1) + ' KB');
   return stats;

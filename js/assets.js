@@ -15,29 +15,60 @@
   var _queueTimer = null;
   var _loading = false;
   var _loadedSubpackages = {};
+  var _subpackageState = {};
 
-  function loadSubpackage(name, onDone) {
+  function getSubpackageState(name) {
+    if (_loadedSubpackages[name]) return 'loaded';
+    return _subpackageState[name] || 'idle';
+  }
+
+  function loadSubpackage(name, onDone, opts) {
+    opts = opts || {};
     if (!name || _loadedSubpackages[name]) {
+      _subpackageState[name] = 'loaded';
       if (onDone) onDone({ ok: true, cached: true });
       return;
     }
     var api = NS.Platform ? NS.Platform.getMiniGameApi() : null;
     if (api && typeof api.loadSubpackage === 'function') {
-      try {
-        api.loadSubpackage({
-          name: name,
-          success: function () {
-            _loadedSubpackages[name] = true;
-            if (onDone) onDone({ ok: true });
-          },
-          fail: function () {
-            if (onDone) onDone({ ok: false });
-          }
-        });
-        return;
-      } catch (e) {}
+      if (_subpackageState[name] === 'loading') return;
+      _subpackageState[name] = 'loading';
+      var showLoad = Boolean(opts.blocking && typeof api.showLoading === 'function');
+      if (showLoad) {
+        try { api.showLoading({ title: opts.title || '资源加载中...', mask: false }); } catch (e0) {}
+      }
+      var maxRetries = typeof opts.retries === 'number' ? opts.retries : 2;
+      var attemptLoad = function (attempt) {
+        try {
+          api.loadSubpackage({
+            name: name,
+            success: function () {
+              _loadedSubpackages[name] = true;
+              _subpackageState[name] = 'loaded';
+              if (showLoad && typeof api.hideLoading === 'function') { try { api.hideLoading(); } catch (e1) {} }
+              if (onDone) onDone({ ok: true, attempt: attempt });
+            },
+            fail: function () {
+              if (attempt < maxRetries && typeof setTimeout === 'function') {
+                setTimeout(function () { attemptLoad(attempt + 1); }, attempt === 0 ? 400 : 900);
+                return;
+              }
+              _subpackageState[name] = 'failed';
+              if (showLoad && typeof api.hideLoading === 'function') { try { api.hideLoading(); } catch (e2) {} }
+              if (onDone) onDone({ ok: false, retried: attempt });
+            }
+          });
+        } catch (e3) {
+          _subpackageState[name] = 'failed';
+          if (showLoad && typeof api.hideLoading === 'function') { try { api.hideLoading(); } catch (e4) {} }
+          if (onDone) onDone({ ok: false, error: true });
+        }
+      };
+      attemptLoad(0);
+      return;
     }
     _loadedSubpackages[name] = true;
+    _subpackageState[name] = 'loaded';
     if (onDone) onDone({ ok: true, web: true });
   }
 
@@ -90,7 +121,7 @@
   }
 
   var P0_KEYS = {
-    'bg:home_lobby_vip': true,
+    'bg:ch1_fridge': true,
     'ui:logo_title': true,
     'ui:home_stage_podium': true,
     'ui:home_banner_ribbon': true,
@@ -107,7 +138,7 @@
     'ui:ui_btn_arrow_right': true,
     'ui:icon_top_coin': true,
     'ui:icon_top_star': true,
-    'ui:icon_top_gem': true,
+    'ui:icon_top_meat': true,
     'foods:food_01': true,
     'foods:food_02': true
   };
@@ -195,6 +226,12 @@
     }
     if (ch === 1) loadOne('bg', 'ch1_fridge_freezer', resolveEntrySrc('bg', 'ch1_fridge_freezer'));
     if (ch === 2) loadOne('bg', 'ch2_stove_prep', resolveEntrySrc('bg', 'ch2_stove_prep'));
+    if (ch === 3) loadOne('bg', 'ch3_table_midnight', resolveEntrySrc('bg', 'ch3_table_midnight'));
+    if (ch === 4) loadOne('bg', 'ch4_locker_rain', resolveEntrySrc('bg', 'ch4_locker_rain'));
+    if (ch === 5) loadOne('bg', 'ch5_izakaya_lantern', resolveEntrySrc('bg', 'ch5_izakaya_lantern'));
+    if (ch === 6) loadOne('bg', 'ch6_bbq_ember', resolveEntrySrc('bg', 'ch6_bbq_ember'));
+    if (ch === 7) loadOne('bg', 'ch7_market_neon', resolveEntrySrc('bg', 'ch7_market_neon'));
+    if (ch === 8) loadOne('bg', 'ch8_hotpot_gold', resolveEntrySrc('bg', 'ch8_hotpot_gold'));
     loadOne('ui', 'ui_ch_preview_' + ch, resolveEntrySrc('ui', 'ui_ch_preview_' + ch));
     var propsMap = (Config.AssetManifest && Config.AssetManifest.props) || {};
     Object.keys(propsMap).forEach(function (pk) {
@@ -269,6 +306,7 @@
     preloadAll: preloadAll,
     preloadChapter: preloadChapter,
     loadSubpackage: loadSubpackage,
+    getSubpackageState: getSubpackageState,
     getPriority0Keys: getPriority0Keys,
     getImage: getImage,
     getFoodImage: getFoodImage,

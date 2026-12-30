@@ -21,15 +21,26 @@
     this.selectedChapter = 1;
     this.codexTab = 'foods';
     this.codexSelected = 'food_01';
+    this.codexFoodPage = 0;
     this.codexEnemyPage = 0;
-    this.wardrobe = { open: false, kind: 'food', id: 'food_01', skinId: 'default', previewAnim: 0 };
+    this.wardrobe = {
+      open: false, kind: 'food', id: 'food_01', skinId: 'default', previewAnim: 0,
+      yaw: 0, velYaw: 0, zoom: 1.0, animMode: 'idle', previewLv: 1,
+      dragging: false, dragMoved: false, startX: 0, lastX: 0, lastTickYaw: 0, prevBgmMode: 'home'
+    };
+    this.modelViewer = this.wardrobe;
+    this._brothSfxCooldown = 0;
     this.decorTab = 'decor';
     this.jukeboxOpen = false;
+    this.jukeboxTab = 'all';
+    this.jukeboxPage = 0;
     this.dpsBoardOpen = false;
     this.dpsBoardTab = 'levels';
     this.guideOpen = false;
     this.guideTab = 'synergy';
     this.guidePausedBattle = false;
+    this.nameModal = { open: false, draft: '', fromFirstWin: false, engraveAnim: 0 };
+    this.pendingNameCeremony = false;
     this.chapterFade = 0;
     this.prevChapterBgKey = 'ch1_fridge';
     this.chefSpeech = null;
@@ -43,6 +54,8 @@
     this.pauseOpen = false;
     this.settingsOpen = false;
     this.signinOpen = false;
+    this.gachaOpen = false;
+    this.gachaAnim = { phase: 'idle', timer: 0, dur: 0.55, results: [], hasJackpot: false };
     this.achieveOpen = false;
     this.offlineOpen = false;
     this.offlineCoins = 0;
@@ -91,6 +104,7 @@
       if (NS.Assets.loadSubpackage) {
         NS.Assets.loadSubpackage('hero_evo');
         NS.Assets.loadSubpackage('chapter_expand');
+        NS.Assets.loadSubpackage('assets_bg');
       }
     }
     if (NS.CloudSync && NS.CloudSync.init) NS.CloudSync.init();
@@ -218,29 +232,78 @@
     });
   };
 
+  function evalCoinFlightPos(fl) {
+    var u = Math.max(0, Math.min(1, fl.t / Math.max(0.01, fl.dur)));
+    if (fl.scatterX !== undefined && fl.scatterY !== undefined) {
+      if (u < 0.35) {
+        var p1 = u / 0.35;
+        var e1 = 1 - Math.pow(1 - p1, 2);
+        return {
+          x: fl.startX + (fl.scatterX - fl.startX) * e1,
+          y: fl.startY + (fl.scatterY - fl.startY) * e1,
+          phase: 'scatter',
+          progress: u
+        };
+      }
+      var p2 = (u - 0.35) / 0.65;
+      var e2 = p2 * p2 * (2.1 - 1.1 * p2);
+      var omt2 = 1 - e2;
+      return {
+        x: omt2 * omt2 * fl.scatterX + 2 * omt2 * e2 * fl.ctrlX + e2 * e2 * fl.endX,
+        y: omt2 * omt2 * fl.scatterY + 2 * omt2 * e2 * fl.ctrlY + e2 * e2 * fl.endY,
+        phase: 'converge',
+        progress: u
+      };
+    }
+    var omt = 1 - u;
+    return {
+      x: omt * omt * fl.startX + 2 * omt * u * fl.ctrlX + u * u * fl.endX,
+      y: omt * omt * fl.startY + 2 * omt * u * fl.ctrlY + u * u * fl.endY,
+      phase: 'converge',
+      progress: u
+    };
+  }
+
   NightSnackApp.prototype.spawnCoinFlight = function (fromX, fromY, toX, toY, count, opts) {
     opts = opts || {};
-    var n = Math.min(24, Math.max(3, count || 10));
-    var baseDelay = opts.baseDelay !== undefined ? opts.baseDelay : 0.05;
-    var delayStep = opts.delayStep !== undefined ? opts.delayStep : 0.028;
-    var dur = opts.dur !== undefined ? opts.dur : 0.42;
+    var n = Math.min(24, Math.max(3, count || 12));
+    var baseDelay = opts.baseDelay !== undefined ? opts.baseDelay : 0.03;
+    var delayStep = opts.delayStep !== undefined ? opts.delayStep : 0.022;
+    var dur = opts.dur !== undefined ? opts.dur : 0.52;
+    var sx0 = fromX || 375;
+    var sy0 = fromY || 720;
+    var tx0 = toX || 44;
+    var ty0 = toY || 51;
+    var toAng = Math.atan2(ty0 - sy0, tx0 - sx0);
     for (var i = 0; i < n; i++) {
       if (this.uiCoinFlights.length >= 42) this.uiCoinFlights.shift();
+      var ang = i < 3
+        ? (toAng + Math.PI + (i - 1) * 0.45)
+        : ((Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.35);
+      var rad = i < 3 ? (62 + Math.random() * 44) : (48 + Math.random() * 68);
+      var scX = Math.max(36, Math.min(714, sx0 + Math.cos(ang) * rad));
+      var scY = Math.max(80, Math.min(1260, sy0 + Math.sin(ang) * rad));
+      var ctrlX = (scX + tx0) * 0.5 + (scX - sx0) * 0.45;
+      var ctrlY = Math.min(scY, ty0) - 50 - Math.random() * 75;
       this.uiCoinFlights.push({
-        startX: (fromX || 375) + (Math.random() - 0.5) * 44,
-        startY: (fromY || 720) + (Math.random() - 0.5) * 24,
-        ctrlX: (fromX || 375) + (Math.random() - 0.5) * 180,
-        ctrlY: Math.min(fromY || 720, toY || 56) - 65 - Math.random() * 90,
-        endX: (toX || 44) + (Math.random() - 0.5) * 14,
-        endY: toY || 51,
+        startX: sx0 + (Math.random() - 0.5) * 18,
+        startY: sy0 + (Math.random() - 0.5) * 14,
+        scatterX: scX,
+        scatterY: scY,
+        ctrlX: ctrlX,
+        ctrlY: ctrlY,
+        endX: tx0 + (Math.random() - 0.5) * 12,
+        endY: ty0,
         delay: baseDelay + i * delayStep,
         t: 0,
         dur: dur,
         stepIdx: i,
+        isLast: i === n - 1,
         isResultWallet: Boolean(opts.isResultWallet),
         coinChunk: opts.coinChunk || 0
       });
     }
+    if (Audio.playCoinScatter) Audio.playCoinScatter();
     if (Audio.playShopCoinsFly) Audio.playShopCoinsFly();
   };
 
@@ -292,6 +355,7 @@
     var catPool = (Config && Config.CAT_TIPS) || [];
     var catLine = catPool.length > 0 ? catPool[Math.floor(Math.random() * catPool.length)] : '夜宵真香，下次再战！';
     var targetCoins = (Storage.get() && Storage.get().totalCoins) || 0;
+    var praiseObj = (win && Storage.pickNextPraiseTheme) ? Storage.pickNextPraiseTheme(sum) : null;
     this.resultSeq = {
       active: true,
       win: win,
@@ -313,6 +377,7 @@
       rewardCoins: (sum && sum.rewardCoins) || 0,
       fireworks: [],
       confetti: [],
+      praise: praiseObj,
       failCatLine: catLine
     };
     if (win) {
@@ -335,6 +400,10 @@
     seq.walletVisible = true;
     seq.walletCoins = seq.walletTargetCoins;
     seq.fireworks = [];
+    if (this.pendingNameCeremony) {
+      this.pendingNameCeremony = false;
+      this.nameModal = { open: true, draft: Storage.getPlayerName ? Storage.getPlayerName() : '', fromFirstWin: true, engraveAnim: 0 };
+    }
   };
 
   NightSnackApp.prototype._updateResultSeq = function (dt) {
@@ -381,7 +450,8 @@
 
     if (t >= 0.85 && !seq.fanfarePlayed) {
       seq.fanfarePlayed = true;
-      if (Audio.playVictoryFanfare) Audio.playVictoryFanfare();
+      if (Audio.playPraiseFanfare) Audio.playPraiseFanfare();
+      else if (Audio.playVictoryFanfare) Audio.playVictoryFanfare();
       else if (Audio.playWin) Audio.playWin();
       this._spawnResultConfetti(28);
     }
@@ -423,6 +493,10 @@
       seq.stage = 'ready';
       if (t >= 2.55) seq.fireworks = [];
       if (this.uiCoinFlights.length === 0) seq.walletCoins = seq.walletTargetCoins;
+      if (this.pendingNameCeremony) {
+        this.pendingNameCeremony = false;
+        this.nameModal = { open: true, draft: Storage.getPlayerName ? Storage.getPlayerName() : '', fromFirstWin: true, engraveAnim: 0 };
+      }
     }
   };
 
@@ -509,18 +583,23 @@
     };
   };
 
-  NightSnackApp.prototype.startLevel = function (levelId, mode) {
+  NightSnackApp.prototype.startLevel = function (levelId, mode, opts) {
     var self = this;
+    opts = opts || {};
     this.selectedCellIdx = -1;
     Ad.resetSession();
     this.doubleClaimed = false;
     this.doubleMult = 2;
     this.resultSeq = null;
+    this.pendingNameCeremony = false;
     this.pauseOpen = false;
     this.settingsOpen = false;
     this.signinOpen = false;
+    this.gachaOpen = false;
+    this.gachaAnim = { phase: 'idle', timer: 0, dur: 0.55, results: [], hasJackpot: false };
     this.achieveOpen = false;
     this.offlineOpen = false;
+    this.nameModal.open = false;
     this.screen = 'BATTLE';
 
     var save = Storage.get();
@@ -528,6 +607,8 @@
 
     this.engine = new EngineMod.BattleEngine(levelId, {
       mode: mode || 'campaign',
+      tutorialV14Pending: Storage.isTutorialV14Pending ? Storage.isTutorialV14Pending() : false,
+      forceTutorialV14: Boolean(opts.forceTutorialV14),
       metaCritDmgBonus: Storage.getMetaCritDmgBonus ? Storage.getMetaCritDmgBonus() : 0,
       callbacks: {
         summon: function (d) { Audio.playSummon(); Platform.track('summon', d); },
@@ -565,17 +646,32 @@
         },
         bossActive: function () { Audio.setBgmMode('boss', self.engine ? self.engine.chapter : 1); },
         propBreak: function () { if (Audio.playPropBreak) Audio.playPropBreak(); Platform.vibrateShort('medium'); },
+        debrisShatter: function () { if (Audio.playDebrisShatter) Audio.playDebrisShatter(); },
+        slowmoKo: function () { if (Audio.playSlowmoKo) Audio.playSlowmoKo(); Platform.vibrateShort('heavy'); },
         enemySkinSfx: function (skinId) { if (Audio.playEnemySkinSfx) Audio.playEnemySkinSfx(skinId); },
-        roguelikeOpen: function () { if (Audio.playCardFlip) Audio.playCardFlip(); },
+        roguelikeOpen: function () {
+          if (Audio.playCardElement) Audio.playCardElement();
+          else if (Audio.playCardFlip) Audio.playCardFlip();
+        },
         roguelikePick: function (card) {
           if (NS.Analytics) NS.Analytics.track('roguelike_pick', { cardId: card.id, archetype: card.archetype || 'general' });
         },
         tutorialComplete: function (key) {
           var s = Storage.get();
           s.tutorialDone[key] = true;
-          if (key === 'lv3') s.speed2xUnlocked = true;
+          if (key === 'lv2' || key === 'lv3') s.speed2xUnlocked = true;
           Storage.save();
           if (NS.Analytics) NS.Analytics.track('guide_step', { step: key });
+        },
+        tutorialV14Step: function () {
+          if (Audio.playTutorialDing) Audio.playTutorialDing();
+        },
+        tutorialV14Complete: function () {
+          if (Audio.playTutorialDing) Audio.playTutorialDing();
+          if (Storage.setTutorialV14State) Storage.setTutorialV14State({ completed: true, step: 5 });
+        },
+        tutorialV14Skip: function () {
+          if (Storage.setTutorialV14State) Storage.setTutorialV14State({ skipped: true });
         },
         win: function (sum) {
           self.resultStampTimer = 0;
@@ -600,6 +696,9 @@
           else if (Storage.recordBattleFoodStats) Storage.recordBattleFoodStats(sum.damageByFood, sum.killsByFood, sum.highestLvByFood);
           Platform.setFriendRankScore(Storage.get());
           self._initResultSeq(sum, prevCoins, sum.mode === 'campaign' && sum.levelId === 1 && prevLv1Stars === 0);
+          if (sum.mode === 'campaign' && sum.levelId === 1 && !Storage.get().hasNamedChef) {
+            self.pendingNameCeremony = true;
+          }
           if (NS.CloudSync && NS.CloudSync.flushNow) NS.CloudSync.flushNow('level_win');
           if (NS.Analytics) NS.Analytics.track('level_end', { levelId: sum.levelId, mode: sum.mode, result: 'win', stars: sum.stars, durationSec: sum.elapsed, maxUnitLv: sum.maxLevelReached, reviveCount: sum.reviveCount });
         },
@@ -625,6 +724,7 @@
 
     if (NS.Assets && NS.Assets.loadSubpackage) {
       NS.Assets.loadSubpackage('hero_evo');
+      NS.Assets.loadSubpackage('assets_bg');
       if (levelId >= 11 || mode === 'endless' || mode === 'daily') NS.Assets.loadSubpackage('chapter_expand');
     }
     Audio.setBgmMode(mode === 'endless' ? 'endless' : (this.engine.levelCfg.hasBoss ? 'boss' : 'battle'), this.engine.chapter);
@@ -675,12 +775,13 @@
       }
       if (fl.delay <= 0 && fl.t >= fl.dur) {
         if (Audio.playCoinTick) Audio.playCoinTick(fl.stepIdx || 0);
+        if (fl.isLast && Audio.playCoinConverge) Audio.playCoinConverge();
         if (fl.isResultWallet && this.resultSeq) {
-          this.resultSeq.walletPop = 0.22;
+          this.resultSeq.walletPop = 0.24;
           this.resultSeq.walletCoins = Math.min(this.resultSeq.walletTargetCoins, Math.round(this.resultSeq.walletCoins + (fl.coinChunk || 0)));
         } else {
-          this.walletPop = 0.22;
-          if (this.displayRes && this.displayRes.coins) this.displayRes.coins.pop = 0.22;
+          this.walletPop = 0.24;
+          if (this.displayRes && this.displayRes.coins) this.displayRes.coins.pop = 0.24;
         }
         this.uiCoinFlights.splice(cf, 1);
       }
@@ -702,8 +803,40 @@
       this.uiBtnShakes[sk] -= dt;
       if (this.uiBtnShakes[sk] <= 0) delete this.uiBtnShakes[sk];
     }, this);
-    if (this.wardrobe && this.wardrobe.previewAnim > 0) {
-      this.wardrobe.previewAnim = Math.max(0, this.wardrobe.previewAnim - dt);
+    if (this.wardrobe) {
+      if (this.wardrobe.previewAnim > 0) {
+        this.wardrobe.previewAnim = Math.max(0, this.wardrobe.previewAnim - dt);
+      }
+      if (this.wardrobe.open && !this.wardrobe.dragging) {
+        if (Math.abs(this.wardrobe.velYaw || 0) > 0.001) {
+          this.wardrobe.yaw = Math.max(-1.0, Math.min(1.0, (this.wardrobe.yaw || 0) + this.wardrobe.velYaw * dt));
+          this.wardrobe.velYaw *= Math.pow(0.86, dt * 60);
+        } else if (Math.abs(this.wardrobe.yaw || 0) > 0.002) {
+          this.wardrobe.yaw *= Math.pow(0.95, dt * 60);
+        }
+      }
+    }
+    if (this.gachaAnim && this.gachaAnim.phase === 'spinning') {
+      this.gachaAnim.timer += dt;
+      if (this.gachaAnim.timer >= this.gachaAnim.dur) {
+        this.gachaAnim.phase = 'reveal';
+        this.gachaAnim.timer = 0;
+        if (this.gachaAnim.hasJackpot) {
+          if (Audio.playGachaJackpot) Audio.playGachaJackpot();
+          Platform.vibrateShort('heavy');
+          this.spawnShopBurst('vfx_chest_open_glow', 375, 420, 210);
+          this.showToast('🎉 金胶囊大赏！已解锁全新限定皮肤！', '#FACC15', 2.6);
+        } else {
+          if (Audio.playChest) Audio.playChest();
+          Platform.vibrateShort('light');
+          this.spawnShopBurst('vfx_shop_burst', 375, 420, 170);
+        }
+        var resItems = this.gachaAnim.results || [];
+        var hasCoins = resItems.some(function (it) { return it.coins > 0; });
+        if (hasCoins) this.spawnCoinFlight(375, 420, 44, 51, 10);
+      }
+    } else if (this.gachaAnim && this.gachaAnim.phase === 'reveal') {
+      this.gachaAnim.timer += dt;
     }
     if (this.screen === 'BATTLE' && this.engine && (this.engine.phase === 'WIN' || this.engine.phase === 'FAIL')) {
       this.resultStampTimer += dt;
@@ -720,6 +853,14 @@
       if (prevWok > 0 && this.engine.wokHeiTimer <= 0 && this.engine.phase === 'PLAYING') {
         Audio.setBgmMode(this.engine.mode === 'endless' ? 'endless' : (this.engine.levelCfg.hasBoss ? 'boss' : 'battle'), this.engine.chapter);
       }
+      var curQual = (Storage.get().settings && Storage.get().settings.quality) || 'high';
+      if (curQual !== 'low' && this.engine.phase === 'PLAYING' && (this.engine.chapter === 2 || this.engine.chapter === 5 || this.engine.chapter === 8 || this.engine.wokHeiTimer > 0)) {
+        this._brothSfxCooldown -= dt;
+        if (this._brothSfxCooldown <= 0) {
+          this._brothSfxCooldown = this.engine.wokHeiTimer > 0 ? 1.8 : 2.8;
+          if (Audio.playBrothBubble) Audio.playBrothBubble();
+        }
+      }
     }
   };
 
@@ -732,14 +873,18 @@
       selectedChapter: this.selectedChapter,
       codexTab: this.codexTab,
       codexSelected: this.codexSelected,
+      codexFoodPage: this.codexFoodPage,
       codexEnemyPage: this.codexEnemyPage,
       wardrobe: this.wardrobe,
       decorTab: this.decorTab,
       jukeboxOpen: this.jukeboxOpen,
+      jukeboxTab: this.jukeboxTab,
+      jukeboxPage: this.jukeboxPage,
       dpsBoardOpen: this.dpsBoardOpen,
       dpsBoardTab: this.dpsBoardTab,
       guideOpen: this.guideOpen,
       guideTab: this.guideTab,
+      nameModal: this.nameModal,
       chapterFade: this.chapterFade,
       prevChapterBgKey: this.prevChapterBgKey,
       chefSpeech: this.chefSpeech,
@@ -751,6 +896,8 @@
       pauseOpen: this.pauseOpen,
       settingsOpen: this.settingsOpen,
       signinOpen: this.signinOpen,
+      gachaOpen: this.gachaOpen,
+      gachaAnim: this.gachaAnim,
       achieveOpen: this.achieveOpen,
       offlineOpen: this.offlineOpen,
       offlineCoins: this.offlineCoins,
@@ -841,7 +988,7 @@
   NightSnackApp.prototype._hasActiveModal = function () {
     var mockAd = Ad.getMockAdState();
     if (mockAd && mockAd.active) return true;
-    if (this.jukeboxOpen || this.dpsBoardOpen || this.guideOpen || (this.wardrobe && this.wardrobe.open) || this.signinOpen || this.achieveOpen || this.offlineOpen || this.shareCardOpen || this.settingsOpen || this.legalType || this.pauseOpen) return true;
+    if (this.jukeboxOpen || this.dpsBoardOpen || this.guideOpen || (this.wardrobe && this.wardrobe.open) || this.gachaOpen || this.signinOpen || this.achieveOpen || this.offlineOpen || this.shareCardOpen || this.settingsOpen || this.legalType || this.pauseOpen) return true;
     if (this.screen === 'BATTLE' && this.engine && (this.engine.phase === 'ROGUELIKE' || this.engine.phase === 'WIN' || this.engine.phase === 'FAIL')) return true;
     return false;
   };
@@ -857,6 +1004,14 @@
     }
 
     var hit = this.renderer.hitTest(x, y);
+    if (this.wardrobe && this.wardrobe.open && hit && hit.id === 'btn_wardrobe_preview') {
+      this.wardrobe.dragging = true;
+      this.wardrobe.dragMoved = false;
+      this.wardrobe.startX = x;
+      this.wardrobe.lastX = x;
+      this.wardrobe.velYaw = 0;
+      return;
+    }
     if (hit && hit.id !== 'modal_backdrop') {
       this.pressedHit = { id: hit.id, data: hit.data };
       this.btnPressTime = 0;
@@ -878,6 +1033,18 @@
   };
 
   NightSnackApp.prototype._onPointerMove = function (x, y) {
+    if (this.wardrobe && this.wardrobe.open && this.wardrobe.dragging) {
+      var dx = x - (this.wardrobe.lastX || x);
+      this.wardrobe.lastX = x;
+      if (Math.abs(x - (this.wardrobe.startX || x)) >= 6) this.wardrobe.dragMoved = true;
+      this.wardrobe.yaw = Math.max(-1.0, Math.min(1.0, (this.wardrobe.yaw || 0) + dx * 0.0085));
+      this.wardrobe.velYaw = dx * 0.08;
+      if (Math.abs(this.wardrobe.yaw - (this.wardrobe.lastTickYaw || 0)) >= 0.25) {
+        this.wardrobe.lastTickYaw = this.wardrobe.yaw;
+        if (Audio.playModelRotate) Audio.playModelRotate();
+      }
+      return;
+    }
     if (!this.drag.pending && !this.drag.active) return;
     this.drag.x = x;
     this.drag.y = y;
@@ -905,6 +1072,15 @@
 
   NightSnackApp.prototype._onPointerUp = function (x, y) {
     this._lastTapPos = { x: x, y: y };
+    if (this.wardrobe && this.wardrobe.open && this.wardrobe.dragging) {
+      this.wardrobe.dragging = false;
+      var wasMoved = this.wardrobe.dragMoved;
+      this.wardrobe.dragMoved = false;
+      if (wasMoved) {
+        this.pressedHit = null;
+        return;
+      }
+    }
     var wasDragging = this.drag.active;
     var fromIdx = this.drag.fromIdx;
     this._resetDrag();
@@ -966,6 +1142,39 @@
     return bag.pop();
   }
 
+  NightSnackApp.prototype.openModelViewer = function (kind, id) {
+    var k = kind === 'enemy' ? 'enemy' : 'food';
+    var save = Storage.get();
+    var eqSk = k === 'food'
+      ? (Storage.getEquippedFoodSkin ? Storage.getEquippedFoodSkin(id) : 'default')
+      : (Storage.getEquippedEnemySkin ? Storage.getEquippedEnemySkin(id) : 'default');
+    var metaLv = (k === 'food' && Storage.getFoodMetaLevel) ? Math.min(5, Math.max(1, Storage.getFoodMetaLevel(id))) : 1;
+    var fStatLv = (k === 'food' && save.foodStats && save.foodStats[id] && save.foodStats[id].highestLv) ? save.foodStats[id].highestLv : 1;
+    this.wardrobe.open = true;
+    this.wardrobe.kind = k;
+    this.wardrobe.id = id;
+    this.wardrobe.skinId = eqSk;
+    this.wardrobe.previewAnim = 0.25;
+    this.wardrobe.yaw = 0;
+    this.wardrobe.velYaw = 0;
+    this.wardrobe.zoom = 1.0;
+    this.wardrobe.animMode = 'idle';
+    this.wardrobe.previewLv = Math.max(1, Math.min(5, Math.max(metaLv, fStatLv)));
+    this.wardrobe.dragging = false;
+    this.wardrobe.dragMoved = false;
+    this.wardrobe.lastTickYaw = 0;
+    this.wardrobe.prevBgmMode = (Audio.getBgmState && Audio.getBgmState().mode) || 'home';
+    if (Audio.playModelZoom) Audio.playModelZoom();
+    if (Audio.setBgmMode) Audio.setBgmMode('showcase', this.selectedChapter);
+  };
+
+  NightSnackApp.prototype.closeModelViewer = function () {
+    if (!this.wardrobe) return;
+    this.wardrobe.open = false;
+    this.wardrobe.dragging = false;
+    if (Audio.setBgmMode) Audio.setBgmMode(this.wardrobe.prevBgmMode || 'home', this.selectedChapter);
+  };
+
   NightSnackApp.prototype._handleButton = function (id, data) {
     var self = this;
     var save = Storage.get();
@@ -991,6 +1200,9 @@
         this.chapterFade = 0.30;
         if (NS.Assets && NS.Assets.preloadChapter) NS.Assets.preloadChapter(this.selectedChapter);
         Audio.setBgmMode('home', this.selectedChapter);
+        if (save.unlockedLevel < (this.selectedChapter - 1) * 10 + 1) {
+          this.showToast('🔒 第' + this.selectedChapter + '章未解锁 · 通关第' + ((this.selectedChapter - 1) * 10) + '关开启', '#FACC15', 1.8);
+        }
         break;
       case 'btn_home_ch_next':
         this.prevChapterBgKey = (Config.CHAPTERS[(this.selectedChapter || 1) - 1] || Config.CHAPTERS[0]).bgKey;
@@ -998,6 +1210,9 @@
         this.chapterFade = 0.30;
         if (NS.Assets && NS.Assets.preloadChapter) NS.Assets.preloadChapter(this.selectedChapter);
         Audio.setBgmMode('home', this.selectedChapter);
+        if (save.unlockedLevel < (this.selectedChapter - 1) * 10 + 1) {
+          this.showToast('🔒 第' + this.selectedChapter + '章未解锁 · 通关第' + ((this.selectedChapter - 1) * 10) + '关开启', '#FACC15', 1.8);
+        }
         break;
       case 'btn_home_chef':
         var chefTip = drawFromBag(Config.CHEF_TIPS, this._chefBag, this._lastChefTip);
@@ -1009,12 +1224,85 @@
       case 'btn_jukebox':
         this.jukeboxOpen = true;
         break;
+      case 'btn_bgm_quick_next':
+        if (Audio.cycleNextBgm) {
+          var nextTr = Audio.cycleNextBgm(this.jukeboxTab === 'hype' || this.jukeboxTab === 'fun' || this.jukeboxTab === 'chill' ? this.jukeboxTab : 'all');
+          if (nextTr) this.showToast('🎵 正在播放：' + nextTr.name, '#FACC15', 2.0);
+        }
+        break;
+      case 'btn_jukebox_tab':
+        this.jukeboxTab = data || 'all';
+        this.jukeboxPage = 0;
+        break;
+      case 'btn_jukebox_page':
+        this.jukeboxPage = Number(data) || 0;
+        break;
       case 'btn_jukebox_pick':
         if (Audio.setUserBgmTrack) Audio.setUserBgmTrack(data);
-        this.showToast(data === 'auto' ? '已切换：随章节自动切歌' : ('正在播放：' + data), '#4ADE80', 1.8);
+        var trackDisp = (Config.getBgmDisplayName && data !== 'auto') ? Config.getBgmDisplayName(data) : '';
+        this.showToast(data === 'auto' ? '已切换：随章节自动切歌' : ('正在播放：' + trackDisp), '#4ADE80', 1.8);
         break;
       case 'btn_jukebox_close':
         this.jukeboxOpen = false;
+        break;
+      case 'btn_home_theme':
+        if (NS.Assets && NS.Assets.loadSubpackage) NS.Assets.loadSubpackage('assets_bg');
+        if (Storage.cycleHomeBgTheme) {
+          var thNext = Storage.cycleHomeBgTheme();
+          this.chapterFade = 0.25;
+          this.showToast('🎨 主页场景：' + thNext.name, '#FACC15', 1.8);
+        }
+        break;
+      case 'btn_home_name_plaque':
+        this.nameModal = { open: true, draft: Storage.getPlayerName ? Storage.getPlayerName() : '', fromFirstWin: false, engraveAnim: 0 };
+        break;
+      case 'btn_name_dice':
+        this.nameModal.draft = Storage.getRandomChefName ? Storage.getRandomChefName(this.nameModal.draft) : '深夜干饭王';
+        break;
+      case 'btn_name_edit':
+        if (Platform.openTextInput) {
+          var selfName = this;
+          Platform.openTextInput({
+            title: '请输入厨神大名（1~8汉字）',
+            defaultValue: selfName.nameModal.draft || '',
+            maxLength: 12
+          }, function (val) {
+            var clean = Storage.sanitizeChefName ? Storage.sanitizeChefName(val) : String(val || '').trim();
+            if (clean) selfName.nameModal.draft = clean;
+          });
+        }
+        break;
+      case 'btn_name_confirm':
+        var cand = this.nameModal.draft || (Storage.getRandomChefName ? Storage.getRandomChefName() : '深夜干饭王');
+        var nameRes = Storage.setPlayerName ? Storage.setPlayerName(cand) : { ok: true, name: cand };
+        if (nameRes.ok) {
+          if (Audio.playNameEngrave) Audio.playNameEngrave();
+          this.spawnShopBurst('vfx_shop_burst', 375, 422, 180);
+          this.nameModal.open = false;
+          this.showToast('👑 厨神大名「' + nameRes.name + '」已刻上牌匾！', '#FACC15', 2.2);
+        } else {
+          this.showToast('请输入有效大名或摇个骰子！', '#F59E0B', 1.8);
+        }
+        break;
+      case 'btn_name_close':
+        this.nameModal.open = false;
+        break;
+      case 'btn_tut_skip':
+        if (this.engine && this.engine.skipTutorialV14) this.engine.skipTutorialV14();
+        this.showToast('已跳过新手互动教程', '#94A3B8', 1.5);
+        break;
+      case 'btn_tut_synergy_ok':
+        if (this.engine && this.engine.ackTutorialSynergy) {
+          this.engine.ackTutorialSynergy();
+          if (Audio.playTutorialDing) Audio.playTutorialDing();
+        }
+        break;
+      case 'btn_replay_tutorial':
+        this.guideOpen = false;
+        this.pauseOpen = false;
+        if (Storage.resetTutorialV14) Storage.resetTutorialV14();
+        this.startLevel(1, 'campaign', { forceTutorialV14: true });
+        this.showToast('🎓 已开启小白 5 步互动教程', '#38BDF8', 2.0);
         break;
       case 'btn_start_current':
         var chSel = Math.max(1, Math.min(8, this.selectedChapter || Math.ceil(save.unlockedLevel / 10)));
@@ -1035,6 +1323,9 @@
         break;
       case 'btn_dps_close':
         this.dpsBoardOpen = false;
+        break;
+      case 'btn_dps_inspect_3d':
+        if (data) this.openModelViewer('food', data);
         break;
       case 'btn_start_endless': this.startLevel(999, 'endless'); break;
       case 'btn_level_select':
@@ -1103,37 +1394,46 @@
       case 'btn_codex_tab':
         this.codexTab = data;
         this.codexEnemyPage = 0;
+        this.codexFoodPage = 0;
+        break;
+      case 'btn_codex_food_page':
+        this.codexFoodPage = Number(data) || 0;
         break;
       case 'btn_codex_enemy_page':
         this.codexEnemyPage = Number(data) || 0;
         break;
       case 'btn_codex_pick':
-        if (this.codexSelected === data) {
-          var pkKind = this.codexTab === 'foods' ? 'food' : 'enemy';
-          var pkUnlocked = pkKind === 'food'
-            ? (save.unlockedFoods.indexOf(data) !== -1)
-            : (((Config.ENEMIES[data] || {}).isBoss ? save.seenBosses : save.seenEnemies).indexOf(data) !== -1);
-          if (pkUnlocked) {
-            var curEq = pkKind === 'food'
-              ? (Storage.getEquippedFoodSkin ? Storage.getEquippedFoodSkin(data) : 'default')
-              : (Storage.getEquippedEnemySkin ? Storage.getEquippedEnemySkin(data) : 'default');
-            this.wardrobe = { open: true, kind: pkKind, id: data, skinId: curEq, previewAnim: 0 };
-          }
-        } else {
-          this.codexSelected = data;
+        this.codexSelected = data;
+        var pkKind = this.codexTab === 'foods' ? 'food' : 'enemy';
+        var pkUnlocked = pkKind === 'food'
+          ? (save.unlockedFoods.indexOf(data) !== -1)
+          : (((Config.ENEMIES[data] || {}).isBoss ? save.seenBosses : save.seenEnemies).indexOf(data) !== -1);
+        if (pkUnlocked) {
+          this.openModelViewer(pkKind, data);
         }
         break;
       case 'btn_open_wardrobe':
         if (data && data.id) {
-          var wKind = data.kind === 'enemy' ? 'enemy' : 'food';
-          var eqSk = wKind === 'food'
-            ? (Storage.getEquippedFoodSkin ? Storage.getEquippedFoodSkin(data.id) : 'default')
-            : (Storage.getEquippedEnemySkin ? Storage.getEquippedEnemySkin(data.id) : 'default');
-          this.wardrobe = { open: true, kind: wKind, id: data.id, skinId: eqSk, previewAnim: 0 };
+          this.openModelViewer(data.kind === 'enemy' ? 'enemy' : 'food', data.id);
         }
         break;
       case 'btn_wardrobe_close':
-        this.wardrobe.open = false;
+        this.closeModelViewer();
+        break;
+      case 'btn_mv_zoom':
+        var zList = [1.0, 1.5, 2.0];
+        var zIdx = zList.indexOf(this.wardrobe.zoom || 1.0);
+        this.wardrobe.zoom = zList[(zIdx + 1) % zList.length];
+        if (Audio.playModelZoom) Audio.playModelZoom();
+        break;
+      case 'btn_mv_anim':
+        this.wardrobe.animMode = this.wardrobe.animMode === 'attack' ? 'idle' : 'attack';
+        this.wardrobe.previewAnim = 0.34;
+        break;
+      case 'btn_mv_lv':
+        this.wardrobe.previewLv = ((this.wardrobe.previewLv || 1) % 5) + 1;
+        this.wardrobe.previewAnim = 0.25;
+        if (Audio.playModelZoom) Audio.playModelZoom();
         break;
       case 'btn_wardrobe_pick_skin':
         this.wardrobe.skinId = data || 'default';
@@ -1153,8 +1453,8 @@
         this.showToast('✨ 换装成功！战斗中立即生效', '#4ADE80', 1.8);
         break;
       case 'btn_wardrobe_ad':
-        Ad.watch('AD_10', function (res) {
-          if (res.ok) {
+        Ad.showRewardedAd('AD_10', {
+          onReward: function () {
             var adRes = Storage.advanceSkinAdUnlock(self.wardrobe.kind, self.wardrobe.id, self.wardrobe.skinId);
             if (adRes.unlocked) {
               if (Audio.playSkinEquip) Audio.playSkinEquip();
@@ -1162,6 +1462,9 @@
             } else {
               self.showToast('解锁进度 +1 (' + adRes.progress + '/' + adRes.target + ')', '#38BDF8', 1.8);
             }
+          },
+          onCancel: function () {
+            self.showToast('未完整观看广告，暂未增加进度', '#F59E0B', 1.8);
           }
         });
         break;
@@ -1238,6 +1541,30 @@
         this.screen = 'SHOP';
         if (NS.Analytics) NS.Analytics.track('shop_open', { iapEnabled: Ad.IAPService.isEnabled() });
         break;
+      case 'btn_gacha':
+      case 'btn_open_gacha':
+        this.gachaOpen = true;
+        this.gachaAnim = { phase: 'idle', timer: 0, dur: 0.55, results: [], hasJackpot: false };
+        break;
+      case 'btn_gacha_close':
+        this.gachaOpen = false;
+        break;
+      case 'btn_gacha_free':
+        this._doGachaRoll('free');
+        break;
+      case 'btn_gacha_ad':
+        Ad.showRewardedAd('AD_11', {
+          onReward: function () { self._doGachaRoll('ad'); },
+          onCancel: function () { self.showToast('未完整观看视频，暂未扭蛋', '#F59E0B', 1.8); },
+          onFallback: function (msg) { self.showToast(msg, '#38BDF8', 2.2); }
+        });
+        break;
+      case 'btn_gacha_coin1':
+        this._doGachaRoll('coin_1');
+        break;
+      case 'btn_gacha_coin5':
+        this._doGachaRoll('coin_5');
+        break;
       case 'btn_shop_daily_free':
         var freeRes = Storage.claimShopDailyFree ? Storage.claimShopDailyFree() : { ok: false };
         if (freeRes.ok) {
@@ -1307,7 +1634,33 @@
         if (NS.Assets && NS.Assets.loadSubpackage) NS.Assets.loadSubpackage('chapter_expand');
         this.screen = 'RANK';
         break;
-      case 'btn_rank_share': Platform.shareReport({ levelId: save.unlockedLevel }); break;
+      case 'btn_rank_share':
+        if (Audio.playShareSnap) Audio.playShareSnap();
+        var topFoodList = (Storage.getTopDpsFoods ? Storage.getTopDpsFoods(1) : ['food_01']);
+        var mvpFoodId = topFoodList[0] || 'food_01';
+        var mvpHighestLv = (save.foodStats && save.foodStats[mvpFoodId] && save.foodStats[mvpFoodId].highestLv) ? save.foodStats[mvpFoodId].highestLv : 1;
+        var rankSummary = {
+          mode: 'rank_invite',
+          levelId: save.unlockedLevel || 1,
+          waveReached: save.endlessBestWave || 0,
+          mvpFoodId: mvpFoodId,
+          mvpFoodLevel: mvpHighestLv,
+          kills: (save.achievements && save.achievements.stats && save.achievements.stats.totalKills) || 0,
+          mergeCount: (save.achievements && save.achievements.stats && save.achievements.stats.totalMerges) || 0,
+          maxCombo: 0,
+          intactSnacks: 5
+        };
+        if (NS.Analytics) NS.Analytics.track('rank_share_invite', { levelId: rankSummary.levelId, endless: rankSummary.waveReached });
+        var rankCard = NS.RenderArt.generateShareCard(rankSummary, save);
+        if (Platform.env === 'WECHAT' || Platform.env === 'DOUYIN') {
+          Platform.shareReport(rankSummary, rankCard);
+          this.showToast('📢 已拉起好友邀战分享！', '#38BDF8', 2.0);
+        } else {
+          this.shareCardCanvas = rankCard;
+          this.shareCardOpen = true;
+          this.showToast('📢 邀战海报已生成，可保存或分享！', '#38BDF8', 2.2);
+        }
+        break;
       case 'btn_signin': this.signinOpen = true; break;
       case 'btn_signin_claim':
         var siRes = Storage.claimSignin();
@@ -1389,6 +1742,16 @@
         break;
       case 'btn_set_terms': this.legalType = 'terms'; break;
       case 'btn_set_privacy': this.legalType = 'privacy'; break;
+      case 'btn_add_my_miniprogram':
+        var addRes = Storage.claimAddMiniProgramTip ? Storage.claimAddMiniProgramTip() : { ok: false };
+        if (addRes.ok) {
+          if (Audio.playShopBuy) Audio.playShopBuy();
+          this.spawnCoinFlight(375, 850, 44, 51, 8);
+          this.showToast('⭐ 已记录收藏！赠 +50 启动金币', '#4ADE80', 2.4);
+        } else {
+          this.showToast('⭐ 点击右上角「•••」即可添加到我的小程序！', '#38BDF8', 2.4);
+        }
+        break;
       case 'btn_legal_close': this.legalType = null; break;
       case 'btn_set_close': this.settingsOpen = false; break;
       case 'btn_pause': this.pauseOpen = true; break;
@@ -1398,7 +1761,11 @@
       case 'btn_pause_home': this.pauseOpen = false; this.resultSeq = null; this.screen = 'HOME'; Audio.setBgmMode('home', this.selectedChapter); break;
       case 'btn_speed':
         if (save.speed2xUnlocked) this.speed = this.speed === 1 ? 2 : 1;
-        else if (this.engine) this.engine.pushBanner('第3关选择流派后解锁 2倍速！', '#38BDF8', 2.0);
+        else {
+          this.triggerButtonShake('btn_speed');
+          this.showToast('通关第2关永久解锁 2 倍速！', '#38BDF8', 2.2);
+          if (this.engine) this.engine.pushBanner('通关第2关永久解锁 2 倍速！', '#38BDF8', 2.2);
+        }
         break;
       case 'btn_summon':
         if (this.engine && !this.engine.summon()) {
@@ -1427,7 +1794,10 @@
       case 'btn_rg_refresh':
         if (this.engine) {
           Ad.showRewardedAd('AD_03', {
-            onReward: function () { self.engine.refreshRoguelike(); },
+            onReward: function () {
+              self.engine.refreshRoguelike();
+              if (Audio.playCardElement) Audio.playCardElement();
+            },
             onFallback: function (msg) { self.engine.pushBanner(msg, '#38BDF8', 2.2); }
           });
         }
@@ -1494,11 +1864,11 @@
         if (this.shareCardCanvas) Platform.downloadCanvasPng(this.shareCardCanvas, '别动我的夜宵_战报.png');
         break;
       case 'btn_share_mock':
-        if (this.engine) {
-          Platform.shareReport(this.engine.getSummary(), this.shareCardCanvas);
-          this.shareCardOpen = false;
-          this.engine.pushBanner('战报已生成！喊好友一起守夜宵', '#38BDF8', 2.2);
-        }
+        var mockSum = this.engine ? this.engine.getSummary() : { mode: 'rank_invite', levelId: save.unlockedLevel || 1 };
+        Platform.shareReport(mockSum, this.shareCardCanvas);
+        this.shareCardOpen = false;
+        if (this.engine) this.engine.pushBanner('战报已生成！喊好友一起守夜宵', '#38BDF8', 2.2);
+        else this.showToast('📢 邀战分享已发送！喊好友一起守夜宵', '#38BDF8', 2.2);
         break;
       case 'btn_share_close':
         this.shareCardOpen = false;
@@ -1514,8 +1884,36 @@
         break;
       case 'btn_res_next': if (this.engine) this.startLevel(Math.min(80, this.engine.levelId + 1), 'campaign'); break;
       case 'btn_res_retry': if (this.engine) this.startLevel(this.engine.levelId, this.engine.mode); break;
+      case 'btn_res_help_share':
+        if (this.engine) {
+          Platform.shareReport(this.engine.getSummary(), null);
+          this.showToast('📢 已发起好友求助，快喊伙伴来支招！', '#38BDF8', 2.2);
+        }
+        break;
       case 'btn_res_home': this.resultSeq = null; this.screen = 'HOME'; Audio.setBgmMode('home', this.selectedChapter); break;
     }
+  };
+
+  NightSnackApp.prototype._doGachaRoll = function (mode) {
+    if (this.gachaAnim && this.gachaAnim.phase === 'spinning') return;
+    var res = Storage.rollGacha ? Storage.rollGacha(mode) : { ok: false };
+    if (!res.ok) {
+      if (Audio.playErrorBuzz) Audio.playErrorBuzz();
+      var btnKey = mode === 'free' ? 'btn_gacha_free' : (mode === 'coin_5' ? 'btn_gacha_coin5' : 'btn_gacha_coin1');
+      this.triggerButtonShake(btnKey);
+      if (res.reason === 'NO_COINS') this.showToast('金币不足，还差 ' + (res.need || 0) + ' 币！', '#F59E0B', 2.0);
+      else if (res.reason === 'FREE_USED') this.showToast('今日免费扭蛋已用完，可用视频或金币扭一扭！', '#38BDF8', 2.0);
+      return;
+    }
+    if (Audio.playGachaSpin) Audio.playGachaSpin();
+    Platform.vibrateShort('medium');
+    this.gachaAnim = {
+      phase: 'spinning',
+      timer: 0,
+      dur: 0.55,
+      results: res.items || [],
+      hasJackpot: Boolean(res.hasJackpot)
+    };
   };
 
   function bootstrap(canvasEl) {
@@ -1584,5 +1982,5 @@
     return app;
   }
 
-  return { NightSnackApp: NightSnackApp, bootstrap: bootstrap };
+  return { NightSnackApp: NightSnackApp, bootstrap: bootstrap, evalCoinFlightPos: evalCoinFlightPos };
 });

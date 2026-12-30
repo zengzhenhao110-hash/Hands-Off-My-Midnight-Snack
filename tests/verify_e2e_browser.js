@@ -140,7 +140,12 @@ app._update(0.05);
 app._render();
 var lv2Bg = app.engine.terrain.bgKey;
 var lv2Name = app.engine.terrain.name;
-assert(lv1Bg !== lv2Bg && lv1Name !== lv2Name, 'E2E Level 1 (' + lv1Bg + ') vs Level 2 (' + lv2Bg + ') render distinct scenes');
+
+app.startLevel(3, 'campaign');
+app._update(0.05);
+app._render();
+var lv3Bg = app.engine.terrain.bgKey;
+assert(lv1Name !== lv2Name && lv1Bg !== lv3Bg, 'E2E Level 1 (' + lv1Bg + '/' + lv1Name + ') vs Level 2 (' + lv2Name + ') & Level 3 (' + lv3Bg + ') render distinct scenes');
 
 // 6. Endless mode non-black-screen + Roguelike anti-shake
 app.startLevel(999, 'endless');

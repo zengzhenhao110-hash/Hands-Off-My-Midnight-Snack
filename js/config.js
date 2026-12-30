@@ -8,6 +8,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function () {
   'use strict';
 
+  var APP_VERSION = 'v1.4.0';
+
   var CANVAS = {
     WIDTH: 750,
     HEIGHT: 1334
@@ -52,7 +54,8 @@
         AD_07: 'adunit-wx-supply-placeholder',
         AD_08: 'adunit-wx-daily-placeholder',
         AD_09: 'adunit-wx-lv5boost-placeholder',
-        AD_10: 'adunit-wx-skin-placeholder'
+        AD_10: 'adunit-wx-skin-placeholder',
+        AD_11: 'adunit-wx-gacha-placeholder'
       },
       douyin: {
         AD_01: 'adunit-tt-revive-placeholder',
@@ -64,7 +67,8 @@
         AD_07: 'adunit-tt-supply-placeholder',
         AD_08: 'adunit-tt-daily-placeholder',
         AD_09: 'adunit-tt-lv5boost-placeholder',
-        AD_10: 'adunit-tt-skin-placeholder'
+        AD_10: 'adunit-tt-skin-placeholder',
+        AD_11: 'adunit-tt-gacha-placeholder'
       }
     },
     AD_LIMITS: {
@@ -77,9 +81,10 @@
       AD_07: 3,
       AD_08: 1,
       AD_09: 1,
-      AD_10: 12
+      AD_10: 12,
+      AD_11: 5
     },
-    AD_DAILY_GLOBAL_LIMIT: 20,
+    AD_DAILY_GLOBAL_LIMIT: 25,
     AD_META: {
       AD_01: { title: '请大厨紧急救场', desc: '恢复3份夜宵 + 全屏锅铲清怪 + 10秒攻速翻倍' },
       AD_02: { title: '夜宵战利品翻倍', desc: '本局金币与食材翻倍（30%概率暴击3倍！）' },
@@ -90,7 +95,8 @@
       AD_07: { title: '免费补给箱', desc: '领取 1 张召唤券 + 2 皮肤碎片 + 80 金币' },
       AD_08: { title: '每日菜单重试', desc: '获得今日菜单额外挑战机会 1 次' },
       AD_09: { title: '缺1合5星免费补位', desc: '立即空降同款4级美食凑齐满星' },
-      AD_10: { title: '皮肤衣橱解锁进度', desc: '看广告累计免费解锁限定皮肤' }
+      AD_10: { title: '皮肤衣橱解锁进度', desc: '看广告累计免费解锁限定皮肤' },
+      AD_11: { title: '深夜美食扭蛋机', desc: '看视频免费扭蛋1次（每5次必出完整皮肤）' }
     },
     RESERVED_IAP_SKUS: [
       { id: 'privilege_adfree', tier: 'monthly', enabled: false },
@@ -107,15 +113,25 @@
       ch2_stove: 'assets/bg/ch2_stove.jpg',
       ch2_stove_prep: 'assets/bg/ch2_stove_prep.jpg',
       ch3_table: 'assets/bg/ch3_table.jpg',
+      ch3_table_midnight: 'assets/bg/ch3_table_midnight.jpg',
       ch4_locker: 'assets/bg/ch4_locker.jpg',
+      ch4_locker_rain: 'assets/bg/ch4_locker_rain.jpg',
       ch5_izakaya: 'assets/bg/ch5_izakaya.jpg',
+      ch5_izakaya_lantern: 'assets/bg/ch5_izakaya_lantern.jpg',
       ch6_bbq_stall: 'assets/bg/ch6_bbq_stall.jpg',
+      ch6_bbq_ember: 'assets/bg/ch6_bbq_ember.jpg',
       ch7_night_market: 'assets/bg/ch7_night_market.jpg',
+      ch7_market_neon: 'assets/bg/ch7_market_neon.jpg',
       ch8_hotpot_palace: 'assets/bg/ch8_hotpot_palace.jpg',
+      ch8_hotpot_gold: 'assets/bg/ch8_hotpot_gold.jpg',
       bg_endless_rooftop: 'assets/bg/bg_endless_rooftop.jpg',
       bg_subpage_tavern: 'assets/bg/bg_subpage_tavern.jpg',
       home_kitchen: 'assets/bg/home_kitchen.jpg',
-      home_lobby_vip: 'assets/bg/home_lobby_vip.jpg'
+      home_lobby_vip: 'assets/bg/home_lobby_vip.jpg',
+      home_night_market: 'assets/bg/home_night_market.jpg',
+      home_hotpot_hall: 'assets/bg/home_hotpot_hall.jpg',
+      home_sakura_izakaya: 'assets/bg/home_sakura_izakaya.jpg',
+      home_snow_oden: 'assets/bg/home_snow_oden.jpg'
     },
     foods: {
       food_01: 'assets/foods/food_01.png',
@@ -250,11 +266,13 @@
       icon_cat_spicy: 'assets/ui/icon_cat_spicy.png',
       icon_dps_crown: 'assets/ui/icon_dps_crown.png',
       icon_enemy_head: 'assets/ui/icon_enemy_head.png',
+      icon_home_theme: 'assets/ui/icon_home_theme.png',
       icon_music_jukebox: 'assets/ui/icon_music_jukebox.png',
       icon_nav_achieve: 'assets/ui/icon_nav_achieve.png',
       icon_nav_checkin: 'assets/ui/icon_nav_checkin.png',
       icon_nav_codex: 'assets/ui/icon_nav_codex.png',
       icon_nav_daily: 'assets/ui/icon_nav_daily.png',
+      icon_nav_gacha: 'assets/ui/icon_nav_gacha.png',
       icon_nav_guide: 'assets/ui/icon_nav_guide.png',
       icon_nav_kitchen: 'assets/ui/icon_nav_kitchen.png',
       icon_nav_shop: 'assets/ui/icon_nav_shop.png',
@@ -273,14 +291,17 @@
       icon_tip_bulb: 'assets/ui/icon_tip_bulb.png',
       icon_top_coin: 'assets/ui/icon_top_coin.png',
       icon_top_gem: 'assets/ui/icon_top_gem.png',
+      icon_top_meat: 'assets/ui/icon_top_meat.png',
       icon_top_star: 'assets/ui/icon_top_star.png',
       icon_wave_flag: 'assets/ui/icon_wave_flag.png',
       icon_wokhei: 'assets/ui/icon_wokhei.png',
       logo_title: 'assets/ui/logo_title.png',
       star_chest: 'assets/ui/star_chest.png',
       supply_box: 'assets/ui/supply_box.png',
+      ui_3d_turntable: 'assets/ui/ui_3d_turntable.png',
       ui_bgm_bar_frame: 'assets/ui/ui_bgm_bar_frame.png',
       ui_boss_alert_frame: 'assets/ui/ui_boss_alert_frame.png',
+      ui_bounty_wanted_card: 'assets/ui/ui_bounty_wanted_card.png',
       ui_btn_arrow_left: 'assets/ui/ui_btn_arrow_left.png',
       ui_btn_arrow_right: 'assets/ui/ui_btn_arrow_right.png',
       ui_btn_azure: 'assets/ui/ui_btn_azure.png',
@@ -290,6 +311,11 @@
       ui_btn_wood_pill: 'assets/ui/ui_btn_wood_pill.png',
       ui_btn_wood_sq: 'assets/ui/ui_btn_wood_sq.png',
       ui_card_common_wood: 'assets/ui/ui_card_common_wood.png',
+      ui_card_elem_crit: 'assets/ui/ui_card_elem_crit.png',
+      ui_card_elem_economy: 'assets/ui/ui_card_elem_economy.png',
+      ui_card_elem_freeze: 'assets/ui/ui_card_elem_freeze.png',
+      ui_card_elem_general: 'assets/ui/ui_card_elem_general.png',
+      ui_card_elem_spicy: 'assets/ui/ui_card_elem_spicy.png',
       ui_card_epic_wood: 'assets/ui/ui_card_epic_wood.png',
       ui_card_legend_wood: 'assets/ui/ui_card_legend_wood.png',
       ui_card_legendary_frame: 'assets/ui/ui_card_legendary_frame.png',
@@ -314,10 +340,16 @@
       ui_decor_wall: 'assets/ui/ui_decor_wall.png',
       ui_dps_badge_frame: 'assets/ui/ui_dps_badge_frame.png',
       ui_dps_level_tag: 'assets/ui/ui_dps_level_tag.png',
+      ui_dps_podium: 'assets/ui/ui_dps_podium.png',
+      ui_gacha_capsule_gold: 'assets/ui/ui_gacha_capsule_gold.png',
+      ui_gacha_capsule_purple: 'assets/ui/ui_gacha_capsule_purple.png',
+      ui_gacha_machine: 'assets/ui/ui_gacha_machine.png',
       ui_guide_header: 'assets/ui/ui_guide_header.png',
       ui_header_wood: 'assets/ui/ui_header_wood.png',
       ui_mascot_cushion: 'assets/ui/ui_mascot_cushion.png',
+      ui_name_plaque: 'assets/ui/ui_name_plaque.png',
       ui_panel_scroll: 'assets/ui/ui_panel_scroll.png',
+      ui_praise_ribbon: 'assets/ui/ui_praise_ribbon.png',
       ui_rank_bronze: 'assets/ui/ui_rank_bronze.png',
       ui_rank_gold: 'assets/ui/ui_rank_gold.png',
       ui_rank_silver: 'assets/ui/ui_rank_silver.png',
@@ -325,6 +357,7 @@
       ui_reward_slot_normal: 'assets/ui/ui_reward_slot_normal.png',
       ui_stamp_defeat: 'assets/ui/ui_stamp_defeat.png',
       ui_stamp_victory: 'assets/ui/ui_stamp_victory.png',
+      ui_tutorial_hand: 'assets/ui/ui_tutorial_hand.png',
       ui_wardrobe_stage: 'assets/ui/ui_wardrobe_stage.png',
       wave_bar_frame: 'assets/ui/wave_bar_frame.png',
       wood_shelf: 'assets/ui/wood_shelf.jpg'
@@ -401,8 +434,10 @@
       proj_tofu_cloud: 'assets/vfx/proj_tofu_cloud.png',
       vfx_boss_aura: 'assets/vfx/vfx_boss_aura.png',
       vfx_chest_open_glow: 'assets/vfx/vfx_chest_open_glow.png',
+      vfx_coin_glow: 'assets/vfx/vfx_coin_glow.png',
       vfx_coin_shower: 'assets/vfx/vfx_coin_shower.png',
       vfx_crit_burst: 'assets/vfx/vfx_crit_burst.png',
+      vfx_debris_shards: 'assets/vfx/vfx_debris_shards.png',
       vfx_enemy_bite: 'assets/vfx/vfx_enemy_bite.png',
       vfx_enemy_ink: 'assets/vfx/vfx_enemy_ink.png',
       vfx_enemy_shockwave: 'assets/vfx/vfx_enemy_shockwave.png',
@@ -413,9 +448,11 @@
       vfx_hit_element: 'assets/vfx/vfx_hit_element.png',
       vfx_hit_shield: 'assets/vfx/vfx_hit_shield.png',
       vfx_hit_spark: 'assets/vfx/vfx_hit_spark.png',
+      vfx_ko_flash: 'assets/vfx/vfx_ko_flash.png',
       vfx_lightning_arc: 'assets/vfx/vfx_lightning_arc.png',
       vfx_merge_ring: 'assets/vfx/vfx_merge_ring.png',
       vfx_poison_bubble: 'assets/vfx/vfx_poison_bubble.png',
+      vfx_punch_wind: 'assets/vfx/vfx_punch_wind.png',
       vfx_shop_burst: 'assets/vfx/vfx_shop_burst.png',
       vfx_skin_aura_dragon: 'assets/vfx/vfx_skin_aura_dragon.png',
       vfx_skin_aura_frost: 'assets/vfx/vfx_skin_aura_frost.png',
@@ -431,6 +468,10 @@
       vfx_wokhei_aura: 'assets/vfx/vfx_wokhei_aura.png'
     },
     skins: {
+      acc_food_dragon: 'assets/skins/acc_food_dragon.png',
+      acc_food_frost: 'assets/skins/acc_food_frost.png',
+      acc_food_galaxy: 'assets/skins/acc_food_galaxy.png',
+      acc_food_neon: 'assets/skins/acc_food_neon.png',
       hat_mecha: 'assets/skins/hat_mecha.png',
       hat_ninja: 'assets/skins/hat_ninja.png',
       hat_pirate: 'assets/skins/hat_pirate.png',
@@ -446,7 +487,31 @@
       skin_food_02_dragon: 'assets/skins/skin_food_02_dragon.png',
       skin_food_02_frost: 'assets/skins/skin_food_02_frost.png',
       skin_food_02_galaxy: 'assets/skins/skin_food_02_galaxy.png',
-      skin_food_02_neon: 'assets/skins/skin_food_02_neon.png'
+      skin_food_02_neon: 'assets/skins/skin_food_02_neon.png',
+      skin_food_03_dragon: 'assets/skins/skin_food_03_dragon.png',
+      skin_food_03_frost: 'assets/skins/skin_food_03_frost.png',
+      skin_food_03_galaxy: 'assets/skins/skin_food_03_galaxy.png',
+      skin_food_03_neon: 'assets/skins/skin_food_03_neon.png',
+      skin_food_04_dragon: 'assets/skins/skin_food_04_dragon.png',
+      skin_food_04_frost: 'assets/skins/skin_food_04_frost.png',
+      skin_food_04_galaxy: 'assets/skins/skin_food_04_galaxy.png',
+      skin_food_04_neon: 'assets/skins/skin_food_04_neon.png',
+      skin_food_05_dragon: 'assets/skins/skin_food_05_dragon.png',
+      skin_food_05_frost: 'assets/skins/skin_food_05_frost.png',
+      skin_food_05_galaxy: 'assets/skins/skin_food_05_galaxy.png',
+      skin_food_05_neon: 'assets/skins/skin_food_05_neon.png',
+      skin_food_06_dragon: 'assets/skins/skin_food_06_dragon.png',
+      skin_food_06_frost: 'assets/skins/skin_food_06_frost.png',
+      skin_food_06_galaxy: 'assets/skins/skin_food_06_galaxy.png',
+      skin_food_06_neon: 'assets/skins/skin_food_06_neon.png',
+      skin_food_07_dragon: 'assets/skins/skin_food_07_dragon.png',
+      skin_food_07_frost: 'assets/skins/skin_food_07_frost.png',
+      skin_food_07_galaxy: 'assets/skins/skin_food_07_galaxy.png',
+      skin_food_07_neon: 'assets/skins/skin_food_07_neon.png',
+      skin_food_08_dragon: 'assets/skins/skin_food_08_dragon.png',
+      skin_food_08_frost: 'assets/skins/skin_food_08_frost.png',
+      skin_food_08_galaxy: 'assets/skins/skin_food_08_galaxy.png',
+      skin_food_08_neon: 'assets/skins/skin_food_08_neon.png'
     }
   };
 
@@ -458,13 +523,23 @@
     "bg:ch2_stove": "assets/bg/ch2_stove.jpg",
     "bg:ch2_stove_prep": "assets/bg/ch2_stove_prep.jpg",
     "bg:ch3_table": "assets/bg/ch3_table.jpg",
+    "bg:ch3_table_midnight": "assets/bg/ch3_table_midnight.jpg",
     "bg:ch4_locker": "assets/bg/ch4_locker.jpg",
+    "bg:ch4_locker_rain": "assets/bg/ch4_locker_rain.jpg",
     "bg:ch5_izakaya": "assets/bg/ch5_izakaya.jpg",
+    "bg:ch5_izakaya_lantern": "assets/bg/ch5_izakaya_lantern.jpg",
+    "bg:ch6_bbq_ember": "assets/bg/ch6_bbq_ember.jpg",
     "bg:ch6_bbq_stall": "assets/bg/ch6_bbq_stall.jpg",
+    "bg:ch7_market_neon": "assets/bg/ch7_market_neon.jpg",
     "bg:ch7_night_market": "assets/bg/ch7_night_market.jpg",
+    "bg:ch8_hotpot_gold": "assets/bg/ch8_hotpot_gold.jpg",
     "bg:ch8_hotpot_palace": "assets/bg/ch8_hotpot_palace.jpg",
+    "bg:home_hotpot_hall": "assets/bg/home_hotpot_hall.jpg",
     "bg:home_kitchen": "assets/bg/home_kitchen.jpg",
     "bg:home_lobby_vip": "assets/bg/home_lobby_vip.jpg",
+    "bg:home_night_market": "assets/bg/home_night_market.jpg",
+    "bg:home_sakura_izakaya": "assets/bg/home_sakura_izakaya.jpg",
+    "bg:home_snow_oden": "assets/bg/home_snow_oden.jpg",
     "foods:food_01": "assets/foods/food_01.png",
     "foodEvolutions:food_01_lv2": "assets/foods/food_01_lv2.png",
     "foodEvolutions:food_01_lv3": "assets/foods/food_01_lv3.png",
@@ -591,11 +666,13 @@
     "ui:icon_cat_spicy": "assets/ui/icon_cat_spicy.png",
     "ui:icon_dps_crown": "assets/ui/icon_dps_crown.png",
     "ui:icon_enemy_head": "assets/ui/icon_enemy_head.png",
+    "ui:icon_home_theme": "assets/ui/icon_home_theme.png",
     "ui:icon_music_jukebox": "assets/ui/icon_music_jukebox.png",
     "ui:icon_nav_achieve": "assets/ui/icon_nav_achieve.png",
     "ui:icon_nav_checkin": "assets/ui/icon_nav_checkin.png",
     "ui:icon_nav_codex": "assets/ui/icon_nav_codex.png",
     "ui:icon_nav_daily": "assets/ui/icon_nav_daily.png",
+    "ui:icon_nav_gacha": "assets/ui/icon_nav_gacha.png",
     "ui:icon_nav_guide": "assets/ui/icon_nav_guide.png",
     "ui:icon_nav_kitchen": "assets/ui/icon_nav_kitchen.png",
     "ui:icon_nav_shop": "assets/ui/icon_nav_shop.png",
@@ -614,14 +691,17 @@
     "ui:icon_tip_bulb": "assets/ui/icon_tip_bulb.png",
     "ui:icon_top_coin": "assets/ui/icon_top_coin.png",
     "ui:icon_top_gem": "assets/ui/icon_top_gem.png",
+    "ui:icon_top_meat": "assets/ui/icon_top_meat.png",
     "ui:icon_top_star": "assets/ui/icon_top_star.png",
     "ui:icon_wave_flag": "assets/ui/icon_wave_flag.png",
     "ui:icon_wokhei": "assets/ui/icon_wokhei.png",
     "ui:logo_title": "assets/ui/logo_title.png",
     "ui:star_chest": "assets/ui/star_chest.png",
     "ui:supply_box": "assets/ui/supply_box.png",
+    "ui:ui_3d_turntable": "assets/ui/ui_3d_turntable.png",
     "ui:ui_bgm_bar_frame": "assets/ui/ui_bgm_bar_frame.png",
     "ui:ui_boss_alert_frame": "assets/ui/ui_boss_alert_frame.png",
+    "ui:ui_bounty_wanted_card": "assets/ui/ui_bounty_wanted_card.png",
     "ui:ui_btn_arrow_left": "assets/ui/ui_btn_arrow_left.png",
     "ui:ui_btn_arrow_right": "assets/ui/ui_btn_arrow_right.png",
     "ui:ui_btn_azure": "assets/ui/ui_btn_azure.png",
@@ -631,6 +711,11 @@
     "ui:ui_btn_wood_pill": "assets/ui/ui_btn_wood_pill.png",
     "ui:ui_btn_wood_sq": "assets/ui/ui_btn_wood_sq.png",
     "ui:ui_card_common_wood": "assets/ui/ui_card_common_wood.png",
+    "ui:ui_card_elem_crit": "assets/ui/ui_card_elem_crit.png",
+    "ui:ui_card_elem_economy": "assets/ui/ui_card_elem_economy.png",
+    "ui:ui_card_elem_freeze": "assets/ui/ui_card_elem_freeze.png",
+    "ui:ui_card_elem_general": "assets/ui/ui_card_elem_general.png",
+    "ui:ui_card_elem_spicy": "assets/ui/ui_card_elem_spicy.png",
     "ui:ui_card_epic_wood": "assets/ui/ui_card_epic_wood.png",
     "ui:ui_card_legendary_frame": "assets/ui/ui_card_legendary_frame.png",
     "ui:ui_card_legend_wood": "assets/ui/ui_card_legend_wood.png",
@@ -655,10 +740,16 @@
     "ui:ui_decor_wall": "assets/ui/ui_decor_wall.png",
     "ui:ui_dps_badge_frame": "assets/ui/ui_dps_badge_frame.png",
     "ui:ui_dps_level_tag": "assets/ui/ui_dps_level_tag.png",
+    "ui:ui_dps_podium": "assets/ui/ui_dps_podium.png",
+    "ui:ui_gacha_capsule_gold": "assets/ui/ui_gacha_capsule_gold.png",
+    "ui:ui_gacha_capsule_purple": "assets/ui/ui_gacha_capsule_purple.png",
+    "ui:ui_gacha_machine": "assets/ui/ui_gacha_machine.png",
     "ui:ui_guide_header": "assets/ui/ui_guide_header.png",
     "ui:ui_header_wood": "assets/ui/ui_header_wood.png",
     "ui:ui_mascot_cushion": "assets/ui/ui_mascot_cushion.png",
+    "ui:ui_name_plaque": "assets/ui/ui_name_plaque.png",
     "ui:ui_panel_scroll": "assets/ui/ui_panel_scroll.png",
+    "ui:ui_praise_ribbon": "assets/ui/ui_praise_ribbon.png",
     "ui:ui_rank_bronze": "assets/ui/ui_rank_bronze.png",
     "ui:ui_rank_gold": "assets/ui/ui_rank_gold.png",
     "ui:ui_rank_silver": "assets/ui/ui_rank_silver.png",
@@ -666,6 +757,7 @@
     "ui:ui_reward_slot_normal": "assets/ui/ui_reward_slot_normal.png",
     "ui:ui_stamp_defeat": "assets/ui/ui_stamp_defeat.png",
     "ui:ui_stamp_victory": "assets/ui/ui_stamp_victory.png",
+    "ui:ui_tutorial_hand": "assets/ui/ui_tutorial_hand.png",
     "ui:ui_wardrobe_stage": "assets/ui/ui_wardrobe_stage.png",
     "ui:wave_bar_frame": "assets/ui/wave_bar_frame.png",
     "ui:wood_shelf": "assets/ui/wood_shelf.jpg",
@@ -736,8 +828,10 @@
     "vfx:proj_tofu_cloud": "assets/vfx/proj_tofu_cloud.png",
     "vfx:vfx_boss_aura": "assets/vfx/vfx_boss_aura.png",
     "vfx:vfx_chest_open_glow": "assets/vfx/vfx_chest_open_glow.png",
+    "vfx:vfx_coin_glow": "assets/vfx/vfx_coin_glow.png",
     "vfx:vfx_coin_shower": "assets/vfx/vfx_coin_shower.png",
     "vfx:vfx_crit_burst": "assets/vfx/vfx_crit_burst.png",
+    "vfx:vfx_debris_shards": "assets/vfx/vfx_debris_shards.png",
     "vfx:vfx_enemy_bite": "assets/vfx/vfx_enemy_bite.png",
     "vfx:vfx_enemy_ink": "assets/vfx/vfx_enemy_ink.png",
     "vfx:vfx_enemy_shockwave": "assets/vfx/vfx_enemy_shockwave.png",
@@ -748,9 +842,11 @@
     "vfx:vfx_hit_element": "assets/vfx/vfx_hit_element.png",
     "vfx:vfx_hit_shield": "assets/vfx/vfx_hit_shield.png",
     "vfx:vfx_hit_spark": "assets/vfx/vfx_hit_spark.png",
+    "vfx:vfx_ko_flash": "assets/vfx/vfx_ko_flash.png",
     "vfx:vfx_lightning_arc": "assets/vfx/vfx_lightning_arc.png",
     "vfx:vfx_merge_ring": "assets/vfx/vfx_merge_ring.png",
     "vfx:vfx_poison_bubble": "assets/vfx/vfx_poison_bubble.png",
+    "vfx:vfx_punch_wind": "assets/vfx/vfx_punch_wind.png",
     "vfx:vfx_shop_burst": "assets/vfx/vfx_shop_burst.png",
     "vfx:vfx_skin_aura_dragon": "assets/vfx/vfx_skin_aura_dragon.png",
     "vfx:vfx_skin_aura_frost": "assets/vfx/vfx_skin_aura_frost.png",
@@ -764,6 +860,10 @@
     "vfx:vfx_upgrade_arrow": "assets/vfx/vfx_upgrade_arrow.png",
     "vfx:vfx_walk_dust": "assets/vfx/vfx_walk_dust.png",
     "vfx:vfx_wokhei_aura": "assets/vfx/vfx_wokhei_aura.png",
+    "skins:acc_food_dragon": "assets/skins/acc_food_dragon.png",
+    "skins:acc_food_frost": "assets/skins/acc_food_frost.png",
+    "skins:acc_food_galaxy": "assets/skins/acc_food_galaxy.png",
+    "skins:acc_food_neon": "assets/skins/acc_food_neon.png",
     "skins:hat_mecha": "assets/skins/hat_mecha.png",
     "skins:hat_ninja": "assets/skins/hat_ninja.png",
     "skins:hat_pirate": "assets/skins/hat_pirate.png",
@@ -779,7 +879,31 @@
     "skins:skin_food_02_dragon": "assets/skins/skin_food_02_dragon.png",
     "skins:skin_food_02_frost": "assets/skins/skin_food_02_frost.png",
     "skins:skin_food_02_galaxy": "assets/skins/skin_food_02_galaxy.png",
-    "skins:skin_food_02_neon": "assets/skins/skin_food_02_neon.png"
+    "skins:skin_food_02_neon": "assets/skins/skin_food_02_neon.png",
+    "skins:skin_food_03_dragon": "assets/skins/skin_food_03_dragon.png",
+    "skins:skin_food_03_frost": "assets/skins/skin_food_03_frost.png",
+    "skins:skin_food_03_galaxy": "assets/skins/skin_food_03_galaxy.png",
+    "skins:skin_food_03_neon": "assets/skins/skin_food_03_neon.png",
+    "skins:skin_food_04_dragon": "assets/skins/skin_food_04_dragon.png",
+    "skins:skin_food_04_frost": "assets/skins/skin_food_04_frost.png",
+    "skins:skin_food_04_galaxy": "assets/skins/skin_food_04_galaxy.png",
+    "skins:skin_food_04_neon": "assets/skins/skin_food_04_neon.png",
+    "skins:skin_food_05_dragon": "assets/skins/skin_food_05_dragon.png",
+    "skins:skin_food_05_frost": "assets/skins/skin_food_05_frost.png",
+    "skins:skin_food_05_galaxy": "assets/skins/skin_food_05_galaxy.png",
+    "skins:skin_food_05_neon": "assets/skins/skin_food_05_neon.png",
+    "skins:skin_food_06_dragon": "assets/skins/skin_food_06_dragon.png",
+    "skins:skin_food_06_frost": "assets/skins/skin_food_06_frost.png",
+    "skins:skin_food_06_galaxy": "assets/skins/skin_food_06_galaxy.png",
+    "skins:skin_food_06_neon": "assets/skins/skin_food_06_neon.png",
+    "skins:skin_food_07_dragon": "assets/skins/skin_food_07_dragon.png",
+    "skins:skin_food_07_frost": "assets/skins/skin_food_07_frost.png",
+    "skins:skin_food_07_galaxy": "assets/skins/skin_food_07_galaxy.png",
+    "skins:skin_food_07_neon": "assets/skins/skin_food_07_neon.png",
+    "skins:skin_food_08_dragon": "assets/skins/skin_food_08_dragon.png",
+    "skins:skin_food_08_frost": "assets/skins/skin_food_08_frost.png",
+    "skins:skin_food_08_galaxy": "assets/skins/skin_food_08_galaxy.png",
+    "skins:skin_food_08_neon": "assets/skins/skin_food_08_neon.png"
   };
 
   function gridPt(r, c) {
@@ -1162,6 +1286,65 @@
     }
   };
 
+  var CHAPTER_STAGE_VISUALS = {
+    1: [
+      { bgKey: 'ch1_fridge', ambientTint: null, weather: null, stageLabel: '冷藏清冷夜' },
+      { bgKey: 'ch1_fridge_freezer', ambientTint: null, weather: 'snow', stageLabel: '极寒冰霜室' },
+      { bgKey: 'ch1_fridge', ambientTint: 'rgba(251, 191, 36, 0.14)', weather: null, stageLabel: '暖夜冰箱灯' },
+      { bgKey: 'ch1_fridge_freezer', ambientTint: 'rgba(147, 197, 253, 0.16)', weather: 'snowstorm', stageLabel: '暴风雪雾库' },
+      { bgKey: 'ch1_fridge', ambientTint: 'rgba(239, 68, 68, 0.14)', weather: 'neon', stageLabel: '红警霓虹夜' }
+    ],
+    2: [
+      { bgKey: 'ch2_stove', ambientTint: null, weather: null, stageLabel: '明火暖灶台' },
+      { bgKey: 'ch2_stove_prep', ambientTint: null, weather: null, stageLabel: '备菜木案台' },
+      { bgKey: 'ch2_stove', ambientTint: 'rgba(249, 115, 22, 0.15)', weather: 'sparks', stageLabel: '大火金焰阵' },
+      { bgKey: 'ch2_stove_prep', ambientTint: 'rgba(148, 163, 184, 0.16)', weather: 'steam', stageLabel: '深夜蒸汽夜' },
+      { bgKey: 'ch2_stove', ambientTint: 'rgba(220, 38, 38, 0.16)', weather: 'sparks', stageLabel: '爆炒红光阵' }
+    ],
+    3: [
+      { bgKey: 'ch3_table', ambientTint: null, weather: null, stageLabel: '温馨木餐桌' },
+      { bgKey: 'ch3_table_midnight', ambientTint: null, weather: 'gold', stageLabel: '烛光午夜席' },
+      { bgKey: 'ch3_table', ambientTint: 'rgba(253, 224, 71, 0.13)', weather: null, stageLabel: '奶油暖甜夜' },
+      { bgKey: 'ch3_table_midnight', ambientTint: 'rgba(56, 189, 248, 0.16)', weather: 'snow', stageLabel: '月光蓝调席' },
+      { bgKey: 'ch3_table_midnight', ambientTint: 'rgba(245, 158, 11, 0.16)', weather: 'gold', stageLabel: '金烛盛宴夜' }
+    ],
+    4: [
+      { bgKey: 'ch4_locker', ambientTint: null, weather: null, stageLabel: '蓝紫外卖柜' },
+      { bgKey: 'ch4_locker_rain', ambientTint: null, weather: 'rain', stageLabel: '雨夜霓虹街' },
+      { bgKey: 'ch4_locker', ambientTint: 'rgba(52, 211, 153, 0.14)', weather: 'neon', stageLabel: '极光绿夜色' },
+      { bgKey: 'ch4_locker_rain', ambientTint: 'rgba(99, 102, 241, 0.18)', weather: 'storm', stageLabel: '暴雨闪电夜' },
+      { bgKey: 'ch4_locker_rain', ambientTint: 'rgba(168, 85, 247, 0.18)', weather: 'storm', stageLabel: '紫电警报夜' }
+    ],
+    5: [
+      { bgKey: 'ch5_izakaya', ambientTint: null, weather: null, stageLabel: '日式暖木堂' },
+      { bgKey: 'ch5_izakaya_lantern', ambientTint: null, weather: 'gold', stageLabel: '红灯笼祭夜' },
+      { bgKey: 'ch5_izakaya', ambientTint: 'rgba(244, 114, 182, 0.13)', weather: 'sakura', stageLabel: '樱花微风夜' },
+      { bgKey: 'ch5_izakaya_lantern', ambientTint: 'rgba(251, 146, 60, 0.14)', weather: 'steam', stageLabel: '深夜微醺夜' },
+      { bgKey: 'ch5_izakaya_lantern', ambientTint: 'rgba(239, 68, 68, 0.15)', weather: 'gold', stageLabel: '祭典金红夜' }
+    ],
+    6: [
+      { bgKey: 'ch6_bbq_stall', ambientTint: null, weather: null, stageLabel: '烟火烧烤摊' },
+      { bgKey: 'ch6_bbq_ember', ambientTint: null, weather: 'sparks', stageLabel: '炭火余烬夜' },
+      { bgKey: 'ch6_bbq_stall', ambientTint: 'rgba(168, 85, 247, 0.14)', weather: 'neon', stageLabel: '晚风霓虹摊' },
+      { bgKey: 'ch6_bbq_ember', ambientTint: 'rgba(234, 88, 12, 0.16)', weather: 'sparks', stageLabel: '爆烤烈焰夜' },
+      { bgKey: 'ch6_bbq_ember', ambientTint: 'rgba(220, 38, 38, 0.18)', weather: 'sparks', stageLabel: '焦金红焰夜' }
+    ],
+    7: [
+      { bgKey: 'ch7_night_market', ambientTint: null, weather: null, stageLabel: '烟火夜市街' },
+      { bgKey: 'ch7_market_neon', ambientTint: null, weather: 'neon', stageLabel: '赛博霓虹海' },
+      { bgKey: 'ch7_night_market', ambientTint: 'rgba(56, 189, 248, 0.14)', weather: 'gold', stageLabel: '星光夜市夜' },
+      { bgKey: 'ch7_market_neon', ambientTint: 'rgba(236, 72, 153, 0.15)', weather: 'neon', stageLabel: '粉青电音夜' },
+      { bgKey: 'ch7_market_neon', ambientTint: 'rgba(168, 85, 247, 0.17)', weather: 'gold', stageLabel: '狂欢紫金夜' }
+    ],
+    8: [
+      { bgKey: 'ch8_hotpot_palace', ambientTint: null, weather: null, stageLabel: '御膳朱红殿' },
+      { bgKey: 'ch8_hotpot_gold', ambientTint: null, weather: 'gold', stageLabel: '金龙御宴殿' },
+      { bgKey: 'ch8_hotpot_palace', ambientTint: 'rgba(239, 68, 68, 0.15)', weather: 'sparks', stageLabel: '沸腾红汤殿' },
+      { bgKey: 'ch8_hotpot_gold', ambientTint: 'rgba(250, 204, 21, 0.16)', weather: 'gold', stageLabel: '皇城金雨殿' },
+      { bgKey: 'ch8_hotpot_gold', ambientTint: 'rgba(220, 38, 38, 0.18)', weather: 'sparks', stageLabel: '魔王金红殿' }
+    ]
+  };
+
   function getLevelTerrainVariant(levelId, mode, endlessRot) {
     var lv = Math.max(1, levelId || 1);
     var ch = mode === 'endless' ? ((endlessRot || 0) % 8) + 1 : Math.min(8, Math.ceil(lv / 10));
@@ -1174,6 +1357,9 @@
         name: base.name,
         bgKey: 'ch1_fridge',
         ambientTint: null,
+        weather: null,
+        stageLabel: '冷藏清冷夜',
+        visualStage: 1,
         pathStyle: base.pathStyle,
         pathSpeedScale: 1.95,
         pathCells: base.pathCells,
@@ -1186,19 +1372,22 @@
     }
 
     var sub = ((lv - 1) % 10) + 1;
-    var isEven = (sub % 2) === 0;
-    var bgKey = chCfg.bgKey;
-    var ambientTint = null;
+    var stageIdx = Math.ceil(sub / 2); // 1..5: changes every 2 levels
+    var stageList = CHAPTER_STAGE_VISUALS[ch] || CHAPTER_STAGE_VISUALS[1];
+    var vis = stageList[Math.max(0, Math.min(stageList.length - 1, stageIdx - 1))] || { bgKey: chCfg.bgKey, ambientTint: null, weather: null, stageLabel: '' };
+    var bgKey = vis.bgKey || chCfg.bgKey;
+    var ambientTint = vis.ambientTint || null;
+    var weather = vis.weather || null;
+    var stageLabel = vis.stageLabel || '';
 
     if (mode === 'endless') {
-      var endlessBgs = ['bg_endless_rooftop', 'ch1_fridge_freezer', 'ch2_stove_prep', 'ch4_locker', 'ch5_izakaya', 'ch6_bbq_stall', 'ch7_night_market', 'ch8_hotpot_palace'];
+      var endlessBgs = [
+        'bg_endless_rooftop', 'ch1_fridge_freezer', 'ch2_stove_prep', 'ch3_table_midnight',
+        'ch4_locker_rain', 'ch5_izakaya_lantern', 'ch6_bbq_ember', 'ch7_market_neon', 'ch8_hotpot_gold'
+      ];
       bgKey = endlessBgs[(endlessRot || 0) % endlessBgs.length];
-    } else if (ch === 1) {
-      bgKey = isEven ? 'ch1_fridge_freezer' : 'ch1_fridge';
-    } else if (ch === 2) {
-      bgKey = isEven ? 'ch2_stove_prep' : 'ch2_stove';
-    } else if (isEven) {
-      ambientTint = ch === 3 ? 'rgba(56, 189, 248, 0.14)' : (ch === 4 ? 'rgba(139, 92, 246, 0.14)' : 'rgba(251, 146, 60, 0.14)');
+      ambientTint = null;
+      weather = ((endlessRot || 0) % 2 === 1) ? 'gold' : 'sparks';
     }
 
     var orderCh1 = ['s_curve', 'mirror_s', 'ring_island', 'z_sharp', 'dual_merge'];
@@ -1213,6 +1402,9 @@
         name: base.name,
         bgKey: bgKey,
         ambientTint: ambientTint,
+        weather: weather,
+        stageLabel: stageLabel,
+        visualStage: stageIdx,
         pathStyle: base.pathStyle,
         pathSpeedScale: ch === 1 ? 1.35 : base.pathSpeedScale,
         pathCells: base.pathCells,
@@ -1233,6 +1425,9 @@
       name: tpl.name,
       bgKey: bgKey,
       ambientTint: ambientTint,
+      weather: weather,
+      stageLabel: stageLabel,
+      visualStage: stageIdx,
       pathStyle: base.pathStyle,
       pathSpeedScale: ch === 1 ? 1.35 : base.pathSpeedScale,
       pathCells: collectPathCells(tpl.lanesCoords),
@@ -1488,12 +1683,16 @@
   var SUMMON_ECONOMY = {
     FIRST_COST: 50,
     STEP: 20,
-    MAX_COST: 200
+    MAX_COST: 200,
+    LV1_CURVE: [50, 70, 95, 125, 155, 190, 200],
+    CURVE: [50, 75, 100, 130, 160, 200]
   };
 
-  function getSummonCostByCount(summonCount) {
+  function getSummonCostByCount(summonCount, levelId) {
     var k = Math.max(0, summonCount || 0);
-    return Math.min(SUMMON_ECONOMY.MAX_COST, SUMMON_ECONOMY.FIRST_COST + SUMMON_ECONOMY.STEP * k);
+    var table = (!levelId || levelId <= 1) ? SUMMON_ECONOMY.LV1_CURVE : SUMMON_ECONOMY.CURVE;
+    if (k < table.length) return table[k];
+    return SUMMON_ECONOMY.MAX_COST;
   }
 
   var MERGE_ATK_MULTS = [1, 2.2, 5.06, 12.144, 30.36];
@@ -1505,11 +1704,11 @@
   }
 
   var ENEMIES = {
-    rat: { id: 'rat', name: '偷吃老鼠', hp: 120, hpMult: 1.0, shield: 0, speed: 56, gold: 14, radius: 26, flying: false, isElite: false, isBoss: false, color: '#64748B', accent: '#94A3B8', weakness: '薯条快速清理', desc: '抱着小奶酪的偷吃惯犯' },
-    ant: { id: 'ant', name: '蚂蚁大军', hp: 72, hpMult: 0.6, shield: 0, speed: 95, gold: 10, radius: 19, flying: false, isElite: false, isBoss: false, color: '#475569', accent: '#A855F7', weakness: '披萨溅射、辣椒灼烧', desc: '排队搬运夜宵糖粒，速度极快' },
-    elite_rat: { id: 'elite_rat', name: '护盾奶酪鼠', hp: 420, hpMult: 3.5, shield: 80, speed: 40, gold: 32, radius: 34, flying: false, isElite: true, isBoss: false, color: '#475569', accent: '#38BDF8', weakness: '高星合成火力集火', desc: '头顶奶酪盾牌的坦克老鼠' },
-    cockroach: { id: 'cockroach', name: '蟑螂兄弟', hp: 280, hpMult: 2.3, shield: 90, speed: 40, gold: 22, radius: 30, flying: false, isElite: false, isBoss: false, color: '#4C1D95', accent: '#A78BFA', weakness: '辣椒灼烧、寿司暴击', desc: '戴着安全帽的硬壳偷吃客' },
-    fly: { id: 'fly', name: '苍蝇侦察兵', hp: 72, hpMult: 0.6, shield: 0, speed: 74, gold: 14, radius: 22, flying: true, isElite: false, isBoss: false, color: '#334155', accent: '#34D399', weakness: '薯条对空点杀', desc: '飞行越过前排包子直扑后方' },
+    rat: { id: 'rat', name: '偷吃老鼠', hp: 120, hpMult: 1.0, shield: 0, speed: 56, gold: 10, radius: 26, flying: false, isElite: false, isBoss: false, color: '#64748B', accent: '#94A3B8', weakness: '薯条快速清理', desc: '抱着小奶酪的偷吃惯犯' },
+    ant: { id: 'ant', name: '蚂蚁大军', hp: 72, hpMult: 0.6, shield: 0, speed: 95, gold: 7, radius: 19, flying: false, isElite: false, isBoss: false, color: '#475569', accent: '#A855F7', weakness: '披萨溅射、辣椒灼烧', desc: '排队搬运夜宵糖粒，速度极快' },
+    elite_rat: { id: 'elite_rat', name: '护盾奶酪鼠', hp: 420, hpMult: 3.5, shield: 80, speed: 40, gold: 22, radius: 34, flying: false, isElite: true, isBoss: false, color: '#475569', accent: '#38BDF8', weakness: '高星合成火力集火', desc: '头顶奶酪盾牌的坦克老鼠' },
+    cockroach: { id: 'cockroach', name: '蟑螂兄弟', hp: 280, hpMult: 2.3, shield: 90, speed: 40, gold: 16, radius: 30, flying: false, isElite: false, isBoss: false, color: '#4C1D95', accent: '#A78BFA', weakness: '辣椒灼烧、寿司暴击', desc: '戴着安全帽的硬壳偷吃客' },
+    fly: { id: 'fly', name: '苍蝇侦察兵', hp: 72, hpMult: 0.6, shield: 0, speed: 74, gold: 10, radius: 22, flying: true, isElite: false, isBoss: false, color: '#334155', accent: '#34D399', weakness: '薯条对空点杀', desc: '飞行越过前排包子直扑后方' },
     cat: { id: 'cat', name: '流浪猫', hp: 180, hpMult: 1.5, shield: 0, speed: 76, gold: 24, radius: 29, flying: false, isElite: false, isBoss: false, color: '#6366F1', accent: '#A5B4FC', weakness: '冰淇淋冰冻、奶茶减速', desc: '跳跃扑晕最高级美食 2 秒' },
     snail: { id: 'snail', name: '蜗牛搬运工', hp: 480, hpMult: 4.0, shield: 0, speed: 26, gold: 38, radius: 32, flying: false, isElite: true, isBoss: false, color: '#115E59', accent: '#2DD4BF', weakness: '持续灼烧与暴击', desc: '超高血量但击退掉落大量金币' },
     spider: { id: 'spider', name: '蜘蛛织网者', hp: 144, hpMult: 1.2, shield: 0, speed: 48, gold: 20, radius: 25, flying: false, isElite: false, isBoss: false, color: '#312E81', accent: '#C084FC', weakness: '拉面穿透打后排', desc: '远程吐网降低美食攻速' },
@@ -1551,9 +1750,9 @@
   ];
 
   var CHAPTER1_LEVELS = [
-    { id: 1, name: '第1关 冰箱初夜', hint: '首召50币招伙伴，合成变强守冰箱', openSlots: 8, tutorialMode: 'summon', roguelikeThreshold: 999, presetBoard: [{ slotIdx: 0, id: 'food_01', level: 1 }, { slotIdx: 3, id: 'food_02', level: 1 }], winText: '冰箱安全，夜宵完好！', failAdvice: '首召只需50金币！记得多召唤并合出2级美食哦', waves: [{ delay: 1.5, spawns: [{ type: 'rat', count: 4, interval: 1.5 }] }, { delay: 3.0, spawns: [{ type: 'rat', count: 5, interval: 1.0 }, { type: 'ant', count: 4, interval: 0.7 }] }, { delay: 3.0, spawns: [{ type: 'elite_rat', count: 2, interval: 1.8, cols: [0] }, { type: 'rat', count: 10, interval: 0.45 }, { type: 'ant', count: 5, interval: 0.45 }] }] },
-    { id: 2, name: '第2关 合成之夜', hint: '合出2级火力翻2.2倍，稳挡坦克鼠', openSlots: 8, tutorialMode: 'merge', roguelikeThreshold: 999, presetBoard: [{ slotIdx: 0, id: 'food_04', level: 1 }, { slotIdx: 1, id: 'food_01', level: 1 }, { slotIdx: 3, id: 'food_02', level: 1 }, { slotIdx: 4, id: 'food_02', level: 1 }], winText: '合成变大，火力全开！', failAdvice: '看到金圈提示时，点“一键合成”或拖拽合并！', waves: [{ delay: 1.2, spawns: [{ type: 'rat', count: 5, interval: 1.1 }] }, { delay: 2.5, spawns: [{ type: 'rat', count: 4, interval: 1.0 }, { type: 'ant', count: 6, interval: 0.6 }] }, { delay: 2.8, spawns: [{ type: 'ant', count: 7, interval: 0.55 }, { type: 'rat', count: 5, interval: 0.9 }] }, { delay: 2.8, spawns: [{ type: 'elite_rat', count: 2, interval: 1.6, cols: [0] }, { type: 'rat', count: 7, interval: 0.7 }] }, { delay: 3.0, spawns: [{ type: 'elite_rat', count: 3, interval: 1.5 }, { type: 'rat', count: 8, interval: 0.65 }] }] },
-    { id: 3, name: '第3关 流派之夜', hint: '击退触发三选一并解锁2倍速', openSlots: 8, tutorialMode: 'roguelike', roguelikeThreshold: 12, winText: '流派成型，夜宵稳稳守住！', failAdvice: '触发三选一时优先选攻速或暴击强化！', waves: [{ delay: 1.0, spawns: [{ type: 'rat', count: 4, interval: 1.0 }] }, { delay: 2.5, spawns: [{ type: 'ant', count: 6, interval: 0.6 }] }, { delay: 2.8, spawns: [{ type: 'rat', count: 5, interval: 0.9 }, { type: 'ant', count: 4, interval: 0.65 }] }, { delay: 3.0, spawns: [{ type: 'rat', count: 6, interval: 0.85 }] }, { delay: 3.5, spawns: [{ type: 'elite_rat', count: 1, interval: 1.0 }, { type: 'ant', count: 6, interval: 0.6 }] }] },
+    { id: 1, name: '第1关 冰箱初夜', hint: '守住5份夜宵=★★★，全丢光判负可复活', openSlots: 8, tutorialMode: 'summon', roguelikeThreshold: 999, presetBoard: [{ slotIdx: 0, id: 'food_01', level: 1 }, { slotIdx: 3, id: 'food_02', level: 1 }], winText: '冰箱安全，夜宵完好！', failAdvice: '首召只需50金币！记得多召唤并合出2级美食哦', waves: [{ delay: 1.5, spawns: [{ type: 'rat', count: 4, interval: 1.5 }] }, { delay: 3.0, spawns: [{ type: 'rat', count: 5, interval: 1.0 }, { type: 'ant', count: 4, interval: 0.7 }] }, { delay: 3.0, spawns: [{ type: 'elite_rat', count: 2, interval: 1.8, cols: [0] }, { type: 'rat', count: 10, interval: 0.45 }, { type: 'ant', count: 5, interval: 0.45 }] }] },
+    { id: 2, name: '第2关 合成之夜', hint: '合出2级火力翻倍，通关永久解锁2倍速', openSlots: 8, tutorialMode: 'merge', roguelikeThreshold: 999, presetBoard: [{ slotIdx: 0, id: 'food_04', level: 1 }, { slotIdx: 1, id: 'food_01', level: 1 }, { slotIdx: 3, id: 'food_02', level: 1 }, { slotIdx: 4, id: 'food_02', level: 1 }], winText: '合成变大，火力全开！', failAdvice: '看到金圈提示时，点“一键合成”或拖拽合并！', waves: [{ delay: 1.2, spawns: [{ type: 'rat', count: 5, interval: 1.1 }] }, { delay: 2.5, spawns: [{ type: 'rat', count: 4, interval: 1.0 }, { type: 'ant', count: 6, interval: 0.6 }] }, { delay: 2.8, spawns: [{ type: 'ant', count: 7, interval: 0.55 }, { type: 'rat', count: 5, interval: 0.9 }] }, { delay: 2.8, spawns: [{ type: 'elite_rat', count: 2, interval: 1.6, cols: [0] }, { type: 'rat', count: 7, interval: 0.7 }] }, { delay: 3.0, spawns: [{ type: 'elite_rat', count: 3, interval: 1.5 }, { type: 'rat', count: 8, interval: 0.65 }] }] },
+    { id: 3, name: '第3关 流派之夜', hint: '第2/4波后三选一强化，注意合成守住夜宵', openSlots: 8, tutorialMode: 'roguelike', roguelikeThreshold: 999, hpScale: 1.35, presetBoard: [{ slotIdx: 0, id: 'food_01', level: 1 }, { slotIdx: 3, id: 'food_02', level: 1 }], winText: '流派成型，夜宵稳稳守住！', failAdvice: '第3关起敌人变猛，多召唤合成并用锅铲救场！', waves: [{ delay: 1.0, spawns: [{ type: 'rat', count: 5, interval: 0.95 }] }, { delay: 2.4, spawns: [{ type: 'ant', count: 8, interval: 0.52 }, { type: 'rat', count: 3, interval: 0.9 }] }, { delay: 2.6, spawns: [{ type: 'rat', count: 7, interval: 0.72 }, { type: 'ant', count: 7, interval: 0.5 }] }, { delay: 2.6, spawns: [{ type: 'elite_rat', count: 2, interval: 1.4 }, { type: 'rat', count: 7, interval: 0.7 }] }, { delay: 2.8, spawns: [{ type: 'elite_rat', count: 3, interval: 1.3 }, { type: 'ant', count: 9, interval: 0.45 }] }] },
     { id: 4, name: '第4关 蚂蚁排队', hint: '蚂蚁数量翻倍，快攻清群', openSlots: 8, roguelikeThreshold: 25, winText: '蚂蚁大军全数退散！', failAdvice: '蚂蚁跑得快，优先合成薯条射手清理！', waves: [{ delay: 1.0, spawns: [{ type: 'ant', count: 7, interval: 0.55 }] }, { delay: 2.5, spawns: [{ type: 'ant', count: 8, interval: 0.5 }, { type: 'rat', count: 3, interval: 1.0 }] }, { delay: 2.5, spawns: [{ type: 'ant', count: 10, interval: 0.48 }] }, { delay: 3.0, spawns: [{ type: 'rat', count: 6, interval: 0.8 }, { type: 'ant', count: 6, interval: 0.5 }] }, { delay: 3.5, spawns: [{ type: 'elite_rat', count: 1, interval: 1.0 }, { type: 'ant', count: 9, interval: 0.45 }] }] },
     { id: 5, name: '第5关 奶酪争夺', hint: '精英老鼠带护盾，集中合成', openSlots: 8, roguelikeThreshold: 25, winText: '护盾碎了一地，奶酪保住了！', failAdvice: '精英奶酪鼠护盾较厚，多合成高星汉堡队长！', waves: [{ delay: 1.0, spawns: [{ type: 'rat', count: 5, interval: 0.95 }] }, { delay: 2.5, spawns: [{ type: 'elite_rat', count: 1, interval: 1.0 }, { type: 'rat', count: 4, interval: 0.9 }] }, { delay: 3.0, spawns: [{ type: 'ant', count: 8, interval: 0.5 }, { type: 'rat', count: 4, interval: 0.9 }] }, { delay: 3.0, spawns: [{ type: 'elite_rat', count: 2, interval: 2.2 }, { type: 'rat', count: 5, interval: 0.85 }] }, { delay: 3.5, spawns: [{ type: 'elite_rat', count: 2, interval: 1.8 }, { type: 'ant', count: 8, interval: 0.5 }] }] },
     { id: 6, name: '第6关 鸡蛋托防线', hint: '双列集中进攻，注意补位', openSlots: 8, roguelikeThreshold: 25, winText: '鸡蛋托完好无损！', failAdvice: '利用手动拖拽把主力移到敌军密集的列！', waves: [{ delay: 1.0, spawns: [{ type: 'rat', count: 6, interval: 0.8, cols: [0, 1] }] }, { delay: 2.5, spawns: [{ type: 'ant', count: 8, interval: 0.48, cols: [2, 3] }] }, { delay: 3.0, spawns: [{ type: 'rat', count: 6, interval: 0.75, cols: [0, 3] }, { type: 'elite_rat', count: 1, cols: [1] }] }, { delay: 3.0, spawns: [{ type: 'ant', count: 9, interval: 0.45 }, { type: 'rat', count: 5, interval: 0.8 }] }, { delay: 3.5, spawns: [{ type: 'elite_rat', count: 2, interval: 1.6, cols: [1, 2] }, { type: 'rat', count: 6, interval: 0.75 }] }] },
@@ -1583,7 +1782,7 @@
   function buildLevels() {
     var all = [];
     for (var i = 0; i < CHAPTER1_LEVELS.length; i++) {
-      var lv1 = Object.assign({}, CHAPTER1_LEVELS[i], { chapter: 1, hpScale: 1.0 });
+      var lv1 = Object.assign({ hpScale: 1.0 }, CHAPTER1_LEVELS[i], { chapter: 1 });
       all.push(lv1);
     }
     var chapterPools = {
@@ -1642,7 +1841,7 @@
         id: id,
         chapter: ch,
         name: STAGE2_TITLES[id] || ('第' + id + '关'),
-        hint: isBoss ? ('首领战：击退' + ENEMIES[bossTypeId].name) : (chCfg.name + ' · 推荐合成与流派配合'),
+        hint: isBoss ? ('首领战：击退' + ENEMIES[bossTypeId].name) : (chCfg.shortName + '守卫 · 合成与羁绊配合'),
         openSlots: chCfg.openSlots,
         hpScale: chCfg.hpScale,
         hasBoss: isBoss,
@@ -1680,21 +1879,66 @@
     { day: 7, label: '黄金汉堡王皮肤', shortVal: '黄金皮肤', iconGroup: 'ui', iconKey: 'icon_reward_skin_burger', isGold: true, type: 'skin', skinId: 'golden_burger', amount: 1 }
   ];
 
-  var BGM_CATALOG = [
-    { id: 'auto', name: '随章节自动切歌', tag: '智能推荐' },
-    { id: 'bgm_home', name: '深夜厨房序曲', tag: '首页默认' },
-    { id: 'bgm_ch1_fridge', name: '午夜冰箱轻爵士', tag: '第1章' },
-    { id: 'bgm_ch2_stove', name: '烈焰灶台进行曲', tag: '第2章' },
-    { id: 'bgm_ch3_table', name: '暖灯餐桌波萨诺瓦', tag: '第3章' },
-    { id: 'bgm_ch4_night', name: '外卖柜星夜漫步', tag: '第4章' },
-    { id: 'bgm_ch5_izakaya', name: '深夜食堂三味线', tag: '第5章' },
-    { id: 'bgm_ch6_bbq', name: '炭火烧烤摇滚夜', tag: '第6章' },
-    { id: 'bgm_ch7_market', name: '霓虹夜市国潮电音', tag: '第7章' },
-    { id: 'bgm_ch8_hotpot', name: '御膳火锅宫战鼓', tag: '第8章' },
-    { id: 'bgm_battle', name: '美食军团出击', tag: '通用战曲' },
-    { id: 'bgm_boss', name: '首领危机警报', tag: '首领战' },
-    { id: 'bgm_endless', name: '天台无尽守夜', tag: '无尽模式' }
+  var HOME_BG_THEMES = [
+    { id: 'auto', name: '随章节联动', bgKey: null, particleColor: '#FEF08A' },
+    { id: 'home_kitchen', name: '温馨深夜厨房', bgKey: 'home_kitchen', particleColor: '#FDE047' },
+    { id: 'home_lobby_vip', name: '奢华主厨大厅', bgKey: 'home_lobby_vip', fallbackBg: 'home_kitchen', particleColor: '#FACC15' },
+    { id: 'home_night_market', name: '霓虹夜市天台', bgKey: 'home_night_market', particleColor: '#38BDF8' },
+    { id: 'home_hotpot_hall', name: '御膳红灯笼暖堂', bgKey: 'home_hotpot_hall', particleColor: '#FB923C' },
+    { id: 'home_sakura_izakaya', name: '樱花深夜食堂', bgKey: 'home_sakura_izakaya', particleColor: '#F9A8D4' },
+    { id: 'home_snow_oden', name: '雪夜暖炉关东煮屋', bgKey: 'home_snow_oden', particleColor: '#BAE6FD' }
   ];
+
+  var RANDOM_CHEF_NAMES = [
+    '深夜干饭王', '铁锅颠勺侠', '加辣不加葱', '脆皮炸鸡神', '珍珠奶茶控', '宵夜守护者',
+    '锅气满级生', '蒜蓉烤生蚝', '芝士力量王', '冰镇西瓜君', '烤串十级手', '汤圆大将军',
+    '黄金蛋炒饭', '爆浆小笼包', '夜宵不打烊', '饿货克星号', '灶台掌勺喵', '酸辣粉大师',
+    '热干面骑士', '麻辣烫战神', '酥肉收割机', '甜筒魔法师', '炭火烧烤王', '御膳掌门人'
+  ];
+
+  var PRAISE_THEMES = [
+    { id: 0, name: '金锅礼炮盛典', effectType: 'confetti_gold', accentColor: '#FACC15', subTag: '金锅礼炮齐鸣', template: '「{name}」锅铲一挥，宵夜安稳如山！' },
+    { id: 1, name: '御膳龙凤呈祥', effectType: 'imperial_seal', accentColor: '#EF4444', subTag: '御膳玉玺钦点', template: '钦点「{name}」为今日御膳总厨！' },
+    { id: 2, name: '霓虹夜市封神', effectType: 'neon_danmaku', accentColor: '#38BDF8', subTag: '夜市霓虹灯牌', template: '夜市传奇「{name}」，{mvp} 为你疯狂打Call！' },
+    { id: 3, name: '流星许愿夜宴', effectType: 'meteor_star', accentColor: '#818CF8', subTag: '星光汇聚大名', template: '星光不负干饭人，「{name}」带队 {combo} 连击破敌！' },
+    { id: 4, name: '烟花弹幕狂欢', effectType: 'firework_danmaku', accentColor: '#F472B6', subTag: '全场欢呼666', template: '全场高呼「{name}」威武！保住 {snacks}/5 份夜宵！' },
+    { id: 5, name: '热辣暴走勋章', effectType: 'flame_pulse', accentColor: '#F97316', subTag: '炽焰火力勋章', template: '「{name}」火力全开，{mvp} 狂轰 {dmg} 伤害！' },
+    { id: 6, name: '冰雪水晶加冕', effectType: 'frost_crown', accentColor: '#7DD3FC', subTag: '冰晶皇冠加冕', template: '冷静如冰，「{name}」零失误掌控全场节奏！' },
+    { id: 7, name: '金币雨聚宝盆', effectType: 'coin_rain', accentColor: '#FBBF24', subTag: '聚宝盆金币雨', template: '招财大厨「{name}」，今晚小偷血本无归！' },
+    { id: 8, name: '国潮醒狮贺岁', effectType: 'lion_confetti', accentColor: '#DC2626', subTag: '醒狮鼓点贺喜', template: '醒狮献瑞！恭贺「{name}」再下一城！' },
+    { id: 9, name: '深夜食堂暖心奖状', effectType: 'warm_spotlight', accentColor: '#34D399', subTag: '厨娘比心奖状', template: '“辛苦啦，「{name}」大厨！热腾腾的夜宵归你啦~”' }
+  ];
+
+  var BGM_CATALOG = [
+    { id: 'auto', name: '随章节自动切歌', tag: '智能推荐', category: 'auto' },
+    { id: 'bgm_hype_wok_rock', name: '🔥 爆炒摇滚夜', tag: '142BPM 激情燃向', category: 'hype' },
+    { id: 'bgm_hype_arcade_rush', name: '🔥 街机狂飙突击', tag: '148BPM 激情电音', category: 'hype' },
+    { id: 'bgm_hype_guochao_drum', name: '🔥 国潮战鼓沸腾', tag: '132BPM 唢呐战鼓', category: 'hype' },
+    { id: 'bgm_fun_snack_party', name: '🎉 夜宵派对摇摆', tag: '126BPM 欢乐放克', category: 'fun' },
+    { id: 'bgm_fun_comedy_kitchen', name: '🎉 逗趣厨房交响', tag: '120BPM 卡通俏皮', category: 'fun' },
+    { id: 'bgm_fun_bubble_pop', name: '🎉 泡泡糖果狂想', tag: '128BPM 甜酷气泡', category: 'fun' },
+    { id: 'bgm_home', name: '深夜厨房序曲', tag: '首页默认', category: 'chill' },
+    { id: 'bgm_ch1_fridge', name: '午夜冰箱轻爵士', tag: '第1章', category: 'chill' },
+    { id: 'bgm_ch2_stove', name: '烈焰灶台进行曲', tag: '第2章', category: 'hype' },
+    { id: 'bgm_ch3_table', name: '暖灯餐桌波萨诺瓦', tag: '第3章', category: 'chill' },
+    { id: 'bgm_ch4_night', name: '外卖柜星夜漫步', tag: '第4章', category: 'chill' },
+    { id: 'bgm_ch5_izakaya', name: '深夜食堂三味线', tag: '第5章', category: 'chill' },
+    { id: 'bgm_ch6_bbq', name: '炭火烧烤摇滚夜', tag: '第6章', category: 'hype' },
+    { id: 'bgm_ch7_market', name: '霓虹夜市国潮电音', tag: '第7章', category: 'fun' },
+    { id: 'bgm_ch8_hotpot', name: '御膳火锅宫战鼓', tag: '第8章', category: 'hype' },
+    { id: 'bgm_battle', name: '美食军团出击', tag: '通用战曲', category: 'hype' },
+    { id: 'bgm_boss', name: '首领危机警报', tag: '首领战', category: 'hype' },
+    { id: 'bgm_endless', name: '天台无尽守夜', tag: '无尽模式', category: 'chill' },
+    { id: 'bgm_showcase_3d', name: '3D 赏析轻爵士', tag: '赏析台', category: 'chill' },
+    { id: 'bgm_hotpot_lava', name: '沸腾火锅国潮曲', tag: '火锅/暴走', category: 'fun' }
+  ];
+
+  function getBgmDisplayName(trackId) {
+    for (var bi = 0; bi < BGM_CATALOG.length; bi++) {
+      if (BGM_CATALOG[bi].id === trackId) return BGM_CATALOG[bi].name;
+    }
+    return '深夜厨房序曲';
+  }
 
   var CHEF_TIPS = [
     '优先把汉堡队长合到2级，输出直接翻倍！',
@@ -1827,17 +2071,17 @@
     { id: 'rg_crit_boss', category: 'crit', archetype: 'crit', name: '大厨特训', desc: '对精英与首领伤害 +25%，暴击率 +8%', rarity: 'legendary', isAttackBuff: true, effect: { bossDmgBonus: 0.25, critChanceBonus: 0.08 } },
     { id: 'rg_eco_discount', category: 'economy', archetype: 'swarm', name: '批发进货', desc: '召唤价格降低 20%，击退金币 +30%', rarity: 'rare', isAttackBuff: false, effect: { summonDiscount: 0.2, goldGainBonus: 0.3 } },
     { id: 'rg_eco_merge', category: 'economy', archetype: 'swarm', name: '合家欢返利', desc: '每次合成返还 20 金币，立即 +80 金币', rarity: 'epic', isAttackBuff: false, effect: { mergeRefund: 20, instantGold: 80 } },
-    { id: 'rg_gen_atk', category: 'general', archetype: 'flame', name: '加量不加价', desc: '全队攻击力 +20%', rarity: 'common', isAttackBuff: true, effect: { teamAtkBonus: 0.2 } },
-    { id: 'rg_gen_aspd', category: 'general', archetype: 'crit', name: '极速出餐', desc: '全队攻击速度 +15%', rarity: 'common', isAttackBuff: true, effect: { teamAspdBonus: 0.15 } },
-    { id: 'rg_gen_spatula', category: 'general', archetype: 'swarm', name: '铁锅神手', desc: '大厨锅铲冷却 -30%，并立即刷新冷却', rarity: 'rare', isAttackBuff: false, effect: { spatulaCdReduce: 0.3, resetSpatula: true } },
-    { id: 'rg_gen_upgrade', category: 'general', archetype: 'crit', name: '主厨特调', desc: '随机 1 名场上美食免费升 1 级（最高5级）', rarity: 'legendary', isAttackBuff: false, effect: { freeUpgradeOne: true } },
+    { id: 'rg_gen_atk', category: 'general', archetype: 'flame', name: '加量不加价', desc: '全队攻击力 +20%', rarity: 'common', isAttackBuff: true, iconKey: 'icon_talent_atk', effect: { teamAtkBonus: 0.2 } },
+    { id: 'rg_gen_aspd', category: 'general', archetype: 'crit', name: '极速出餐', desc: '全队攻击速度 +15%', rarity: 'common', isAttackBuff: true, iconKey: 'icon_cat_crit', effect: { teamAspdBonus: 0.15 } },
+    { id: 'rg_gen_spatula', category: 'general', archetype: 'swarm', name: '铁锅神手', desc: '大厨锅铲冷却 -30%，并立即刷新冷却', rarity: 'rare', isAttackBuff: false, iconKey: 'icon_talent_slot', effect: { spatulaCdReduce: 0.3, resetSpatula: true } },
+    { id: 'rg_gen_upgrade', category: 'general', archetype: 'crit', name: '主厨特调', desc: '随机 1 名场上美食免费升 1 级（最高5级）', rarity: 'legendary', isAttackBuff: false, iconKey: 'icon_dps_crown', effect: { freeUpgradeOne: true } },
     { id: 'rg_chili_wide', category: 'spicy', archetype: 'flame', name: '烈焰加宽', desc: '辣椒火焰柱宽度 +50%，喷火时间 +1.5秒', rarity: 'epic', isAttackBuff: true, requiresFood: 'food_05', effect: { flameWidthBonus: 0.5, flameDurBonus: 1.5 } },
-    { id: 'rg_baozi_extra', category: 'general', archetype: 'swarm', name: '蒸笼加倍', desc: '包子肉盾每次多召唤 +1 个小笼包小弟', rarity: 'rare', isAttackBuff: false, requiresFood: 'food_04', effect: { extraMinions: 1 } },
+    { id: 'rg_baozi_extra', category: 'general', archetype: 'swarm', name: '蒸笼加倍', desc: '包子肉盾每次多召唤 +1 个小笼包小弟', rarity: 'rare', isAttackBuff: false, requiresFood: 'food_04', iconKey: 'icon_reward_ingredients', effect: { extraMinions: 1 } },
     { id: 'rg_milktea_laser', category: 'freeze', archetype: 'frost', name: '高压奶茶光束', desc: '奶茶法师发射贯穿全列粗壮激光，伤害 +30%', rarity: 'epic', isAttackBuff: true, requiresFood: 'food_03', effect: { milkteaLaser: true, teamAtkBonus: 0.08 } },
     { id: 'rg_pizza_giant', category: 'crit', archetype: 'crit', name: '巨无霸飞盘', desc: '披萨飞盘体积 +45%，怪群弹跳次数 +3 次', rarity: 'legendary', isAttackBuff: true, requiresFood: 'food_07', effect: { pizzaSizeBonus: 0.45, pizzaBounceBonus: 3 } },
     { id: 'rg_flame_nova', category: 'spicy', archetype: 'flame', name: '烈焰爆燃', desc: '灼烧叠满3层触发范围爆燃伤害', rarity: 'legendary', isAttackBuff: true, requiresBurn: true, effect: { flameNova: true } },
     { id: 'rg_frost_shatter', category: 'freeze', archetype: 'frost', name: '碎冰暴击', desc: '对冰冻目标暴击伤害 +100%', rarity: 'epic', isAttackBuff: true, effect: { frostShatterBonus: 1.0 } },
-    { id: 'rg_swarm_boom', category: 'general', archetype: 'swarm', name: '连环自爆', desc: '小笼包血量移速 +50%，阵亡强力眩晕击退', rarity: 'epic', isAttackBuff: false, requiresFood: 'food_04', effect: { minionBoostPct: 0.5, minionStunBonus: 0.6 } },
+    { id: 'rg_swarm_boom', category: 'general', archetype: 'swarm', name: '连环自爆', desc: '小笼包血量移速 +50%，阵亡强力击退并眩晕', rarity: 'epic', isAttackBuff: false, requiresFood: 'food_04', iconKey: 'icon_cat_spicy', effect: { minionBoostPct: 0.5, minionStunBonus: 0.6 } },
     { id: 'rg_crit_execute', category: 'crit', archetype: 'crit', name: '处决一击', desc: '暴击附带目标已损生命 6% 额外伤害', rarity: 'legendary', isAttackBuff: true, effect: { critExecutePct: 0.06 } }
   ];
 
@@ -1865,11 +2109,11 @@
   };
 
   var FOOD_SKIN_THEMES = [
-    { id: 'default', name: '招牌原味', shortDesc: '招牌原味\n标准属性', desc: '基础标准属性', fxDesc: '原生子弹与音效', aspdBonus: 0, atkBonus: 0, critBonus: 0, critDmgBonus: 0, adCost: 0, shardCost: 0, iapPrice: 0, auraKey: null, sfxKey: null, trailColor: null, color: '#F59E0B' },
-    { id: 'neon', name: '霓虹夜市', shortDesc: '攻速+12%\n感电连击', desc: '攻速+12%，命中感电连击', fxDesc: '霓虹光环 + 电音弹道', aspdBonus: 0.12, chainShockPct: 0.25, adCost: 3, shardCost: 5, iapPrice: 6, auraKey: 'vfx_skin_aura_neon', sfxKey: 'sfx_skin_neon', trailColor: '#22D3EE', color: '#A855F7' },
-    { id: 'frost', name: '极寒霜糖', shortDesc: '攻击+10%\n命中减速', desc: '攻击+10%，命中15%减速1.5s', fxDesc: '冰晶光环 + 霜晶音效', atkBonus: 0.10, slowPct: 0.15, slowDur: 1.5, adCost: 5, shardCost: 8, iapPrice: 12, auraKey: 'vfx_skin_aura_frost', sfxKey: 'sfx_skin_frost', trailColor: '#38BDF8', color: '#0EA5E9' },
-    { id: 'dragon', name: '国潮祥龙', shortDesc: '暴击+10%\n暴伤+25%', desc: '暴击率+10%，暴击伤害+25%', fxDesc: '金红龙焰 + 祥龙锣鼓', critBonus: 0.10, critDmgBonus: 0.25, adCost: 8, shardCost: 12, iapPrice: 18, auraKey: 'vfx_skin_aura_dragon', sfxKey: 'sfx_skin_dragon', trailColor: '#F97316', color: '#EF4444' },
-    { id: 'galaxy', name: '星河厨神', shortDesc: '攻击+18%\n星河爆裂', desc: '攻击+18%，每5击星河爆裂+锅气', fxDesc: '七彩星尘 + 星河竖琴', atkBonus: 0.18, galaxyBurstEvery: 5, galaxyWokHei: 3, adCost: 12, shardCost: 20, iapPrice: 30, auraKey: 'vfx_skin_aura_galaxy', sfxKey: 'sfx_skin_galaxy', trailColor: '#E879F9', color: '#6366F1' }
+    { id: 'default', name: '招牌原味', shortDesc: '招牌原味\n标准属性', desc: '基础标准属性', fxDesc: '原生子弹与音效', aspdBonus: 0, atkBonus: 0, critBonus: 0, critDmgBonus: 0, adCost: 0, shardCost: 0, iapPrice: 0, auraKey: null, accKey: null, tintColor: null, sfxKey: null, trailColor: null, color: '#F59E0B' },
+    { id: 'neon', name: '霓虹夜市', shortDesc: '攻速+12%\n感电连击', desc: '攻速+12%，命中感电连击', fxDesc: '霓虹配饰 + 霓虹光环 + 电音弹道', aspdBonus: 0.12, chainShockPct: 0.25, adCost: 3, shardCost: 5, iapPrice: 6, auraKey: 'vfx_skin_aura_neon', accKey: 'acc_food_neon', tintColor: '#A855F7', sfxKey: 'sfx_skin_neon', trailColor: '#22D3EE', color: '#A855F7' },
+    { id: 'frost', name: '极寒霜糖', shortDesc: '攻击+10%\n命中减速', desc: '攻击+10%，命中15%减速1.5s', fxDesc: '冰霜配饰 + 冰晶光环 + 霜晶音效', atkBonus: 0.10, slowPct: 0.15, slowDur: 1.5, adCost: 5, shardCost: 8, iapPrice: 12, auraKey: 'vfx_skin_aura_frost', accKey: 'acc_food_frost', tintColor: '#38BDF8', sfxKey: 'sfx_skin_frost', trailColor: '#38BDF8', color: '#0EA5E9' },
+    { id: 'dragon', name: '国潮祥龙', shortDesc: '暴击+10%\n暴伤+25%', desc: '暴击率+10%，暴击伤害+25%', fxDesc: '祥龙配饰+金红龙焰+祥龙锣鼓', critBonus: 0.10, critDmgBonus: 0.25, adCost: 8, shardCost: 12, iapPrice: 18, auraKey: 'vfx_skin_aura_dragon', accKey: 'acc_food_dragon', tintColor: '#EF4444', sfxKey: 'sfx_skin_dragon', trailColor: '#F97316', color: '#EF4444' },
+    { id: 'galaxy', name: '星河厨神', shortDesc: '攻击+18%\n星河爆裂', desc: '攻击+18%，每5击星河爆裂+锅气', fxDesc: '星河配饰 + 七彩星尘 + 星河竖琴', atkBonus: 0.18, galaxyBurstEvery: 5, galaxyWokHei: 3, adCost: 12, shardCost: 20, iapPrice: 30, auraKey: 'vfx_skin_aura_galaxy', accKey: 'acc_food_galaxy', tintColor: '#818CF8', sfxKey: 'sfx_skin_galaxy', trailColor: '#E879F9', color: '#6366F1' }
   ];
   var FOOD_SKIN_THEME_MAP = {};
   for (var fsi = 0; fsi < FOOD_SKIN_THEMES.length; fsi++) {
@@ -1891,28 +2135,28 @@
   var CULINARY_ROLES = [
     {
       id: 'staple_tank', name: '顶饱主食', tag: '卡位肉盾', badgeKey: 'badge_role_staple', color: '#F59E0B',
-      rangeText: '近战前排 (195~240)', positionTip: '前排贴路弯道盘',
+      rangeText: '近战前排 · 贴路卡位', positionTip: '前排贴路弯道盘',
       passiveName: '饱腹拦截', passiveShort: '贴路召唤血+25% 冷却-15%',
       passiveDesc: '布阵贴近路线时，召唤的小笼包/虾兵血量+25%、技能冷却-15%',
       members: ['food_04', 'food_13']
     },
     {
       id: 'wok_melee', name: '爆炒猛火', tag: '近战爆发', badgeKey: 'badge_role_wok', color: '#EF4444',
-      rangeText: '近中爆发 (235~295)', positionTip: '中前排火力弯道',
+      rangeText: '近中爆发 · 贴脸猛攻', positionTip: '中前排火力弯道',
       passiveName: '锅气余温', passiveShort: '贴脸攒锅气+35% 暴击+8%',
-      passiveDesc: '攻击<=185px贴脸敌人时，额外攒+35%锅气且贴脸暴击+8%',
+      passiveDesc: '攻击贴脸范围敌人时，额外攒+35%锅气且贴脸暴击+8%',
       members: ['food_01', 'food_05', 'food_08', 'food_16']
     },
     {
       id: 'crispy_ranged', name: '脆爽狙击', tag: '超远输出', badgeKey: 'badge_role_crispy', color: '#38BDF8',
-      rangeText: '超远后排 (330~440)', positionTip: '后排安全输出盘',
-      passiveName: '香飘十里', passiveShort: '远距>=220px伤害+18%',
-      passiveDesc: '命中>=220px远端敌人伤害+18%，擅长对空点杀与远程收割',
+      rangeText: '超远射程 · 后排狙击', positionTip: '后排安全输出盘',
+      passiveName: '香飘十里', passiveShort: '超远射程伤害+18%',
+      passiveDesc: '命中超远射程敌人伤害+18%，擅长对空点杀与远程收割',
       members: ['food_02', 'food_07', 'food_09', 'food_10', 'food_12', 'food_14', 'food_15', 'food_18']
     },
     {
       id: 'flavor_support', name: '解腻特调', tag: '调味光环', badgeKey: 'badge_role_flavor', color: '#10B981',
-      rangeText: '中程控场 (285~335)', positionTip: '十字中心/中路控场',
+      rangeText: '中程控场 · 团队增益', positionTip: '十字中心/中路控场',
       passiveName: '秘制入味', passiveShort: '减速冰冻易伤时长+15%',
       passiveDesc: '施加的减速/冰冻/易伤持续+15%；蛋糕公主放十字中心增益4邻格',
       members: ['food_03', 'food_06', 'food_11', 'food_17']
@@ -1937,8 +2181,58 @@
     { icon: '🎂', title: '蛋糕公主十字站位', desc: '把蛋糕公主放在十字中心格，上下左右4个邻格伙伴同时获得攻速与攻击加成！' }
   ];
 
+  var COLLECTOR_SKIN_IDS = {
+    food_01: true,
+    food_02: true,
+    food_03: true,
+    food_04: true,
+    food_05: true,
+    food_06: true,
+    food_07: true,
+    food_08: true,
+    rat: true,
+    elite_rat: true
+  };
+
+  function getSkinTierInfo(kind, id) {
+    if (COLLECTOR_SKIN_IDS[id]) {
+      return {
+        tier: 'collector',
+        badge: '👑 典藏重绘皮肤',
+        color: '#F59E0B',
+        desc: '全立绘独立重绘 + 专属特效音效'
+      };
+    }
+    return {
+      tier: 'fun',
+      badge: '🎩 多部件装扮',
+      color: '#38BDF8',
+      desc: kind === 'enemy' ? '专属主题头饰 + 主题染色与赏金音效' : '多部件配饰装扮 + 主题染色与专属音效'
+    };
+  }
+
+  var GACHA_CONFIG = {
+    singleCoinCost: 150,
+    multiCoinCost: 680,
+    multiCount: 5,
+    pityLimit: 5,
+    dailyFreeLimit: 1,
+    dailyAdLimit: 5,
+    duplicateSkinShards: 10,
+    rates: [
+      { id: 'skin', label: '完整未拥有皮肤', pct: 16, capsule: 'gold' },
+      { id: 'shards', label: '皮肤碎片礼盒(+3~6)', pct: 44, capsule: 'purple' },
+      { id: 'growth', label: '厨神育成包(+4食材+80币)', pct: 25, capsule: 'purple' },
+      { id: 'ticket', label: '战备券包(+1召唤券+1试穿券)', pct: 15, capsule: 'purple' }
+    ]
+  };
+
   return {
+    APP_VERSION: APP_VERSION,
+    GACHA_CONFIG: GACHA_CONFIG,
     CANVAS: CANVAS,
+    COLLECTOR_SKIN_IDS: COLLECTOR_SKIN_IDS,
+    getSkinTierInfo: getSkinTierInfo,
     GRID: GRID,
     LAYOUT: LAYOUT,
     MonetizationConfig: MonetizationConfig,
@@ -1954,6 +2248,10 @@
     GUIDE_LINEUPS: GUIDE_LINEUPS,
     GUIDE_TIPS: GUIDE_TIPS,
     CHAPTER_TERRAIN: CHAPTER_TERRAIN,
+    CHAPTER_STAGE_VISUALS: CHAPTER_STAGE_VISUALS,
+    HOME_BG_THEMES: HOME_BG_THEMES,
+    RANDOM_CHEF_NAMES: RANDOM_CHEF_NAMES,
+    PRAISE_THEMES: PRAISE_THEMES,
     getLevelTerrainVariant: getLevelTerrainVariant,
     STAR_CHESTS: STAR_CHESTS,
     CHAPTERS: CHAPTERS,
@@ -1971,6 +2269,7 @@
     ENDLESS_AFFIXES: ENDLESS_AFFIXES,
     SIGNIN_REWARDS: SIGNIN_REWARDS,
     BGM_CATALOG: BGM_CATALOG,
+    getBgmDisplayName: getBgmDisplayName,
     CHEF_TIPS: CHEF_TIPS,
     CAT_TIPS: CAT_TIPS,
     IAP_SKUS: IAP_SKUS,

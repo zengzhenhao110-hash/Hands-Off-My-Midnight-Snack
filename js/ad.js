@@ -16,7 +16,7 @@
   var _mockAd = null;
   var _adInstanceCache = {};
   var MAX_DAILY_FALLBACK = 2;
-  var DAILY_SLOTS = { AD_06: true, AD_07: true, AD_08: true, AD_10: true };
+  var DAILY_SLOTS = { AD_06: true, AD_07: true, AD_08: true, AD_10: true, AD_11: true };
   var SESSION_ONCE_SLOTS = { AD_01: true, AD_02: true, AD_04: true, AD_05: true, AD_09: true };
   var STATES = {
     READY: 'READY',
@@ -336,6 +336,13 @@
     return _mockAd;
   }
 
+  function watch(slotId, cb) {
+    return showRewardedAd(slotId, {
+      onReward: function (info) { if (typeof cb === 'function') cb(Object.assign({ ok: true }, info || {})); },
+      onCancel: function (reason) { if (typeof cb === 'function') cb({ ok: false, reason: reason }); }
+    });
+  }
+
   var _processedOrders = {};
 
   var IAPService = {
@@ -394,6 +401,7 @@
     canWatch: canWatch,
     trackOpportunity: trackOpportunity,
     showRewardedAd: showRewardedAd,
+    watch: watch,
     updateMockAd: updateMockAd,
     cancelMockAd: cancelMockAd,
     getMockAdState: getMockAdState,

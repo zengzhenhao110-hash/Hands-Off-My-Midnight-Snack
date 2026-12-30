@@ -122,14 +122,14 @@ function createMockCtx() {
   var t4 = Config.getLevelTerrainVariant(4, 'campaign', 0);
   var t5 = Config.getLevelTerrainVariant(5, 'campaign', 0);
   var t11 = Config.getLevelTerrainVariant(11, 'campaign', 0);
-  var t12 = Config.getLevelTerrainVariant(12, 'campaign', 0);
+  var t13 = Config.getLevelTerrainVariant(13, 'campaign', 0);
   assert(
-    t1.bgKey === 'ch1_fridge' && t2.bgKey === 'ch1_fridge_freezer' &&
+    t1.bgKey === 'ch1_fridge' && t3.bgKey === 'ch1_fridge_freezer' &&
     t1.name !== t2.name && t2.name !== t3.name && t3.name !== t4.name && t4.name !== t5.name &&
     t2.specialTiles.some(function (st) { return st.type === 'tile_frost_pad'; }) &&
     t4.specialTiles.some(function (st) { return st.type === 'tile_spice_pad'; }) &&
-    t11.bgKey === 'ch2_stove' && t12.bgKey === 'ch2_stove_prep',
-    'Ch1 Lv1-5 & Ch2 Lv11-12 have distinct bgKey, route topology, obstacles, and special tiles'
+    t11.bgKey === 'ch2_stove' && t13.bgKey === 'ch2_stove_prep',
+    'Ch1 Lv1-5 & Ch2 Lv11-13 have distinct bgKey, route topology, obstacles, and special tiles'
   );
 })();
 
