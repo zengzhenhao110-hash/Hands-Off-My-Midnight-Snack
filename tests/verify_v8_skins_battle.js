@@ -161,12 +161,12 @@ function createMockCtx() {
       var sl = t.slots[s];
       var rect = EngineMod.getCellRect(sl.row, sl.col);
       var cx = rect.x + rect.w * 0.5;
-      if (rect.x < 145 || rect.x + rect.w > 605 || cx < 145 || cx > 605) {
+      if (rect.x < 75 || rect.x + rect.w > 675 || cx < 75 || cx > 675) {
         outOfBounds.push('ch' + ch + ':(' + sl.row + ',' + sl.col + ')');
       }
     }
   }
-  assert(outOfBounds.length === 0, 'All 8 chapters board slots strictly inside [145, 605] (' + outOfBounds.join(',') + ')');
+  assert(outOfBounds.length === 0, 'All 8 chapters board slots strictly inside [75, 675] (' + outOfBounds.join(',') + ')');
 
   var eng1 = new EngineMod.BattleEngine(1, { mode: 'campaign' });
   assert(eng1.breakableProps.length === 0, 'Level 1 tutorial keeps clean board with 0 breakable eggs');

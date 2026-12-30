@@ -216,7 +216,7 @@ function splitDualSubpackages(outDir) {
   });
 
   var expAudio = [
-    'bgm_battle.mp3', 'bgm_boss.mp3', 'bgm_ch1_fridge.mp3', 'bgm_ch2_stove.mp3', 'bgm_ch3_table.mp3',
+    'bgm_home.mp3', 'bgm_battle.mp3', 'bgm_boss.mp3', 'bgm_ch1_fridge.mp3', 'bgm_ch2_stove.mp3', 'bgm_ch3_table.mp3',
     'bgm_ch4_night.mp3', 'bgm_ch5_izakaya.mp3', 'bgm_ch6_bbq.mp3', 'bgm_ch7_market.mp3', 'bgm_ch8_hotpot.mp3', 'bgm_endless.mp3',
     'bgm_showcase_3d.mp3', 'bgm_hotpot_lava.mp3',
     'bgm_hype_wok_rock.mp3', 'bgm_hype_arcade_rush.mp3', 'bgm_hype_guochao_drum.mp3',

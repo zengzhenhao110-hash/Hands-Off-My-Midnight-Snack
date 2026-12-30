@@ -420,6 +420,11 @@
     var offsetX = (winW - logicalW * scale) * 0.5;
     var offsetY = (winH - logicalH * scale) * 0.5;
 
+    var screenLeftX = -offsetX / scale;
+    var screenTopY = -offsetY / scale;
+    var screenRightX = (winW - offsetX) / scale;
+    var screenBottomY = (winH - offsetY) / scale;
+
     var safeTopCss = (sys && sys.safeArea && typeof sys.safeArea.top === 'number')
       ? sys.safeArea.top
       : ((sys && typeof sys.statusBarHeight === 'number') ? sys.statusBarHeight : 0);
@@ -429,11 +434,15 @@
 
     var top = Math.min(90, Math.max(0, Math.round((safeTopCss - offsetY) / scale)));
     var bottom = Math.min(64, Math.max(0, Math.round((safeBottomCss - offsetY) / scale)));
+    var safeTopY = Math.round(screenTopY + safeTopCss / scale);
+    var safeBottomY = Math.round(screenBottomY - safeBottomCss / scale);
 
     if (menu && menu.width > 0) {
       var capLeft = Math.min(logicalW, Math.max(400, Math.round((menu.left - offsetX) / scale)));
       var capBottom = Math.max(0, Math.round((menu.bottom - offsetY) / scale));
       var capTop = Math.max(top, Math.round((menu.top - offsetY) / scale));
+      var capLeftX = Math.min(logicalW, Math.max(400, Math.round(screenLeftX + menu.left / scale)));
+      var capBottomY = Math.round(screenTopY + menu.bottom / scale) + 10;
       return {
         top: top,
         bottom: bottom,
@@ -442,10 +451,20 @@
         capsuleTop: capTop,
         capsuleWidth: Math.round(menu.width / scale),
         capsuleHeight: Math.round(menu.height / scale),
+        screenLeftX: screenLeftX,
+        screenTopY: screenTopY,
+        screenRightX: screenRightX,
+        screenBottomY: screenBottomY,
+        safeTopY: safeTopY,
+        safeBottomY: safeBottomY,
+        capsuleLeftX: capLeftX,
+        capsuleBottomY: capBottomY,
+        hasCapsule: true,
         simulated: Boolean(isSim)
       };
     }
 
+    var fallbackCapBottomY = Math.round(safeTopY + 68);
     return {
       top: Math.max(top, 20),
       bottom: bottom,
@@ -453,6 +472,15 @@
       capsuleBottom: Math.max(112, top + 68),
       capsuleWidth: 174,
       capsuleHeight: 60,
+      screenLeftX: screenLeftX,
+      screenTopY: screenTopY,
+      screenRightX: screenRightX,
+      screenBottomY: screenBottomY,
+      safeTopY: safeTopY,
+      safeBottomY: safeBottomY,
+      capsuleLeftX: 540,
+      capsuleBottomY: fallbackCapBottomY,
+      hasCapsule: Boolean(isSim),
       simulated: Boolean(isSim)
     };
   }
@@ -461,6 +489,7 @@
     if (_simulatedDevice) {
       return computeDeviceSafeInsets(_simulatedDevice, _simulatedDevice.menuRect || null, true);
     }
+    var vp = getViewportMetrics();
     var api = getMiniGameApi();
     if (api) {
       try {
@@ -475,6 +504,15 @@
         capsuleBottom: 112,
         capsuleWidth: 174,
         capsuleHeight: 60,
+        screenLeftX: vp.viewLeft,
+        screenTopY: vp.viewTop,
+        screenRightX: vp.viewRight,
+        screenBottomY: vp.viewBottom,
+        safeTopY: Math.round(Math.max(vp.viewTop, 44)),
+        safeBottomY: Math.round(vp.viewBottom),
+        capsuleLeftX: 540,
+        capsuleBottomY: 112,
+        hasCapsule: true,
         simulated: false
       };
     }
@@ -486,6 +524,15 @@
         capsuleBottom: 112,
         capsuleWidth: 174,
         capsuleHeight: 60,
+        screenLeftX: vp.viewLeft,
+        screenTopY: vp.viewTop,
+        screenRightX: vp.viewRight,
+        screenBottomY: vp.viewBottom,
+        safeTopY: 44,
+        safeBottomY: Math.round(vp.viewBottom),
+        capsuleLeftX: 550,
+        capsuleBottomY: 112,
+        hasCapsule: true,
         simulated: true
       };
     }
@@ -496,6 +543,15 @@
       capsuleBottom: 0,
       capsuleWidth: 0,
       capsuleHeight: 0,
+      screenLeftX: vp.viewLeft,
+      screenTopY: vp.viewTop,
+      screenRightX: vp.viewRight,
+      screenBottomY: vp.viewBottom,
+      safeTopY: Math.round(vp.viewTop),
+      safeBottomY: Math.round(vp.viewBottom),
+      capsuleLeftX: 750,
+      capsuleBottomY: 0,
+      hasCapsule: false,
       simulated: false
     };
   }

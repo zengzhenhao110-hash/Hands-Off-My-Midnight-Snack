@@ -781,6 +781,100 @@
     }
   }
 
+  function playSynergyBoom() {
+    unlock();
+    if (!playMp3Sfx('sfx_synergy_boom', { gain: 0.78, minGap: 140 })) {
+      playTone(392, 0.14, 'triangle', 0.14, 587);
+      playTone(587, 0.20, 'sine', 0.14, 784, 0.08);
+    }
+  }
+
+  function playComboTier() {
+    unlock();
+    if (!playMp3Sfx('sfx_combo_tier', { gain: 0.75, minGap: 180 })) {
+      playTone(523, 0.10, 'triangle', 0.12, 784);
+      playTone(784, 0.16, 'sine', 0.13, 1046, 0.06);
+    }
+  }
+
+  function playOilSplash() {
+    unlock();
+    if (!playMp3Sfx('sfx_oil_splash', { gain: 0.56, minGap: 180 })) {
+      playTone(180, 0.12, 'sawtooth', 0.08, 95);
+    }
+  }
+
+  function playPortalWarp() {
+    unlock();
+    if (!playMp3Sfx('sfx_portal_warp', { gain: 0.68, minGap: 150 })) {
+      playTone(320, 0.18, 'sine', 0.11, 880);
+      playTone(640, 0.14, 'triangle', 0.08, 220, 0.06);
+    }
+  }
+
+  function playFrogBoing() {
+    unlock();
+    if (!playMp3Sfx('sfx_frog_boing', { gain: 0.52, minGap: 240 })) {
+      playTone(210, 0.12, 'sine', 0.10, 420);
+    }
+  }
+
+  var HOME_THEME_BGM_MAP = {
+    home_snow_oden: 'bgm_home',
+    home_night_market: 'bgm_ch7_market',
+    home_sakura_izakaya: 'bgm_ch5_izakaya',
+    home_hotpot_hall: 'bgm_ch8_hotpot',
+    home_bbq_roof: 'bgm_ch6_bbq',
+    home_fridge_lab: 'bgm_ch1_fridge'
+  };
+  var _fadeTimer = null;
+
+  function clearFadeTimer() {
+    if (_fadeTimer) {
+      try { clearInterval(_fadeTimer); } catch (e) {}
+      _fadeTimer = null;
+    }
+  }
+
+  function fadeSwitchSimplePlayer(player, nextSrc, rate, targetVol, onDone) {
+    clearFadeTimer();
+    var step = 0;
+    var steps = 6;
+    var startVol = (typeof player.volume === 'number') ? player.volume : targetVol;
+    if (typeof setInterval !== 'function') {
+      try {
+        player.src = nextSrc;
+        if (typeof player.playbackRate === 'number') player.playbackRate = rate;
+        player.volume = targetVol;
+        var p0 = player.play();
+        if (p0 && typeof p0.catch === 'function') p0.catch(function () {});
+      } catch (e0) {}
+      if (onDone) onDone();
+      return;
+    }
+    _fadeTimer = setInterval(function () {
+      step++;
+      try {
+        if (step <= 3) {
+          player.volume = Math.max(0.01, startVol * (1 - step / 3));
+        } else if (step === 4) {
+          player.src = nextSrc;
+          if (typeof player.playbackRate === 'number') player.playbackRate = rate;
+          player.volume = targetVol * 0.25;
+          var pr = player.play();
+          if (pr && typeof pr.catch === 'function') pr.catch(function () {});
+        } else {
+          player.volume = Math.min(targetVol, targetVol * ((step - 3) / 3));
+        }
+      } catch (ef) {}
+      if (step >= steps) {
+        clearFadeTimer();
+        try { player.volume = targetVol; } catch (ef2) {}
+        if (onDone) onDone();
+      }
+    }, 50);
+  }
+
   function cycleNextBgm(category) {
     unlock();
     var catalog = (NS.Config && NS.Config.BGM_CATALOG) || [];
@@ -817,7 +911,8 @@
   };
 
   function getTargetBgmTrack() {
-    var userTrack = (NS.Storage && NS.Storage.get().settings && NS.Storage.get().settings.bgmTrack) || 'auto';
+    var settings = (NS.Storage && NS.Storage.get().settings) || {};
+    var userTrack = settings.bgmTrack || 'auto';
     if (userTrack && userTrack !== 'auto' && ALL_TRACKS.indexOf(userTrack) !== -1) {
       return userTrack;
     }
@@ -829,17 +924,34 @@
       return CHAPTER_BGM_MAP[_bgmChapter] || 'bgm_battle';
     }
     if (_bgmMode === 'home') {
+      var homeTheme = settings.homeBgTheme || 'auto';
+      if (homeTheme && homeTheme !== 'auto' && HOME_THEME_BGM_MAP[homeTheme]) {
+        return HOME_THEME_BGM_MAP[homeTheme];
+      }
+      if (_bgmChapter === 1) return 'bgm_home';
       return CHAPTER_BGM_MAP[_bgmChapter] || 'bgm_home';
     }
     return 'bgm_home';
   }
 
-  function stopWebBgmSource() {
-    if (_webBgmSource) {
-      try { _webBgmSource.stop(); } catch (e) {}
-      _webBgmSource = null;
-    }
+  function stopWebBgmSource(fadeSec) {
+    var oldSrc = _webBgmSource;
+    var oldGain = _webBgmGain;
+    _webBgmSource = null;
+    _webBgmGain = null;
     _webBgmTrack = '';
+    if (!oldSrc) return;
+    if (fadeSec && fadeSec > 0 && oldGain && _ctx && oldGain.gain && typeof oldGain.gain.exponentialRampToValueAtTime === 'function') {
+      try {
+        var now = _ctx.currentTime;
+        oldGain.gain.cancelScheduledValues(now);
+        oldGain.gain.setValueAtTime(Math.max(0.0001, oldGain.gain.value || 0.32), now);
+        oldGain.gain.exponentialRampToValueAtTime(0.0001, now + fadeSec);
+        oldSrc.stop(now + fadeSec + 0.02);
+        return;
+      } catch (eFade) {}
+    }
+    try { oldSrc.stop(); } catch (e) {}
   }
 
   function setBgmMode(mode, chapterId) {
@@ -894,11 +1006,20 @@
           _miniBgm.volume = 0.35;
         }
         if (_miniBgmTrack !== trackName) {
+          var hadTrack = Boolean(_miniBgmTrack);
           _miniBgmTrack = trackName;
-          _miniBgm.src = getTrackSrc(trackName);
+          if (hadTrack) {
+            fadeSwitchSimplePlayer(_miniBgm, getTrackSrc(trackName), rate, 0.35);
+          } else {
+            _miniBgm.src = getTrackSrc(trackName);
+            if (typeof _miniBgm.playbackRate === 'number') _miniBgm.playbackRate = rate;
+            _miniBgm.volume = 0.35;
+            _miniBgm.play();
+          }
+        } else {
+          if (typeof _miniBgm.playbackRate === 'number') _miniBgm.playbackRate = rate;
+          _miniBgm.play();
         }
-        if (typeof _miniBgm.playbackRate === 'number') _miniBgm.playbackRate = rate;
-        _miniBgm.play();
       } catch (e) {}
       return;
     }
@@ -911,12 +1032,22 @@
           _fileBgm.volume = 0.35;
         }
         if (_fileBgmTrack !== trackName) {
+          var hadFb = Boolean(_fileBgmTrack);
           _fileBgmTrack = trackName;
-          _fileBgm.src = getTrackSrc(trackName);
+          if (hadFb) {
+            fadeSwitchSimplePlayer(_fileBgm, getTrackSrc(trackName), rate, 0.35);
+          } else {
+            _fileBgm.src = getTrackSrc(trackName);
+            if (typeof _fileBgm.playbackRate === 'number') _fileBgm.playbackRate = rate;
+            _fileBgm.volume = 0.35;
+            var fbPlay = _fileBgm.play();
+            if (fbPlay && typeof fbPlay.catch === 'function') fbPlay.catch(function () {});
+          }
+        } else {
+          if (typeof _fileBgm.playbackRate === 'number') _fileBgm.playbackRate = rate;
+          var fbPlay2 = _fileBgm.play();
+          if (fbPlay2 && typeof fbPlay2.catch === 'function') fbPlay2.catch(function () {});
         }
-        if (typeof _fileBgm.playbackRate === 'number') _fileBgm.playbackRate = rate;
-        var fbPlay = _fileBgm.play();
-        if (fbPlay && typeof fbPlay.catch === 'function') fbPlay.catch(function () {});
         return;
       } catch (eFb) {}
     }
@@ -929,14 +1060,21 @@
         _webBgmSource.playbackRate.value = rate;
         return;
       }
-      stopWebBgmSource();
+      var hasPrev = Boolean(_webBgmSource);
+      stopWebBgmSource(hasPrev ? 0.30 : 0);
       try {
         var src = ctx.createBufferSource();
         var gain = ctx.createGain();
         src.buffer = buf;
         src.loop = true;
         src.playbackRate.value = rate;
-        gain.gain.value = 0.32;
+        if (hasPrev && gain.gain && typeof gain.gain.exponentialRampToValueAtTime === 'function') {
+          var nowIn = ctx.currentTime;
+          gain.gain.setValueAtTime(0.0001, nowIn);
+          gain.gain.exponentialRampToValueAtTime(0.32, nowIn + 0.30);
+        } else {
+          gain.gain.value = 0.32;
+        }
         src.connect(gain);
         gain.connect(ctx.destination);
         src.start(0);
@@ -968,11 +1106,12 @@
   }
 
   function stopBgm() {
+    clearFadeTimer();
     if (_bgmTimer) {
       clearInterval(_bgmTimer);
       _bgmTimer = null;
     }
-    stopWebBgmSource();
+    stopWebBgmSource(0);
     if (_miniBgm && typeof _miniBgm.pause === 'function') {
       try { _miniBgm.pause(); } catch (e) {}
     }
@@ -1003,6 +1142,11 @@
     playEnemySkinSfx: playEnemySkinSfx,
     playSkinEquip: playSkinEquip,
     playPropBreak: playPropBreak,
+    playSynergyBoom: playSynergyBoom,
+    playComboTier: playComboTier,
+    playOilSplash: playOilSplash,
+    playPortalWarp: playPortalWarp,
+    playFrogBoing: playFrogBoing,
     getTrackList: function () { return ALL_TRACKS.slice(); },
     playCrit: playCrit,
     playCoin: playCoin,

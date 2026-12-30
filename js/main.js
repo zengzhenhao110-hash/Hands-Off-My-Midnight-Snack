@@ -649,6 +649,11 @@
         debrisShatter: function () { if (Audio.playDebrisShatter) Audio.playDebrisShatter(); },
         slowmoKo: function () { if (Audio.playSlowmoKo) Audio.playSlowmoKo(); Platform.vibrateShort('heavy'); },
         enemySkinSfx: function (skinId) { if (Audio.playEnemySkinSfx) Audio.playEnemySkinSfx(skinId); },
+        synergyBoom: function () { if (Audio.playSynergyBoom) Audio.playSynergyBoom(); },
+        comboTier: function () { if (Audio.playComboTier) Audio.playComboTier(); },
+        oilSplash: function () { if (Audio.playOilSplash) Audio.playOilSplash(); },
+        portalWarp: function () { if (Audio.playPortalWarp) Audio.playPortalWarp(); },
+        frogBoing: function () { if (Audio.playFrogBoing) Audio.playFrogBoing(); },
         roguelikeOpen: function () {
           if (Audio.playCardElement) Audio.playCardElement();
           else if (Audio.playCardFlip) Audio.playCardFlip();
@@ -929,23 +934,35 @@
     });
   };
 
+  NightSnackApp.prototype._getBattleWorldOffsetY = function () {
+    if (this.screen !== 'BATTLE' || !this.renderer || typeof this.renderer.getBattleLayout !== 'function') return 0;
+    var vp = (Platform && Platform.getViewportMetrics)
+      ? Platform.getViewportMetrics()
+      : { viewLeft: 0, viewTop: 0, viewRight: Config.CANVAS.WIDTH, viewBottom: Config.CANVAS.HEIGHT, viewW: Config.CANVAS.WIDTH, viewH: Config.CANVAS.HEIGHT };
+    var insets = (Platform && Platform.getSafeInsets) ? Platform.getSafeInsets() : {};
+    var layout = this.renderer.getBattleLayout(vp, insets);
+    return (layout && typeof layout.battleOffsetY === 'number') ? layout.battleOffsetY : 0;
+  };
+
   NightSnackApp.prototype._findCellAt = function (x, y) {
     if (!this.engine) return -1;
+    var wy = y - this._getBattleWorldOffsetY();
     for (var i = 0; i < this.engine.cells.length; i++) {
       var c = this.engine.cells[i];
       var r = EngineMod.getCellRect(c.row, c.col);
-      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return i;
+      if (x >= r.x && x <= r.x + r.w && wy >= r.y && wy <= r.y + r.h) return i;
     }
     return -1;
   };
 
   NightSnackApp.prototype._findCellWithMagnet = function (x, y, fromIdx) {
+    var wy = y - this._getBattleWorldOffsetY();
     var exact = this._findCellAt(x, y);
     if (exact >= 0 && this.engine && this.engine.cells[exact] && this.engine.cells[exact].unlocked) {
       var ep = EngineMod.getCellCenter(this.engine.cells[exact].row, this.engine.cells[exact].col);
       return { idx: exact, snapped: false, snapX: ep.x, snapY: ep.y };
     }
-    if (!this.engine) return { idx: -1, snapped: false, snapX: x, snapY: y };
+    if (!this.engine) return { idx: -1, snapped: false, snapX: x, snapY: wy };
     var fromUnit = (fromIdx >= 0 && this.engine.cells[fromIdx]) ? this.engine.cells[fromIdx].unit : null;
     var bestIdx = -1;
     var bestScore = 1e9;
@@ -955,8 +972,8 @@
       if (!c.unlocked) continue;
       var r = EngineMod.getCellRect(c.row, c.col);
       var nearX = Math.max(r.x, Math.min(x, r.x + r.w));
-      var nearY = Math.max(r.y, Math.min(y, r.y + r.h));
-      var edgeDist = Math.hypot(x - nearX, y - nearY);
+      var nearY = Math.max(r.y, Math.min(wy, r.y + r.h));
+      var edgeDist = Math.hypot(x - nearX, wy - nearY);
       if (edgeDist <= 45) {
         var isMergeTarget = Boolean(fromUnit && c.unit && i !== fromIdx && c.unit.id === fromUnit.id && c.unit.level === fromUnit.level && c.unit.level < 5);
         var score = edgeDist - (isMergeTarget ? 28 : 0);
@@ -970,7 +987,7 @@
     if (bestIdx >= 0 && bestPos) {
       return { idx: bestIdx, snapped: bestIdx !== fromIdx, snapX: bestPos.x, snapY: bestPos.y };
     }
-    return { idx: exact, snapped: false, snapX: x, snapY: y };
+    return { idx: exact, snapped: false, snapX: x, snapY: wy };
   };
 
   NightSnackApp.prototype._resetDrag = function () {
@@ -1020,6 +1037,7 @@
     if (!this._hasActiveModal() && this.screen === 'BATTLE' && this.engine && this.engine.phase === 'PLAYING') {
       var cellIdx = this._findCellAt(x, y);
       if (cellIdx >= 0 && this.engine.cells[cellIdx].unit) {
+        var wy = y - this._getBattleWorldOffsetY();
         this.drag.pending = true;
         this.drag.active = false;
         this.drag.fromIdx = cellIdx;
@@ -1027,7 +1045,7 @@
         this.drag.startX = x;
         this.drag.startY = y;
         this.drag.x = x;
-        this.drag.y = y;
+        this.drag.y = wy;
       }
     }
   };
@@ -1047,7 +1065,7 @@
     }
     if (!this.drag.pending && !this.drag.active) return;
     this.drag.x = x;
-    this.drag.y = y;
+    this.drag.y = y - this._getBattleWorldOffsetY();
     if (!this.drag.active && Math.hypot(x - this.drag.startX, y - this.drag.startY) >= 12) {
       this.drag.active = true;
       this.selectedCellIdx = -1;
@@ -1105,7 +1123,7 @@
     if (!hit || hit.id === 'modal_backdrop') {
       if (!this._hasActiveModal() && this.screen === 'BATTLE' && this.engine && this.engine.phase === 'PLAYING') {
         if (this.engine.tapBreakableProp) {
-          var propHit = this.engine.tapBreakableProp(x, y);
+          var propHit = this.engine.tapBreakableProp(x, y - this._getBattleWorldOffsetY());
           if (propHit && propHit.hit) {
             Audio.playButton();
             return;
@@ -1250,6 +1268,7 @@
         if (Storage.cycleHomeBgTheme) {
           var thNext = Storage.cycleHomeBgTheme();
           this.chapterFade = 0.25;
+          if (Audio.setBgmMode) Audio.setBgmMode('home', this.selectedChapter);
           this.showToast('🎨 主页场景：' + thNext.name, '#FACC15', 1.8);
         }
         break;

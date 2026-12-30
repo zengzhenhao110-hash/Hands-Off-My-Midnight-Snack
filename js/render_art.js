@@ -697,10 +697,10 @@
     var ch = chapter || 1;
     var cx = rect.x + rect.w * 0.5;
     var cy = rect.y + rect.h * 0.58;
-    var rx = Math.min(44, rect.w * 0.46);
-    var ry = Math.min(28, rect.h * 0.26);
-    var padW = Math.min(72, rect.w * 0.96);
-    var padH = Math.min(54, rect.h * 0.56);
+    var rx = Math.min(48, rect.w * 0.47);
+    var ry = Math.min(34, rect.h * 0.28);
+    var padW = Math.min(94, rect.w * 0.96);
+    var padH = Math.min(68, rect.h * 0.58);
     var lv = cell.unit ? cell.unit.level : 0;
     var t = time || 0;
 
@@ -743,9 +743,9 @@
       if (cell.buffType) {
         var bLabel = cell.buffType === 'aspd' ? '⚡攻速+25%' : (cell.buffType === 'crit' ? '⚡暴击+20%' : (cell.buffType === 'range' ? '🎯射程+25%' : '🔥伤害+30%'));
         var bBg = cell.buffType === 'aspd' ? '#D97706' : (cell.buffType === 'crit' ? '#7C3AED' : (cell.buffType === 'range' ? '#0284C7' : '#DC2626'));
-        var bTagW = Math.min(72, rect.w - 2);
-        fillRoundRect(ctx, cx - bTagW * 0.5, rect.y + rect.h - 16, bTagW, 18, 7, bBg, OUTLINE, 2);
-        drawStrokedText(ctx, bLabel, cx, rect.y + rect.h - 7, 'bold 11px sans-serif', '#FEF08A', null, 0);
+        var bTagW = Math.min(92, rect.w - 4);
+        fillRoundRect(ctx, cx - bTagW * 0.5, rect.y + rect.h - 20, bTagW, 20, 8, bBg, OUTLINE, 2);
+        drawStrokedText(ctx, bLabel, cx, rect.y + rect.h - 10, 'bold 12px sans-serif', '#FEF08A', null, 0);
       }
       ctx.restore();
       return;
@@ -784,17 +784,30 @@
   function drawChapterBackgroundStatic(ctx, chapter, quality, decor, terrain) {
     var W = Config.CANVAS.WIDTH;
     var H = Config.CANVAS.HEIGHT;
+    var vp = (NS.Platform && NS.Platform.getViewportMetrics)
+      ? NS.Platform.getViewportMetrics()
+      : { viewLeft: 0, viewTop: 0, viewRight: W, viewBottom: H, viewW: W, viewH: H };
     decor = decor || {};
     var chCfg = Config.CHAPTERS[(chapter || 1) - 1] || Config.CHAPTERS[0];
     var bgKey = (terrain && terrain.bgKey) ? terrain.bgKey : chCfg.bgKey;
     var extBg = NS.Assets ? NS.Assets.getImage('bg', bgKey) : null;
     if (extBg) {
-      ctx.fillStyle = '#4A2C1D';
-      ctx.fillRect(0, 0, W, H);
-      ctx.drawImage(extBg, 0, 146, W, 980);
+      drawImageCover(ctx, extBg, vp.viewLeft - 16, vp.viewTop - 16, vp.viewW + 32, vp.viewH + 32);
       if (terrain && terrain.ambientTint) {
         ctx.fillStyle = terrain.ambientTint;
-        ctx.fillRect(0, 146, W, 980);
+        ctx.fillRect(vp.viewLeft - 16, vp.viewTop - 16, vp.viewW + 32, vp.viewH + 32);
+      }
+      // Subtle focus mask: quiet vignette around edges so foreground units & enemies pop
+      ctx.fillStyle = 'rgba(20, 10, 4, 0.14)';
+      ctx.fillRect(vp.viewLeft - 16, vp.viewTop - 16, vp.viewW + 32, vp.viewH + 32);
+      if (typeof ctx.createRadialGradient === 'function') {
+        var focusG = getCachedRadialGradient(ctx, 'battle_focus_' + Math.round(vp.viewH), W * 0.5, H * 0.48, 120, W * 0.5, H * 0.48, Math.max(W, vp.viewH) * 0.72, [
+          [0, 'rgba(255, 251, 235, 0.08)'],
+          [0.62, 'rgba(24, 12, 6, 0.02)'],
+          [1, 'rgba(18, 9, 4, 0.36)']
+        ]);
+        ctx.fillStyle = focusG;
+        ctx.fillRect(vp.viewLeft - 16, vp.viewTop - 16, vp.viewW + 32, vp.viewH + 32);
       }
       return;
     }
@@ -1091,7 +1104,7 @@
 
     var off = _stageCache.canvas
       ? { canvas: _stageCache.canvas, ctx: _stageCache.ctx }
-      : createStageOffscreen(Config.CANVAS.WIDTH, 980);
+      : createStageOffscreen(Config.CANVAS.WIDTH, 1040);
     if (!off || !off.canvas || !off.ctx) return null;
 
     _stageCache.canvas = off.canvas;
@@ -1101,9 +1114,8 @@
 
     var octx = off.ctx;
     octx.save();
-    octx.clearRect(0, 0, Config.CANVAS.WIDTH, 980);
-    octx.translate(0, -146);
-    drawChapterBackgroundStatic(octx, ch, q, decor, terrain);
+    octx.clearRect(0, 0, Config.CANVAS.WIDTH, 1040);
+    octx.translate(0, -140);
     drawTerrainStaticLayer(octx, ch, terrain);
     octx.restore();
     return _stageCache.canvas;
@@ -1113,18 +1125,15 @@
     return { builds: _stageCacheStats.builds, hits: _stageCacheStats.hits, key: _stageCache.key };
   }
 
-  function drawChapterBackground(ctx, chapter, time, quality, decor, levelId, terrain, extraKey) {
+  function drawChapterBackground(ctx, chapter, time, quality, decor, levelId, terrain, extraKey, worldOffsetY) {
+    drawChapterBackgroundStatic(ctx, chapter, quality, decor, terrain);
     var cached = getOrBuildStageCache(chapter, quality, decor, levelId, terrain, extraKey);
     if (cached) {
-      ctx.fillStyle = '#4A2C1D';
-      ctx.fillRect(0, 0, Config.CANVAS.WIDTH, Config.CANVAS.HEIGHT);
-      ctx.drawImage(cached, 0, 146);
-      return;
+      ctx.drawImage(cached, 0, 140 + (worldOffsetY || 0));
     }
-    drawChapterBackgroundStatic(ctx, chapter, quality, decor, terrain);
     if (quality === 'high') {
       ctx.save();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
       for (var dm = 0; dm < 8; dm++) {
         var dx = (dm * 97 + Math.sin(time * 0.8 + dm) * 28) % Config.CANVAS.WIDTH;
         var dy = 200 + ((dm * 73 + time * 14) % 480);
@@ -1178,20 +1187,36 @@
     ctx.restore();
   }
 
-  function drawSnackPlatter(ctx, snacks, time, chapter) {
+  function drawSnackPlatter(ctx, snacks, time, chapter, dockTopY) {
     var endTrayImg = NS.Assets ? NS.Assets.getImage('props', 'road_end_tray') : null;
+    var snackLineY = (Config.LAYOUT && Config.LAYOUT.SNACK_LINE_Y) || 1052;
+    var trayY = snackLineY - 18;
+    var trayH = 108;
     ctx.save();
+    if (typeof dockTopY === 'number' && dockTopY > trayY + trayH - 18) {
+      var apronY = trayY + trayH - 22;
+      var apronH = Math.max(0, dockTopY - apronY + 8);
+      if (apronH > 0) {
+        var apG = getCachedLinearGradient(ctx, 'platter_apron_' + Math.round(apronY) + '_' + Math.round(apronH), 0, apronY, 0, apronY + apronH, [
+          [0, 'rgba(68, 36, 18, 0.92)'],
+          [1, 'rgba(42, 20, 9, 0.98)']
+        ]);
+        ctx.fillStyle = apG;
+        ctx.fillRect(0, apronY, Config.CANVAS.WIDTH, apronH);
+      }
+    }
     if (endTrayImg) {
-      ctx.drawImage(endTrayImg, 86, 1002, 578, 108);
+      ctx.drawImage(endTrayImg, 62, trayY, 626, trayH);
     } else {
-      ctx.fillStyle = 'rgba(74, 44, 29, 0.22)';
-      roundRectPath(ctx, 102, 1022, 546, 82, 24);
+      ctx.fillStyle = 'rgba(45, 22, 11, 0.24)';
+      roundRectPath(ctx, 82, trayY + 20, 586, 82, 24);
       ctx.fill();
-      var pGrad = ctx.createLinearGradient(0, 1014, 0, 1098);
-      pGrad.addColorStop(0, chapter === 4 ? '#C7D2FE' : '#FDE68A');
-      pGrad.addColorStop(1, chapter === 4 ? '#818CF8' : '#D97706');
-      fillRoundRect(ctx, 104, 1014, 542, 78, 22, pGrad, 'rgba(120, 53, 15, 0.55)', 3);
-      fillRoundRect(ctx, 114, 1021, 522, 62, 16, chapter === 4 ? 'rgba(238, 242, 255, 0.88)' : '#FFFBEB', 'rgba(180, 83, 9, 0.28)', 2);
+      var pGrad = getCachedLinearGradient(ctx, 'platter_' + (chapter === 4 ? '4' : 'd') + '_' + trayY, 0, trayY + 12, 0, trayY + 96, [
+        [0, chapter === 4 ? '#C7D2FE' : '#FDE68A'],
+        [1, chapter === 4 ? '#818CF8' : '#D97706']
+      ]);
+      fillRoundRect(ctx, 84, trayY + 12, 582, 78, 22, pGrad, 'rgba(120, 53, 15, 0.55)', 3);
+      fillRoundRect(ctx, 94, trayY + 19, 562, 62, 16, chapter === 4 ? 'rgba(238, 242, 255, 0.88)' : '#FFFBEB', 'rgba(180, 83, 9, 0.28)', 2);
     }
     ctx.restore();
 
@@ -1202,18 +1227,18 @@
         ctx.fillStyle = '#FFFFFF';
         ctx.strokeStyle = '#D97706';
         ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.ellipse(sn.x, sn.y + 2, 31, 22, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        drawMiniSnackIcon(ctx, i, sn.x, sn.y - 2 + Math.sin(time * 3 + i) * 1.5, 0.94);
+        ctx.beginPath(); ctx.ellipse(sn.x, sn.y + 2, 32, 22, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        drawMiniSnackIcon(ctx, i, sn.x, sn.y - 2 + Math.sin(time * 3 + i) * 1.5, 0.98);
         if (domeImg) {
           ctx.save();
-          ctx.globalAlpha = 0.85;
-          drawImageContain(ctx, domeImg, sn.x, sn.y - 6, 68, 58);
+          ctx.globalAlpha = 0.86;
+          drawImageContain(ctx, domeImg, sn.x, sn.y - 6, 70, 60);
           ctx.restore();
         } else {
           ctx.save();
           ctx.strokeStyle = 'rgba(224, 242, 254, 0.78)';
           ctx.lineWidth = 2.2;
-          ctx.beginPath(); ctx.arc(sn.x, sn.y + 2, 30, Math.PI, 0); ctx.stroke();
+          ctx.beginPath(); ctx.arc(sn.x, sn.y + 2, 31, Math.PI, 0); ctx.stroke();
           ctx.restore();
         }
       } else if (sn.state === 'returning') {
@@ -1222,7 +1247,7 @@
         ctx.save();
         ctx.fillStyle = 'rgba(250, 204, 21, 0.45)';
         ctx.beginPath(); ctx.arc(rx, ry, 34, 0, Math.PI * 2); ctx.fill();
-        drawMiniSnackIcon(ctx, i, rx, ry, 1.20);
+        drawMiniSnackIcon(ctx, i, rx, ry, 1.22);
         ctx.restore();
       } else {
         ctx.save();
@@ -1236,6 +1261,43 @@
     }
   }
 
+  var _gradWeakCache = (typeof WeakMap === 'function') ? new WeakMap() : null;
+  function _getCtxGradMap(ctx) {
+    if (!ctx || typeof ctx !== 'object') return null;
+    if (_gradWeakCache) {
+      var m = _gradWeakCache.get(ctx);
+      if (!m) { m = {}; _gradWeakCache.set(ctx, m); }
+      return m;
+    }
+    return null;
+  }
+  function getCachedLinearGradient(ctx, key, x0, y0, x1, y1, stops) {
+    var map = _getCtxGradMap(ctx);
+    if (map && map[key]) return map[key];
+    var g = ctx.createLinearGradient(x0, y0, x1, y1);
+    if (stops && g && typeof g.addColorStop === 'function') {
+      for (var i = 0; i < stops.length; i++) g.addColorStop(stops[i][0], stops[i][1]);
+    }
+    if (map) {
+      if (Object.keys(map).length > 160) _gradWeakCache.set(ctx, {});
+      map[key] = g;
+    }
+    return g;
+  }
+  function getCachedRadialGradient(ctx, key, x0, y0, r0, x1, y1, r1, stops) {
+    var map = _getCtxGradMap(ctx);
+    if (map && map[key]) return map[key];
+    var g = ctx.createRadialGradient(x0, y0, r0, x1, y1, r1);
+    if (stops && g && typeof g.addColorStop === 'function') {
+      for (var i = 0; i < stops.length; i++) g.addColorStop(stops[i][0], stops[i][1]);
+    }
+    if (map) {
+      if (Object.keys(map).length > 160) _gradWeakCache.set(ctx, {});
+      map[key] = g;
+    }
+    return g;
+  }
+
   function drawImageContain(ctx, img, cx, cy, maxW, maxH) {
     var iw = img.naturalWidth || img.width || maxW;
     var ih = img.naturalHeight || img.height || maxH;
@@ -1243,6 +1305,23 @@
     var dw = iw * ratio;
     var dh = ih * ratio;
     ctx.drawImage(img, cx - dw * 0.5, cy - dh * 0.5, dw, dh);
+  }
+
+  function drawImageCover(ctx, img, x, y, w, h) {
+    var iw = img.naturalWidth || img.width || w;
+    var ih = img.naturalHeight || img.height || h;
+    if (iw <= 0 || ih <= 0 || w <= 0 || h <= 0) return;
+    var srcRatio = iw / ih;
+    var dstRatio = w / h;
+    var sx = 0, sy = 0, sw = iw, sh = ih;
+    if (srcRatio > dstRatio) {
+      sw = ih * dstRatio;
+      sx = (iw - sw) * 0.5;
+    } else if (srcRatio < dstRatio) {
+      sh = iw / dstRatio;
+      sy = (ih - sh) * 0.5;
+    }
+    ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
   }
 
   function drawAttackWeaponOverlay(ctx, id, anim, time) {
@@ -1727,11 +1806,11 @@
     ctx.beginPath(); ctx.ellipse(e.x, footY, r * 0.92 * shScale, r * 0.34 * shScale, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
-    // Bottom-center foot anchor pivot
+    // Bottom-center foot anchor pivot (1.18x enlarged for crisp mobile readability)
     ctx.save();
     ctx.translate(e.x, footY + hop);
     ctx.rotate(tilt + turnTilt);
-    ctx.scale(sx, sy);
+    ctx.scale(sx * 1.18, sy * 1.18);
     ctx.translate(0, -r * 0.82);
 
     var eTheme = (skinId && skinId !== 'default' && e.id !== 'rat' && e.id !== 'elite_rat' && Config.ENEMY_SKIN_THEME_MAP)
@@ -2273,50 +2352,63 @@
       var pts = terrain.lanes[l];
       if (!pts || pts.length < 2) continue;
 
-      // Pass 1: 76px soft ground shadow (+5px Y)
+      // Pass 1: Soft translucent ground shadow (+5px Y)
       ctx.save();
       ctx.translate(0, 5);
-      traceSmoothRoadPath(ctx, pts, 28);
-      ctx.strokeStyle = 'rgba(45, 22, 11, 0.24)';
-      ctx.lineWidth = 76;
+      traceSmoothRoadPath(ctx, pts, 32);
+      ctx.strokeStyle = 'rgba(28, 14, 6, 0.22)';
+      ctx.lineWidth = 84;
       ctx.stroke();
       ctx.restore();
 
-      // Pass 2: 68px dark comic outer curb
-      traceSmoothRoadPath(ctx, pts, 28);
-      ctx.strokeStyle = '#4A2812';
-      ctx.lineWidth = 68;
-      ctx.stroke();
-
-      // Pass 3: 62px chapter bright shoulder
-      traceSmoothRoadPath(ctx, pts, 28);
+      // Pass 2: Soft translucent outer bevel shoulder (no harsh black border)
+      ctx.save();
+      ctx.globalAlpha = 0.74;
+      traceSmoothRoadPath(ctx, pts, 32);
       ctx.strokeStyle = rs.shoulder;
+      ctx.lineWidth = 72;
+      ctx.stroke();
+      ctx.restore();
+
+      // Pass 3: Blended hand-painted road texture fill
+      ctx.save();
+      ctx.globalAlpha = 0.86;
+      traceSmoothRoadPath(ctx, pts, 32);
+      ctx.strokeStyle = texPattern || rs.fill;
       ctx.lineWidth = 62;
       ctx.stroke();
+      ctx.restore();
 
-      // Pass 4: 54px hand-painted road texture fill
-      traceSmoothRoadPath(ctx, pts, 28);
-      ctx.strokeStyle = texPattern || rs.fill;
-      ctx.lineWidth = 54;
-      ctx.stroke();
-
-      // Pass 5a: 32px soft center glow band
-      traceSmoothRoadPath(ctx, pts, 28);
-      ctx.strokeStyle = 'rgba(255, 251, 235, 0.26)';
-      ctx.lineWidth = 32;
+      // Pass 4: Soft center highlight guide band
+      traceSmoothRoadPath(ctx, pts, 32);
+      ctx.strokeStyle = 'rgba(255, 251, 235, 0.24)';
+      ctx.lineWidth = 34;
       ctx.stroke();
     }
     ctx.restore();
 
-    // Pass 6: Start gate(s), end arch & static obstacles
+    // Pass 5: Start gate(s), clean glowing destination portal ring (no clipping miniature stall!) & static obstacles
     var startGateImg = NS.Assets ? NS.Assets.getImage('props', 'road_start_gate') : null;
-    var endArchImg = NS.Assets ? NS.Assets.getImage('props', 'prop_end_arch') : null;
+    var snackLineY = (Config.LAYOUT && Config.LAYOUT.SNACK_LINE_Y) || 1052;
     for (var sg = 0; sg < terrain.lanes.length; sg++) {
       var sPt = terrain.lanes[sg] && terrain.lanes[sg][0];
-      if (sPt && startGateImg) drawImageContain(ctx, startGateImg, sPt.x, sPt.y - 10, 74, 68);
+      if (sPt && startGateImg) drawImageContain(ctx, startGateImg, sPt.x, sPt.y - 10, 78, 72);
       var lPts = terrain.lanes[sg];
       var ePt = lPts && lPts[lPts.length - 1];
-      if (ePt && endArchImg) drawImageContain(ctx, endArchImg, ePt.x, 966, 132, 92);
+      if (ePt) {
+        ctx.save();
+        var eg = getCachedRadialGradient(ctx, 'end_ring_' + Math.round(ePt.x) + '_' + Math.round(snackLineY), ePt.x, snackLineY - 8, 8, ePt.x, snackLineY - 8, 56, [
+          [0, 'rgba(254, 240, 138, 0.65)'],
+          [0.55, 'rgba(251, 191, 36, 0.28)'],
+          [1, 'rgba(251, 191, 36, 0)']
+        ]);
+        ctx.fillStyle = eg;
+        ctx.beginPath(); ctx.ellipse(ePt.x, snackLineY - 8, 54, 24, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.72)';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(ePt.x, snackLineY - 8, 38, 16, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
     }
 
     for (var i = 0; i < terrain.obstacles.length; i++) {
@@ -2923,48 +3015,68 @@
     return true;
   }
 
-  function drawRoadsideHerbs(ctx, terrain, enemies, time, quality) {
+  function drawRoadsideHerbs(ctx, terrain, enemies, time, quality, chapter) {
     if (quality === 'low' || !terrain || !terrain.lanes || terrain.lanes.length === 0) return;
     var t = time || 0;
     var pts = terrain.lanes[0];
     if (!pts || pts.length < 2) return;
+    var ch = chapter || 0;
+    var style = terrain.pathStyle || 'fridge';
+    if (ch === 1) style = 'fridge';
+    else if (ch === 2 || ch === 6) style = 'stove';
+    else if (ch === 3) style = 'table';
+    else if (ch === 4) style = 'locker';
+    else if (ch >= 5) style = 'izakaya';
+
     ctx.save();
     var count = 0;
     for (var i = 0; i < pts.length - 1 && count < 12; i++) {
       var p0 = pts[i], p1 = pts[i + 1];
       for (var s = 0.25; s <= 0.75 && count < 12; s += 0.5) {
-        var hx = p0.x + (p1.x - p0.x) * s + (count % 2 === 0 ? -46 : 46);
+        var hx = p0.x + (p1.x - p0.x) * s + (count % 2 === 0 ? -52 : 52);
         var hy = p0.y + (p1.y - p0.y) * s;
-        if (hx < 26 || hx > 724 || hy < 190 || hy > 940) continue;
-        var bend = Math.sin(t * 2.4 + count * 0.9) * 0.16;
-        if (enemies && enemies.length > 0) {
-          for (var ei = 0; ei < enemies.length; ei++) {
-            var en = enemies[ei];
-            var dx = hx - en.x, dy = hy - en.y;
-            var dist = Math.sqrt(dx * dx + dy * dy);
-            if (dist < 44) {
-              var push = (1 - dist / 44) * 0.85;
-              bend += (dx >= 0 ? 1 : -1) * push;
-              break;
-            }
-          }
-        }
+        if (hx < 24 || hx > 726 || hy < 186 || hy > 1000) continue;
+        var sway = Math.sin(t * 2.2 + count * 0.9) * 0.14;
+        var pulse = 0.62 + 0.32 * Math.sin(t * 3.0 + count * 1.1);
         ctx.save();
         ctx.translate(hx, hy);
-        ctx.rotate(bend);
-        ctx.strokeStyle = '#15803D';
-        ctx.fillStyle = '#4ADE80';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(0, 4);
-        ctx.quadraticCurveTo(-5, -8, -2, -16);
-        ctx.quadraticCurveTo(3, -8, 0, 4);
-        ctx.fill(); ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(4, 4);
-        ctx.quadraticCurveTo(10, -6, 9, -13);
-        ctx.quadraticCurveTo(5, -5, 4, 4);
-        ctx.fill(); ctx.stroke();
+        ctx.rotate(sway);
+        ctx.globalAlpha = pulse;
+        if (style === 'fridge') {
+          // Pale-blue frost crystals & ice sparkles (NO green grass in the fridge!)
+          ctx.fillStyle = count % 2 === 0 ? '#E0F2FE' : '#BAE6FD';
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(0, -10); ctx.lineTo(3, -3); ctx.lineTo(10, 0); ctx.lineTo(3, 3);
+          ctx.lineTo(0, 10); ctx.lineTo(-3, 3); ctx.lineTo(-10, 0); ctx.lineTo(-3, -3);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        } else if (style === 'stove') {
+          // Warm tiny embers & chili flakes
+          ctx.fillStyle = count % 2 === 0 ? '#FB923C' : '#EF4444';
+          ctx.beginPath();
+          ctx.ellipse(0, -Math.sin(t * 3.6 + count) * 3, 5, 3, 0.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#FEF08A';
+          ctx.beginPath(); ctx.arc(0, -Math.sin(t * 3.6 + count) * 3, 1.8, 0, Math.PI * 2); ctx.fill();
+        } else if (style === 'table') {
+          // Crisp cream napkin corner accent
+          ctx.fillStyle = 'rgba(254, 243, 199, 0.85)';
+          ctx.strokeStyle = 'rgba(217, 119, 6, 0.45)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(-7, 5); ctx.lineTo(0, -7); ctx.lineTo(7, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+        } else if (style === 'locker') {
+          // Cool raindrop glints
+          ctx.fillStyle = 'rgba(147, 197, 253, 0.78)';
+          ctx.beginPath(); ctx.ellipse(0, 0, 4, 7, 0.2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+          ctx.beginPath(); ctx.arc(-1, -2, 1.4, 0, Math.PI * 2); ctx.fill();
+        } else {
+          // Sakura petals / golden broth bubbles
+          ctx.fillStyle = count % 2 === 0 ? 'rgba(251, 207, 232, 0.82)' : 'rgba(253, 230, 138, 0.76)';
+          ctx.beginPath(); ctx.ellipse(0, 0, 6, 4, count * 0.4, 0, Math.PI * 2); ctx.fill();
+        }
         ctx.restore();
         count++;
       }
@@ -2978,14 +3090,11 @@
     ctx.save();
     // Soft foreground corner warm lanterns / cool fridge mist for 2D near-plane occlusion depth
     var cornerCol = chapter === 1 ? 'rgba(224, 242, 254, 0.18)' : 'rgba(253, 224, 71, 0.14)';
-    var lg = ctx.createRadialGradient(28, 176, 6, 28, 176, 120);
-    lg.addColorStop(0, cornerCol);
-    lg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    var fgKey = chapter === 1 ? 'ch1' : 'oth';
+    var lg = getCachedRadialGradient(ctx, 'fg_lg_' + fgKey, 28, 176, 6, 28, 176, 120, [[0, cornerCol], [1, 'rgba(0, 0, 0, 0)']]);
     ctx.fillStyle = lg;
     ctx.fillRect(0, 146, 160, 160);
-    var rg = ctx.createRadialGradient(722, 176, 6, 722, 176, 120);
-    rg.addColorStop(0, cornerCol);
-    rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    var rg = getCachedRadialGradient(ctx, 'fg_rg_' + fgKey, 722, 176, 6, 722, 176, 120, [[0, cornerCol], [1, 'rgba(0, 0, 0, 0)']]);
     ctx.fillStyle = rg;
     ctx.fillRect(590, 146, 160, 160);
     // Subtle foreground rising steam wisps
@@ -3441,6 +3550,9 @@
     drawProgressBar25D: drawProgressBar25D,
     createStageOffscreen: createStageOffscreen,
     drawImageContain: drawImageContain,
+    drawImageCover: drawImageCover,
+    getCachedLinearGradient: getCachedLinearGradient,
+    getCachedRadialGradient: getCachedRadialGradient,
     invalidateStageCache: invalidateStageCache,
     getStageCacheStats: getStageCacheStats,
     getBrothStats: getBrothStats,

@@ -867,6 +867,7 @@
           if (!silent && !this.announcedSynergies[syn.id]) {
             this.announcedSynergies[syn.id] = true;
             this.pushBanner('套餐羁绊【' + syn.name + '】激活！', syn.color, 2.3);
+            this.emit('synergyBoom', syn);
           }
           break;
         }
@@ -951,9 +952,12 @@
     if (this.phase !== 'PLAYING' || this.spatulaCd > 0) return false;
     this.spatulaCd = this.getSpatulaMaxCd();
     this.spatulaAnim = 0.85;
+    this.spatulaFlashTimer = 0.08;
     this.hitStopTimer = 0.065;
-    this.triggerShake(0.35, 6);
-    this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_spatula_slam', x: 375, y: 520, size: 320, additive: true, timer: 0.48, maxTimer: 0.48 });
+    this.triggerShake(0.35, 7);
+    this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_spatula_slam', x: 375, y: 540, size: 360, additive: false, timer: 0.52, maxTimer: 0.52 });
+    this._pushEffect({ type: 'impact_ring', x: 375, y: 540, color: '#F59E0B', radius: 290, timer: 0.42, maxTimer: 0.42 });
+    this._pushEffect({ type: 'impact_ring', x: 375, y: 540, color: '#FEF08A', radius: 210, timer: 0.30, maxTimer: 0.30 });
     for (var i = 0; i < this.enemies.length; i++) {
       var e = this.enemies[i];
       this._pushEnemyBackAlongPath(e, 180);
@@ -1046,6 +1050,7 @@
       }
     }
     this.spatulaAnim = 0.85;
+    this.spatulaFlashTimer = 0.08;
     this.shakeTimer = 0.35;
     for (var j = 0; j < this.enemies.length; j++) {
       var e = this.enemies[j];
@@ -1055,7 +1060,9 @@
       e.flatTimer = 0.65;
     }
     this.wokHeiTimer = Math.max(this.wokHeiTimer, 10.0);
-    this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_spatula_slam', x: 375, y: 520, size: 340, additive: true, timer: 0.55, maxTimer: 0.55 });
+    this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_spatula_slam', x: 375, y: 540, size: 360, additive: false, timer: 0.55, maxTimer: 0.55 });
+    this._pushEffect({ type: 'impact_ring', x: 375, y: 540, color: '#F59E0B', radius: 300, timer: 0.44, maxTimer: 0.44 });
+    this._pushEffect({ type: 'impact_ring', x: 375, y: 540, color: '#FEF08A', radius: 220, timer: 0.32, maxTimer: 0.32 });
     for (var hs = 0; hs < 3; hs++) {
       this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_heal_heart', x: 220 + hs * 155, y: 1030, size: 58, vy: -75, timer: 0.75, maxTimer: 0.75 });
     }
@@ -1276,7 +1283,7 @@
     }
     if (NS.Storage) NS.Storage.markEnemySeen(cfg.id, cfg.isBoss);
 
-    var speedScale = (terrain && terrain.pathSpeedScale) ? terrain.pathSpeedScale : 1;
+    var speedScale = ((terrain && terrain.pathSpeedScale) ? terrain.pathSpeedScale : 1) * 1.15;
     if (this.mode === 'endless' && this.waveIndex >= 2) {
       speedScale *= (1 + Math.min(0.85, (this.waveIndex - 1) * 0.22));
     }
@@ -1736,6 +1743,9 @@
     this.comboTimer = 3.5;
     this.comboBounce = 0.25;
     if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+    if (this.combo === 5 || this.combo === 10 || this.combo === 20 || this.combo === 50 || this.combo === 100) {
+      this.emit('comboTier', this.combo);
+    }
     if (this.combo === 20 || this.combo === 50 || this.combo === 100) {
       var bonusWh = this.combo === 100 ? 30 : (this.combo === 50 ? 20 : 10);
       this.addWokHei(bonusWh);
@@ -2116,6 +2126,7 @@
       if (this.shakeTimer === 0) this.shakeIntensity = 0;
     }
     if (this.spatulaAnim > 0) this.spatulaAnim = Math.max(0, this.spatulaAnim - dt);
+    if (this.spatulaFlashTimer > 0) this.spatulaFlashTimer = Math.max(0, this.spatulaFlashTimer - dt);
     if (this.spatulaCd > 0) this.spatulaCd = Math.max(0, this.spatulaCd - dt);
     if (this.breakableProps && this.breakableProps.length > 0) {
       for (var bpu = 0; bpu < this.breakableProps.length; bpu++) {
@@ -2641,6 +2652,14 @@
           this._pushEffect({ type: 'vfx_ground', imgKey: 'vfx_walk_dust', x: enemy.x, y: enemy.y + enemy.radius * 0.72, size: 36, timer: 0.35, maxTimer: 0.35 });
           this.emit('enemyWalk', 'roll');
         }
+      } else if (enemy.id === 'frog') {
+        enemy._frogHopCd = (enemy._frogHopCd !== undefined ? enemy._frogHopCd : 0.6) - dt;
+        if (enemy._frogHopCd <= 0) {
+          enemy._frogHopCd = 1.2;
+          enemy.hitBounce = Math.max(enemy.hitBounce || 0, 0.22);
+          this._pushEffect({ type: 'vfx_ground', imgKey: 'vfx_walk_dust', x: enemy.x, y: enemy.y + enemy.radius * 0.72, size: 34, timer: 0.32, maxTimer: 0.32 });
+          this.emit('frogBoing');
+        }
       } else if (enemy.dustCd <= 0) {
         enemy.dustCd = qMode === 'medium' ? 0.85 : 0.48;
         if (qMode !== 'low') {
@@ -2741,6 +2760,7 @@
         }
 
         // Special tile effects (frost / spice / oil / conveyor / teleport)
+        if (enemy._oilSfxCd > 0) enemy._oilSfxCd = Math.max(0, enemy._oilSfxCd - dt);
         if (terrainMove && terrainMove.specialTiles && terrainMove.specialTiles.length > 0 && !enemy.flying) {
           for (var stIdx = 0; stIdx < terrainMove.specialTiles.length; stIdx++) {
             var stTile = terrainMove.specialTiles[stIdx];
@@ -2755,6 +2775,10 @@
                 enemy.slowTimer = Math.max(enemy.slowTimer, 0.5);
                 enemy.slowPct = Math.max(enemy.slowPct, 0.25);
                 enemy.spiceVulnTimer = Math.max(enemy.spiceVulnTimer || 0, 0.6);
+                if (!enemy._oilSfxCd || enemy._oilSfxCd <= 0) {
+                  enemy._oilSfxCd = 1.6;
+                  this.emit('oilSplash');
+                }
               } else if (stTile.type === 'tile_conveyor') {
                 enemy.conveyorTimer = 0.25;
               } else if (stTile.type === 'tile_teleport_a' && !enemy.warped) {
@@ -2776,6 +2800,7 @@
                     enemy.wpIndex = Math.min(enemy.waypoints.length - 1, bestWp + 1);
                   }
                   this._pushEffect({ type: 'impact_ring', x: destTile.x, y: destTile.y, color: '#A855F7', radius: 64, timer: 0.35, maxTimer: 0.35 });
+                  this.emit('portalWarp');
                 }
               }
             }

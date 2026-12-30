@@ -18,22 +18,22 @@
   var GRID = {
     COLS: 6,
     ROWS: 7,
-    START_X: 152,
-    START_Y: 196,
-    CELL_W: 74,
-    CELL_H: 108,
+    START_X: 81,
+    START_Y: 192,
+    CELL_W: 98,
+    CELL_H: 120,
     GAP_X: 0,
     GAP_Y: 0,
-    COL_CENTERS: [189, 263, 337, 411, 485, 559]
+    COL_CENTERS: [130, 228, 326, 424, 522, 620]
   };
 
   var LAYOUT = {
     TOP_HUD_H: 146,
     BOSS_BAR_Y: 148,
-    ENEMY_SPAWN_Y: 184,
-    ESCAPE_Y: 182,
+    ENEMY_SPAWN_Y: 180,
+    ESCAPE_Y: 178,
     BATTLE_TOP_Y: 178,
-    SNACK_LINE_Y: 1020,
+    SNACK_LINE_Y: 1052,
     BTN_Y: 1138,
     BTN_H: 148
   };
@@ -717,14 +717,11 @@
     "ui:ui_card_elem_general": "assets/ui/ui_card_elem_general.png",
     "ui:ui_card_elem_spicy": "assets/ui/ui_card_elem_spicy.png",
     "ui:ui_card_epic_wood": "assets/ui/ui_card_epic_wood.png",
-    "ui:ui_card_legendary_frame": "assets/ui/ui_card_legendary_frame.png",
     "ui:ui_card_legend_wood": "assets/ui/ui_card_legend_wood.png",
+    "ui:ui_card_legendary_frame": "assets/ui/ui_card_legendary_frame.png",
     "ui:ui_card_level_boss": "assets/ui/ui_card_level_boss.png",
     "ui:ui_card_level_lock": "assets/ui/ui_card_level_lock.png",
     "ui:ui_card_level_open": "assets/ui/ui_card_level_open.png",
-    "ui:ui_chest_bronze": "assets/ui/ui_chest_bronze.png",
-    "ui:ui_chest_gold": "assets/ui/ui_chest_gold.png",
-    "ui:ui_chest_silver": "assets/ui/ui_chest_silver.png",
     "ui:ui_ch_preview_1": "assets/ui/ui_ch_preview_1.png",
     "ui:ui_ch_preview_2": "assets/ui/ui_ch_preview_2.png",
     "ui:ui_ch_preview_3": "assets/ui/ui_ch_preview_3.png",
@@ -733,6 +730,9 @@
     "ui:ui_ch_preview_6": "assets/ui/ui_ch_preview_6.png",
     "ui:ui_ch_preview_7": "assets/ui/ui_ch_preview_7.png",
     "ui:ui_ch_preview_8": "assets/ui/ui_ch_preview_8.png",
+    "ui:ui_chest_bronze": "assets/ui/ui_chest_bronze.png",
+    "ui:ui_chest_gold": "assets/ui/ui_chest_gold.png",
+    "ui:ui_chest_silver": "assets/ui/ui_chest_silver.png",
     "ui:ui_daily_menu_board": "assets/ui/ui_daily_menu_board.png",
     "ui:ui_decor_curtain": "assets/ui/ui_decor_curtain.png",
     "ui:ui_decor_lamp": "assets/ui/ui_decor_lamp.png",
@@ -1460,7 +1460,7 @@
     food_01: {
       id: 'food_01', name: '汉堡队长', shortName: '汉堡', role: '均衡射手', culinaryRole: 'wok_melee', projType: 'burger',
       personality: '认真负责，夜宵军团灵魂队长', counterTip: '均衡输出并鼓舞全队攻速',
-      baseAtk: 12, baseAspd: 1.2, hp: 120, range: 255, muzzleDist: 28, color: '#F59E0B', accent: '#EF4444', skillCd: 20,
+      baseAtk: 12, baseAspd: 1.2, hp: 120, range: 319, muzzleDist: 28, color: '#F59E0B', accent: '#EF4444', skillCd: 20,
       skillDesc: '每20秒全队攻速+15%（5秒）', unlockChapter: 1,
       forms: ['小汉堡', '双层汉堡', '巨无霸汉堡', '金边汉堡王', '夜宵守护者'],
       lines: ['夜宵在，我在！', '老鼠退散！', '合成完成，火力全开！']
@@ -1468,7 +1468,7 @@
     food_02: {
       id: 'food_02', name: '薯条射手', shortName: '薯条', role: '高频对空', culinaryRole: 'crispy_ranged', projType: 'fries',
       personality: '话多手快，专治各种乱飞', counterTip: '优先点杀苍蝇/蚊子/蝙蝠/乌鸦',
-      baseAtk: 6, baseAspd: 2.5, hp: 100, range: 390, muzzleDist: 28, color: '#FACC15', accent: '#DC2626', skillCd: 14,
+      baseAtk: 6, baseAspd: 2.5, hp: 100, range: 488, muzzleDist: 28, color: '#FACC15', accent: '#DC2626', skillCd: 14,
       skillDesc: '优先对空；连射期间攻速翻倍', unlockChapter: 1,
       forms: ['小薯条', '中薯条', '大薯条', '薯条大炮', '金黄薯条塔'],
       lines: ['看我的连射！', '一根都不许偷！', '别跑别跑！']
@@ -1476,7 +1476,7 @@
     food_03: {
       id: 'food_03', name: '奶茶法师', shortName: '奶茶', role: '减速控制', culinaryRole: 'flavor_support', projType: 'boba',
       personality: '温柔甜美，珍珠泼洒毫不留情', counterTip: '减速控制+范围破甲',
-      baseAtk: 8, baseAspd: 1.0, hp: 110, range: 325, muzzleDist: 30, color: '#D97706', accent: '#FDE68A', skillCd: 12,
+      baseAtk: 8, baseAspd: 1.0, hp: 110, range: 406, muzzleDist: 30, color: '#D97706', accent: '#FDE68A', skillCd: 12,
       skillDesc: '普攻减速30%（2秒）；范围泼洒破甲', unlockChapter: 1,
       forms: ['小杯奶茶', '中杯奶茶', '大杯奶茶', '珍珠奶茶塔', '夜宵奶茶仙子'],
       lines: ['慢一点哦~', '珍珠来啦！', '不许偷喝！']
@@ -1484,7 +1484,7 @@
     food_04: {
       id: 'food_04', name: '包子肉盾', shortName: '包子', role: '前排坦克', culinaryRole: 'staple_tank', projType: 'steam',
       personality: '憨厚可靠，蒸汽围巾挡千军', counterTip: '前排阻挡地面敌人并蒸汽击退',
-      baseAtk: 5, baseAspd: 0.6, hp: 300, range: 240, muzzleDist: 24, color: '#FFFBEB', accent: '#F59E0B', skillCd: 11,
+      baseAtk: 5, baseAspd: 0.6, hp: 300, range: 300, muzzleDist: 24, color: '#FFFBEB', accent: '#F59E0B', skillCd: 11,
       skillDesc: '阻挡同列地面敌人，蒸汽击退回血', unlockChapter: 1,
       forms: ['小包子', '大包子', '灌汤包', '包子将军', '夜宵包子山'],
       lines: ['我挡着！', '别过来！', '夜宵我护着！']
@@ -1492,7 +1492,7 @@
     food_05: {
       id: 'food_05', name: '辣椒酱', shortName: '辣椒', role: '持续灼烧', culinaryRole: 'wok_melee', projType: 'flame',
       personality: '脾气火爆，瓶盖是战盔', counterTip: '克制厚盾蟑螂/甲虫/蜗牛',
-      baseAtk: 10, baseAspd: 1.0, hp: 110, range: 275, muzzleDist: 28, color: '#EF4444', accent: '#FCA5A5', skillCd: 13,
+      baseAtk: 10, baseAspd: 1.0, hp: 110, range: 344, muzzleDist: 28, color: '#EF4444', accent: '#FCA5A5', skillCd: 13,
       skillDesc: '灼烧5点/秒（叠3层）；扇形喷火清列', unlockChapter: 2,
       forms: ['小辣椒酱', '辣酱瓶', '火焰辣酱', '熔岩辣酱', '夜宵火神'],
       lines: ['辣不辣！', '烧退你们！', '我的夜宵我做主！']
@@ -1500,7 +1500,7 @@
     food_06: {
       id: 'food_06', name: '冰淇淋', shortName: '冰激凌', role: '群体冰冻', culinaryRole: 'flavor_support', projType: 'ice',
       personality: '怕热又怕吵，甜筒就是法杖', counterTip: '冰冻打断流浪猫扑击与刺猬冲锋',
-      baseAtk: 9, baseAspd: 0.8, hp: 110, range: 315, muzzleDist: 26, color: '#38BDF8', accent: '#F472B6', skillCd: 15,
+      baseAtk: 9, baseAspd: 0.8, hp: 110, range: 394, muzzleDist: 26, color: '#38BDF8', accent: '#F472B6', skillCd: 15,
       skillDesc: '15%概率冰冻1秒；全屏冰冻风暴', unlockChapter: 2,
       forms: ['小冰淇淋', '双球冰淇淋', '三球冰淇淋', '冰淇淋城堡', '夜宵冰雪女王'],
       lines: ['好冷好冷~', '冻住啦！', '别碰我的甜筒！']
@@ -1508,7 +1508,7 @@
     food_07: {
       id: 'food_07', name: '披萨飞盘', shortName: '披萨', role: '范围溅射', culinaryRole: 'crispy_ranged', projType: 'pizza',
       personality: '爱炫技转圈，切片当飞盘', counterTip: '溅射清理蚂蚁/苍蝇/甲虫群',
-      baseAtk: 16, baseAspd: 0.7, hp: 120, range: 345, muzzleDist: 28, color: '#FB923C', accent: '#FDE047', skillCd: 14,
+      baseAtk: 16, baseAspd: 0.7, hp: 120, range: 431, muzzleDist: 28, color: '#FB923C', accent: '#FDE047', skillCd: 14,
       skillDesc: '溅射周围1格；飞盘弹跳5次', unlockChapter: 2,
       forms: ['小披萨', '整张披萨', '豪华披萨', '飞盘披萨', '夜宵披萨侠'],
       lines: ['看我转圈！', '一块都不许拿！', '飞盘来啦！']
@@ -1516,7 +1516,7 @@
     food_08: {
       id: 'food_08', name: '寿司忍者', shortName: '寿司', role: '暴击刺客', culinaryRole: 'wok_melee', projType: 'sushi',
       personality: '沉默寡言，刀工快准狠', counterTip: '20%高暴击专秒首领与乌鸦',
-      baseAtk: 18, baseAspd: 0.9, hp: 110, range: 295, muzzleDist: 26, color: '#F43F5E', accent: '#ECFDF5', skillCd: 16,
+      baseAtk: 18, baseAspd: 0.9, hp: 110, range: 369, muzzleDist: 26, color: '#F43F5E', accent: '#ECFDF5', skillCd: 16,
       skillDesc: '20%暴击/200%暴伤；召唤影分身', unlockChapter: 2,
       forms: ['小寿司', '双拼寿司', '豪华寿司船', '忍者寿司', '夜宵忍者大师'],
       lines: ['……', '目标锁定！', '一击退敌！']
@@ -1524,7 +1524,7 @@
     food_09: {
       id: 'food_09', name: '饺子兄弟', shortName: '饺子', role: '双发射手', culinaryRole: 'crispy_ranged', projType: 'dumpling',
       personality: '兄弟齐心，一上场就是俩', counterTip: '3级后三发齐射火力翻倍',
-      baseAtk: 14, baseAspd: 1.1, hp: 115, range: 340, muzzleDist: 24, color: '#FEF3C7', accent: '#F59E0B', skillCd: 14,
+      baseAtk: 14, baseAspd: 1.1, hp: 115, range: 425, muzzleDist: 24, color: '#FEF3C7', accent: '#F59E0B', skillCd: 14,
       skillDesc: '双发子弹，3级以上变三发齐射', unlockChapter: 3,
       forms: ['饺子双人组', '饺子三人组', '饺子小队', '饺子军团', '夜宵饺子王'],
       lines: ['我们一起上！', '一个都不能少！', '守住夜宵！']
@@ -1532,7 +1532,7 @@
     food_10: {
       id: 'food_10', name: '拉面师傅', shortName: '拉面', role: '穿透射手', culinaryRole: 'crispy_ranged', projType: 'noodle',
       personality: '沉稳大师，面条化作长鞭', counterTip: '同列穿透3名敌人，克制后排蜘蛛',
-      baseAtk: 14, baseAspd: 0.8, hp: 120, range: 410, muzzleDist: 28, color: '#FBBF24', accent: '#B91C1C', skillCd: 15,
+      baseAtk: 14, baseAspd: 0.8, hp: 120, range: 513, muzzleDist: 28, color: '#FBBF24', accent: '#B91C1C', skillCd: 15,
       skillDesc: '穿透同列3名敌人；横扫一排', unlockChapter: 3,
       forms: ['小碗拉面', '大碗拉面', '豪华拉面', '拉面大师', '夜宵面神'],
       lines: ['面条来啦！', '一列都退下！', '汤都不许偷喝！']
@@ -1540,7 +1540,7 @@
     food_11: {
       id: 'food_11', name: '蛋糕公主', shortName: '蛋糕', role: '辅助增益', culinaryRole: 'flavor_support', projType: 'cake',
       personality: '优雅奶油裙，团队最强应援', counterTip: '为上下左右邻格加攻速+15%与攻击+15%',
-      baseAtk: 6, baseAspd: 0.8, hp: 120, range: 285, muzzleDist: 24, color: '#F472B6', accent: '#FFF1F2', skillCd: 16,
+      baseAtk: 6, baseAspd: 0.8, hp: 120, range: 356, muzzleDist: 24, color: '#F472B6', accent: '#FFF1F2', skillCd: 16,
       skillDesc: '邻格美食攻击/攻速+15%；全队回血', unlockChapter: 3,
       forms: ['小蛋糕', '双层蛋糕', '三层蛋糕', '蛋糕城堡', '夜宵蛋糕女王'],
       lines: ['优雅地守夜宵~', '蜡烛点起来！', '不许偷吃蛋糕！']
@@ -1548,7 +1548,7 @@
     food_12: {
       id: 'food_12', name: '榴莲大炮', shortName: '榴莲', role: '限定重炮', culinaryRole: 'crispy_ranged', projType: 'durian', animRig: 'rig_cannon',
       personality: '外表扎人内心软，威力霸道', counterTip: '2格超大溅射+全屏高伤眩晕',
-      baseAtk: 40, baseAspd: 0.4, hp: 200, range: 430, muzzleDist: 34, color: '#84CC16', accent: '#FACC15', skillCd: 14,
+      baseAtk: 40, baseAspd: 0.4, hp: 200, range: 538, muzzleDist: 34, color: '#84CC16', accent: '#FACC15', skillCd: 14,
       skillDesc: '2格超大溅射；全屏高伤眩晕', unlockChapter: 99,
       forms: ['小榴莲', '大榴莲', '榴莲炮塔', '黄金榴莲', '夜宵榴莲王'],
       lines: ['闻到没有！', '扎手吧！', '夜宵禁区！']
@@ -1556,7 +1556,7 @@
     food_13: {
       id: 'food_13', name: '麻辣小龙虾', shortName: '小龙虾', role: '破甲近战', culinaryRole: 'staple_tank', projType: 'claw', animRig: 'rig_boxer',
       personality: '红甲将军，双螯破甲还能召虾兵', counterTip: '破甲20%+召唤迷你虾兵阻敌',
-      baseAtk: 16, baseAspd: 1.1, hp: 160, range: 230, muzzleDist: 26, color: '#EF4444', accent: '#FACC15', skillCd: 12,
+      baseAtk: 16, baseAspd: 1.1, hp: 160, range: 288, muzzleDist: 26, color: '#EF4444', accent: '#FACC15', skillCd: 12,
       skillDesc: '双钳破甲20%；每12秒召唤虾兵冲锋', unlockChapter: 4,
       forms: ['小龙虾', '铁甲龙虾', '红螯战将', '烈焰虾王', '黄金帝王螯神'],
       lines: ['夹住偷吃贼！', '虾兵出击！', '麻辣鲜香警告！']
@@ -1564,7 +1564,7 @@
     food_14: {
       id: 'food_14', name: '烤冷面卷', shortName: '烤冷面', role: '穿透回旋', culinaryRole: 'crispy_ranged', projType: 'cold_noodle', animRig: 'rig_spinner',
       personality: '铁板高手，冷面飞盘去回双穿', counterTip: '去程与回程各穿透造成85%伤害',
-      baseAtk: 13, baseAspd: 0.95, range: 330, muzzleDist: 28, color: '#F59E0B', accent: '#DC2626', skillCd: 13,
+      baseAtk: 13, baseAspd: 0.95, range: 413, muzzleDist: 28, color: '#F59E0B', accent: '#DC2626', skillCd: 13,
       skillDesc: '发射回旋烤冷面，去回双段穿透', unlockChapter: 4,
       forms: ['烤冷面', '加蛋冷面', '铁板卷王', '秘酱冷面宗', '黄金神厨冷面尊'],
       lines: ['刷酱加蛋！', '回旋飞盘斩！', '铁板滋滋响！']
@@ -1572,7 +1572,7 @@
     food_15: {
       id: 'food_15', name: '羊肉串侠', shortName: '羊肉串', role: '扇形连射', culinaryRole: 'crispy_ranged', projType: 'skewer', animRig: 'rig_archer',
       personality: '豪爽烧烤侠，一次射出三根火签', counterTip: '扇形多签覆盖+暴击附带孜然灼烧',
-      baseAtk: 12, baseAspd: 1.35, hp: 110, range: 340, muzzleDist: 28, color: '#B45309', accent: '#FB923C', skillCd: 13,
+      baseAtk: 12, baseAspd: 1.35, hp: 110, range: 425, muzzleDist: 28, color: '#B45309', accent: '#FB923C', skillCd: 13,
       skillDesc: '每次扇形射出3根燃烧竹签，暴击灼烧', unlockChapter: 4,
       forms: ['羊肉串', '炭烤串', '孜然双枪串', '烈火神签', '黄金烧烤大帝'],
       lines: ['撒点孜然！', '三签齐发！', '夜宵摊由我罩着！']
@@ -1580,7 +1580,7 @@
     food_16: {
       id: 'food_16', name: '臭豆腐炼金师', shortName: '臭豆腐', role: '毒雾范围', culinaryRole: 'wok_melee', projType: 'tofu', animRig: 'rig_alchemist',
       personality: '闻着臭吃着香，秘制毒雾克硬甲', counterTip: '落地生成持续毒雾真实伤害+易伤',
-      baseAtk: 11, baseAspd: 0.85, hp: 115, range: 290, muzzleDist: 26, color: '#475569', accent: '#4ADE80', skillCd: 14,
+      baseAtk: 11, baseAspd: 0.85, hp: 115, range: 363, muzzleDist: 26, color: '#475569', accent: '#4ADE80', skillCd: 14,
       skillDesc: '生成3.5秒毒雾区，真实伤害+易伤15%', unlockChapter: 5,
       forms: ['小臭豆腐', '炸豆腐', '秘制卤汁师', '翡翠毒阵师', '黄金百味毒尊'],
       lines: ['香迷糊了吧！', '秘制卤汁管够！', '偷吃怪快退散！']
@@ -1588,7 +1588,7 @@
     food_17: {
       id: 'food_17', name: '冰粉精灵', shortName: '冰粉', role: '折射控场', culinaryRole: 'flavor_support', projType: 'ice_jelly', animRig: 'rig_mage',
       personality: '晶莹剔透，红糖冰晶连续折射', counterTip: '冰晶弹跳折射减速35%+概率冰冻',
-      baseAtk: 10, baseAspd: 1.0, hp: 110, range: 335, muzzleDist: 26, color: '#7DD3FC', accent: '#F472B6', skillCd: 14,
+      baseAtk: 10, baseAspd: 1.0, hp: 110, range: 419, muzzleDist: 26, color: '#7DD3FC', accent: '#F472B6', skillCd: 14,
       skillDesc: '冰晶命中折射弹跳，减速+概率冰冻', unlockChapter: 5,
       forms: ['小冰粉', '红糖冰粉', '水晶冰粉姬', '极光冰仙', '黄金琉璃冰后'],
       lines: ['清凉一夏~', '冰晶折射！', '解辣又控场！']
@@ -1596,7 +1596,7 @@
     food_18: {
       id: 'food_18', name: '烤生蚝巨炮', shortName: '烤生蚝', role: '蓄力激光', culinaryRole: 'crispy_ranged', projType: 'oyster', animRig: 'rig_cannon',
       personality: '深夜海鲜重器，蒜蓉激光贯通全列', counterTip: '对首领与护盾怪额外造成45%伤害',
-      baseAtk: 46, baseAspd: 0.45, hp: 180, range: 440, muzzleDist: 34, color: '#38BDF8', accent: '#FACC15', skillCd: 15,
+      baseAtk: 46, baseAspd: 0.45, hp: 180, range: 550, muzzleDist: 34, color: '#38BDF8', accent: '#FACC15', skillCd: 15,
       skillDesc: '贯通全列蒜蓉激光，对首领/护盾+45%伤', unlockChapter: 5,
       forms: ['生蚝', '蒜蓉生蚝', '珍珠电弧蚝', '深海电磁炮', '黄金深海炮皇'],
       lines: ['蒜蓉能量蓄满！', '全列贯穿！', '海鲜巨炮发射！']
