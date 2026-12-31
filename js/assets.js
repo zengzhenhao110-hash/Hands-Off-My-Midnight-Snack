@@ -121,7 +121,7 @@
   }
 
   var P0_KEYS = {
-    'bg:ch1_fridge': true,
+    'bg:bg_lv01': true,
     'ui:logo_title': true,
     'ui:home_stage_podium': true,
     'ui:home_banner_ribbon': true,
@@ -145,6 +145,11 @@
 
   function getPriority0Keys() {
     return Object.keys(P0_KEYS);
+  }
+
+  function getBgSubpackageForChapter(chapterId) {
+    var ch = Math.max(1, Math.min(8, chapterId || 1));
+    return 'bg_ch' + ch;
   }
 
   function isPriority1(group, key) {
@@ -188,6 +193,8 @@
     ['bg', 'foods', 'foodEvolutions', 'enemies', 'ui', 'props', 'snacks', 'vfx', 'skins'].forEach(function (group) {
       var map = manifest[group] || {};
       Object.keys(map).forEach(function (key) {
+        // Defer per-level backgrounds bg_lv02..bg_lv80 to on-demand chapter subpackage preload
+        if (group === 'bg' && /^bg_lv\d{2}$/.test(key) && key !== 'bg_lv01') return;
         var src = resolveEntrySrc(group, key);
         if (!src) return;
         var item = { group: group, key: key, src: src };
@@ -220,18 +227,17 @@
   function preloadChapter(chapterId) {
     if (!Config.MonetizationConfig.ENABLE_EXTERNAL_ASSETS) return;
     var ch = Math.max(1, Math.min(8, chapterId || 1));
-    var chCfg = Config.CHAPTERS && Config.CHAPTERS[ch - 1];
-    if (chCfg && chCfg.bgKey) {
-      loadOne('bg', chCfg.bgKey, resolveEntrySrc('bg', chCfg.bgKey));
-    }
-    if (ch === 1) loadOne('bg', 'ch1_fridge_freezer', resolveEntrySrc('bg', 'ch1_fridge_freezer'));
-    if (ch === 2) loadOne('bg', 'ch2_stove_prep', resolveEntrySrc('bg', 'ch2_stove_prep'));
-    if (ch === 3) loadOne('bg', 'ch3_table_midnight', resolveEntrySrc('bg', 'ch3_table_midnight'));
-    if (ch === 4) loadOne('bg', 'ch4_locker_rain', resolveEntrySrc('bg', 'ch4_locker_rain'));
-    if (ch === 5) loadOne('bg', 'ch5_izakaya_lantern', resolveEntrySrc('bg', 'ch5_izakaya_lantern'));
-    if (ch === 6) loadOne('bg', 'ch6_bbq_ember', resolveEntrySrc('bg', 'ch6_bbq_ember'));
-    if (ch === 7) loadOne('bg', 'ch7_market_neon', resolveEntrySrc('bg', 'ch7_market_neon'));
-    if (ch === 8) loadOne('bg', 'ch8_hotpot_gold', resolveEntrySrc('bg', 'ch8_hotpot_gold'));
+    var subName = getBgSubpackageForChapter(ch);
+    var loadChBgs = function () {
+      var startLv = (ch - 1) * 10 + 1;
+      var endLv = ch * 10;
+      for (var lv = startLv; lv <= endLv; lv++) {
+        var pad = lv < 10 ? ('0' + lv) : String(lv);
+        var key = 'bg_lv' + pad;
+        loadOne('bg', key, resolveEntrySrc('bg', key));
+      }
+    };
+    loadSubpackage(subName, function () { loadChBgs(); });
     loadOne('ui', 'ui_ch_preview_' + ch, resolveEntrySrc('ui', 'ui_ch_preview_' + ch));
     var propsMap = (Config.AssetManifest && Config.AssetManifest.props) || {};
     Object.keys(propsMap).forEach(function (pk) {
@@ -303,13 +309,23 @@
     if (typeof levelId === 'number' && levelId >= 1 && levelId <= 80) {
       var pad = levelId < 10 ? ('0' + levelId) : String(levelId);
       var lvKey = 'bg_lv' + pad;
+      var ch = Math.max(1, Math.min(8, Math.ceil(levelId / 10)));
+      if (levelId > 1 && getSubpackageState('bg_ch' + ch) === 'idle') {
+        loadSubpackage('bg_ch' + ch, function () {
+          loadOne('bg', lvKey, resolveEntrySrc('bg', lvKey));
+        });
+      }
       var avail = Config.AvailableExternalAssets;
       if (avail && avail['bg:' + lvKey]) {
         var lvImg = getImage('bg', lvKey);
         if (lvImg) return lvImg;
       }
     }
-    return fallbackBgKey ? getImage('bg', fallbackBgKey) : null;
+    if (fallbackBgKey) {
+      var fbImg = getImage('bg', fallbackBgKey);
+      if (fbImg) return fbImg;
+    }
+    return getImage('bg', 'bg_lv01');
   }
 
   function getLoadedKeys() {
@@ -321,6 +337,7 @@
     preloadChapter: preloadChapter,
     loadSubpackage: loadSubpackage,
     getSubpackageState: getSubpackageState,
+    getBgSubpackageForChapter: getBgSubpackageForChapter,
     getPriority0Keys: getPriority0Keys,
     getImage: getImage,
     getLevelBg: getLevelBg,

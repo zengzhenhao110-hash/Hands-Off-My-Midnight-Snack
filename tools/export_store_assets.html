@@ -175,22 +175,6 @@
 
   var AssetManifest = {
     bg: {
-      ch1_fridge: 'assets/bg/ch1_fridge.jpg',
-      ch1_fridge_freezer: 'assets/bg/ch1_fridge_freezer.jpg',
-      ch2_stove: 'assets/bg/ch2_stove.jpg',
-      ch2_stove_prep: 'assets/bg/ch2_stove_prep.jpg',
-      ch3_table: 'assets/bg/ch3_table.jpg',
-      ch3_table_midnight: 'assets/bg/ch3_table_midnight.jpg',
-      ch4_locker: 'assets/bg/ch4_locker.jpg',
-      ch4_locker_rain: 'assets/bg/ch4_locker_rain.jpg',
-      ch5_izakaya: 'assets/bg/ch5_izakaya.jpg',
-      ch5_izakaya_lantern: 'assets/bg/ch5_izakaya_lantern.jpg',
-      ch6_bbq_stall: 'assets/bg/ch6_bbq_stall.jpg',
-      ch6_bbq_ember: 'assets/bg/ch6_bbq_ember.jpg',
-      ch7_night_market: 'assets/bg/ch7_night_market.jpg',
-      ch7_market_neon: 'assets/bg/ch7_market_neon.jpg',
-      ch8_hotpot_palace: 'assets/bg/ch8_hotpot_palace.jpg',
-      ch8_hotpot_gold: 'assets/bg/ch8_hotpot_gold.jpg',
       bg_endless_rooftop: 'assets/bg/bg_endless_rooftop.jpg',
       bg_subpage_tavern: 'assets/bg/bg_subpage_tavern.jpg',
       home_kitchen: 'assets/bg/home_kitchen.jpg',
@@ -581,26 +565,94 @@
       skin_food_08_neon: 'assets/skins/skin_food_08_neon.png'
     }
   };
+  for (var _mBgI = 1; _mBgI <= 80; _mBgI++) {
+    var _mBgPad = _mBgI < 10 ? ('0' + _mBgI) : String(_mBgI);
+    AssetManifest.bg['bg_lv' + _mBgPad] = 'assets/bg/bg_lv' + _mBgPad + '.jpg';
+  }
 
   var AvailableExternalAssets = {
     "bg:bg_endless_rooftop": "assets/bg/bg_endless_rooftop.jpg",
+    "bg:bg_lv01": "assets/bg/bg_lv01.jpg",
+    "bg:bg_lv02": "assets/bg/bg_lv02.jpg",
+    "bg:bg_lv03": "assets/bg/bg_lv03.jpg",
+    "bg:bg_lv04": "assets/bg/bg_lv04.jpg",
+    "bg:bg_lv05": "assets/bg/bg_lv05.jpg",
+    "bg:bg_lv06": "assets/bg/bg_lv06.jpg",
+    "bg:bg_lv07": "assets/bg/bg_lv07.jpg",
+    "bg:bg_lv08": "assets/bg/bg_lv08.jpg",
+    "bg:bg_lv09": "assets/bg/bg_lv09.jpg",
+    "bg:bg_lv10": "assets/bg/bg_lv10.jpg",
+    "bg:bg_lv11": "assets/bg/bg_lv11.jpg",
+    "bg:bg_lv12": "assets/bg/bg_lv12.jpg",
+    "bg:bg_lv13": "assets/bg/bg_lv13.jpg",
+    "bg:bg_lv14": "assets/bg/bg_lv14.jpg",
+    "bg:bg_lv15": "assets/bg/bg_lv15.jpg",
+    "bg:bg_lv16": "assets/bg/bg_lv16.jpg",
+    "bg:bg_lv17": "assets/bg/bg_lv17.jpg",
+    "bg:bg_lv18": "assets/bg/bg_lv18.jpg",
+    "bg:bg_lv19": "assets/bg/bg_lv19.jpg",
+    "bg:bg_lv20": "assets/bg/bg_lv20.jpg",
+    "bg:bg_lv21": "assets/bg/bg_lv21.jpg",
+    "bg:bg_lv22": "assets/bg/bg_lv22.jpg",
+    "bg:bg_lv23": "assets/bg/bg_lv23.jpg",
+    "bg:bg_lv24": "assets/bg/bg_lv24.jpg",
+    "bg:bg_lv25": "assets/bg/bg_lv25.jpg",
+    "bg:bg_lv26": "assets/bg/bg_lv26.jpg",
+    "bg:bg_lv27": "assets/bg/bg_lv27.jpg",
+    "bg:bg_lv28": "assets/bg/bg_lv28.jpg",
+    "bg:bg_lv29": "assets/bg/bg_lv29.jpg",
+    "bg:bg_lv30": "assets/bg/bg_lv30.jpg",
+    "bg:bg_lv31": "assets/bg/bg_lv31.jpg",
+    "bg:bg_lv32": "assets/bg/bg_lv32.jpg",
+    "bg:bg_lv33": "assets/bg/bg_lv33.jpg",
+    "bg:bg_lv34": "assets/bg/bg_lv34.jpg",
+    "bg:bg_lv35": "assets/bg/bg_lv35.jpg",
+    "bg:bg_lv36": "assets/bg/bg_lv36.jpg",
+    "bg:bg_lv37": "assets/bg/bg_lv37.jpg",
+    "bg:bg_lv38": "assets/bg/bg_lv38.jpg",
+    "bg:bg_lv39": "assets/bg/bg_lv39.jpg",
+    "bg:bg_lv40": "assets/bg/bg_lv40.jpg",
+    "bg:bg_lv41": "assets/bg/bg_lv41.jpg",
+    "bg:bg_lv42": "assets/bg/bg_lv42.jpg",
+    "bg:bg_lv43": "assets/bg/bg_lv43.jpg",
+    "bg:bg_lv44": "assets/bg/bg_lv44.jpg",
+    "bg:bg_lv45": "assets/bg/bg_lv45.jpg",
+    "bg:bg_lv46": "assets/bg/bg_lv46.jpg",
+    "bg:bg_lv47": "assets/bg/bg_lv47.jpg",
+    "bg:bg_lv48": "assets/bg/bg_lv48.jpg",
+    "bg:bg_lv49": "assets/bg/bg_lv49.jpg",
+    "bg:bg_lv50": "assets/bg/bg_lv50.jpg",
+    "bg:bg_lv51": "assets/bg/bg_lv51.jpg",
+    "bg:bg_lv52": "assets/bg/bg_lv52.jpg",
+    "bg:bg_lv53": "assets/bg/bg_lv53.jpg",
+    "bg:bg_lv54": "assets/bg/bg_lv54.jpg",
+    "bg:bg_lv55": "assets/bg/bg_lv55.jpg",
+    "bg:bg_lv56": "assets/bg/bg_lv56.jpg",
+    "bg:bg_lv57": "assets/bg/bg_lv57.jpg",
+    "bg:bg_lv58": "assets/bg/bg_lv58.jpg",
+    "bg:bg_lv59": "assets/bg/bg_lv59.jpg",
+    "bg:bg_lv60": "assets/bg/bg_lv60.jpg",
+    "bg:bg_lv61": "assets/bg/bg_lv61.jpg",
+    "bg:bg_lv62": "assets/bg/bg_lv62.jpg",
+    "bg:bg_lv63": "assets/bg/bg_lv63.jpg",
+    "bg:bg_lv64": "assets/bg/bg_lv64.jpg",
+    "bg:bg_lv65": "assets/bg/bg_lv65.jpg",
+    "bg:bg_lv66": "assets/bg/bg_lv66.jpg",
+    "bg:bg_lv67": "assets/bg/bg_lv67.jpg",
+    "bg:bg_lv68": "assets/bg/bg_lv68.jpg",
+    "bg:bg_lv69": "assets/bg/bg_lv69.jpg",
+    "bg:bg_lv70": "assets/bg/bg_lv70.jpg",
+    "bg:bg_lv71": "assets/bg/bg_lv71.jpg",
+    "bg:bg_lv72": "assets/bg/bg_lv72.jpg",
+    "bg:bg_lv73": "assets/bg/bg_lv73.jpg",
+    "bg:bg_lv74": "assets/bg/bg_lv74.jpg",
+    "bg:bg_lv75": "assets/bg/bg_lv75.jpg",
+    "bg:bg_lv76": "assets/bg/bg_lv76.jpg",
+    "bg:bg_lv77": "assets/bg/bg_lv77.jpg",
+    "bg:bg_lv78": "assets/bg/bg_lv78.jpg",
+    "bg:bg_lv79": "assets/bg/bg_lv79.jpg",
+    "bg:bg_lv80": "assets/bg/bg_lv80.jpg",
     "bg:bg_subpage_tavern": "assets/bg/bg_subpage_tavern.jpg",
-    "bg:ch1_fridge": "assets/bg/ch1_fridge.jpg",
-    "bg:ch1_fridge_freezer": "assets/bg/ch1_fridge_freezer.jpg",
-    "bg:ch2_stove": "assets/bg/ch2_stove.jpg",
-    "bg:ch2_stove_prep": "assets/bg/ch2_stove_prep.jpg",
-    "bg:ch3_table": "assets/bg/ch3_table.jpg",
-    "bg:ch3_table_midnight": "assets/bg/ch3_table_midnight.jpg",
-    "bg:ch4_locker": "assets/bg/ch4_locker.jpg",
-    "bg:ch4_locker_rain": "assets/bg/ch4_locker_rain.jpg",
-    "bg:ch5_izakaya": "assets/bg/ch5_izakaya.jpg",
-    "bg:ch5_izakaya_lantern": "assets/bg/ch5_izakaya_lantern.jpg",
-    "bg:ch6_bbq_ember": "assets/bg/ch6_bbq_ember.jpg",
-    "bg:ch6_bbq_stall": "assets/bg/ch6_bbq_stall.jpg",
-    "bg:ch7_market_neon": "assets/bg/ch7_market_neon.jpg",
-    "bg:ch7_night_market": "assets/bg/ch7_night_market.jpg",
-    "bg:ch8_hotpot_gold": "assets/bg/ch8_hotpot_gold.jpg",
-    "bg:ch8_hotpot_palace": "assets/bg/ch8_hotpot_palace.jpg",
     "bg:home_hotpot_hall": "assets/bg/home_hotpot_hall.jpg",
     "bg:home_kitchen": "assets/bg/home_kitchen.jpg",
     "bg:home_lobby_vip": "assets/bg/home_lobby_vip.jpg",
@@ -1355,60 +1407,60 @@
 
   var CHAPTER_STAGE_VISUALS = {
     1: [
-      { bgKey: 'ch1_fridge', ambientTint: null, weather: null, stageLabel: '冷藏清冷夜' },
-      { bgKey: 'ch1_fridge_freezer', ambientTint: null, weather: 'snow', stageLabel: '极寒冰霜室' },
-      { bgKey: 'ch1_fridge', ambientTint: 'rgba(251, 191, 36, 0.14)', weather: null, stageLabel: '暖夜冰箱灯' },
-      { bgKey: 'ch1_fridge_freezer', ambientTint: 'rgba(147, 197, 253, 0.16)', weather: 'snowstorm', stageLabel: '暴风雪雾库' },
-      { bgKey: 'ch1_fridge', ambientTint: 'rgba(239, 68, 68, 0.14)', weather: 'neon', stageLabel: '红警霓虹夜' }
+      { bgKey: 'bg_lv01', ambientTint: null, weather: null, stageLabel: '冷藏清冷夜' },
+      { bgKey: 'bg_lv03', ambientTint: null, weather: 'snow', stageLabel: '极寒冰霜室' },
+      { bgKey: 'bg_lv05', ambientTint: 'rgba(251, 191, 36, 0.14)', weather: null, stageLabel: '暖夜冰箱灯' },
+      { bgKey: 'bg_lv07', ambientTint: 'rgba(147, 197, 253, 0.16)', weather: 'snowstorm', stageLabel: '暴风雪雾库' },
+      { bgKey: 'bg_lv09', ambientTint: 'rgba(239, 68, 68, 0.14)', weather: 'neon', stageLabel: '红警霓虹夜' }
     ],
     2: [
-      { bgKey: 'ch2_stove', ambientTint: null, weather: null, stageLabel: '明火暖灶台' },
-      { bgKey: 'ch2_stove_prep', ambientTint: null, weather: null, stageLabel: '备菜木案台' },
-      { bgKey: 'ch2_stove', ambientTint: 'rgba(249, 115, 22, 0.15)', weather: 'sparks', stageLabel: '大火金焰阵' },
-      { bgKey: 'ch2_stove_prep', ambientTint: 'rgba(148, 163, 184, 0.16)', weather: 'steam', stageLabel: '深夜蒸汽夜' },
-      { bgKey: 'ch2_stove', ambientTint: 'rgba(220, 38, 38, 0.16)', weather: 'sparks', stageLabel: '爆炒红光阵' }
+      { bgKey: 'bg_lv11', ambientTint: null, weather: null, stageLabel: '明火暖灶台' },
+      { bgKey: 'bg_lv13', ambientTint: null, weather: null, stageLabel: '备菜木案台' },
+      { bgKey: 'bg_lv15', ambientTint: 'rgba(249, 115, 22, 0.15)', weather: 'sparks', stageLabel: '大火金焰阵' },
+      { bgKey: 'bg_lv17', ambientTint: 'rgba(148, 163, 184, 0.16)', weather: 'steam', stageLabel: '深夜蒸汽夜' },
+      { bgKey: 'bg_lv19', ambientTint: 'rgba(220, 38, 38, 0.16)', weather: 'sparks', stageLabel: '爆炒红光阵' }
     ],
     3: [
-      { bgKey: 'ch3_table', ambientTint: null, weather: null, stageLabel: '温馨木餐桌' },
-      { bgKey: 'ch3_table_midnight', ambientTint: null, weather: 'gold', stageLabel: '烛光午夜席' },
-      { bgKey: 'ch3_table', ambientTint: 'rgba(253, 224, 71, 0.13)', weather: null, stageLabel: '奶油暖甜夜' },
-      { bgKey: 'ch3_table_midnight', ambientTint: 'rgba(56, 189, 248, 0.16)', weather: 'snow', stageLabel: '月光蓝调席' },
-      { bgKey: 'ch3_table_midnight', ambientTint: 'rgba(245, 158, 11, 0.16)', weather: 'gold', stageLabel: '金烛盛宴夜' }
+      { bgKey: 'bg_lv21', ambientTint: null, weather: null, stageLabel: '温馨木餐桌' },
+      { bgKey: 'bg_lv23', ambientTint: null, weather: 'gold', stageLabel: '烛光午夜席' },
+      { bgKey: 'bg_lv25', ambientTint: 'rgba(253, 224, 71, 0.13)', weather: null, stageLabel: '奶油暖甜夜' },
+      { bgKey: 'bg_lv27', ambientTint: 'rgba(56, 189, 248, 0.16)', weather: 'snow', stageLabel: '月光蓝调席' },
+      { bgKey: 'bg_lv29', ambientTint: 'rgba(245, 158, 11, 0.16)', weather: 'gold', stageLabel: '金烛盛宴夜' }
     ],
     4: [
-      { bgKey: 'ch4_locker', ambientTint: null, weather: null, stageLabel: '蓝紫外卖柜' },
-      { bgKey: 'ch4_locker_rain', ambientTint: null, weather: 'rain', stageLabel: '雨夜霓虹街' },
-      { bgKey: 'ch4_locker', ambientTint: 'rgba(52, 211, 153, 0.14)', weather: 'neon', stageLabel: '极光绿夜色' },
-      { bgKey: 'ch4_locker_rain', ambientTint: 'rgba(99, 102, 241, 0.18)', weather: 'storm', stageLabel: '暴雨闪电夜' },
-      { bgKey: 'ch4_locker_rain', ambientTint: 'rgba(168, 85, 247, 0.18)', weather: 'storm', stageLabel: '紫电警报夜' }
+      { bgKey: 'bg_lv31', ambientTint: null, weather: null, stageLabel: '蓝紫外卖柜' },
+      { bgKey: 'bg_lv33', ambientTint: null, weather: 'rain', stageLabel: '雨夜霓虹街' },
+      { bgKey: 'bg_lv35', ambientTint: 'rgba(52, 211, 153, 0.14)', weather: 'neon', stageLabel: '极光绿夜色' },
+      { bgKey: 'bg_lv37', ambientTint: 'rgba(99, 102, 241, 0.18)', weather: 'storm', stageLabel: '暴雨闪电夜' },
+      { bgKey: 'bg_lv39', ambientTint: 'rgba(168, 85, 247, 0.18)', weather: 'storm', stageLabel: '紫电警报夜' }
     ],
     5: [
-      { bgKey: 'ch5_izakaya', ambientTint: null, weather: null, stageLabel: '日式暖木堂' },
-      { bgKey: 'ch5_izakaya_lantern', ambientTint: null, weather: 'gold', stageLabel: '红灯笼祭夜' },
-      { bgKey: 'ch5_izakaya', ambientTint: 'rgba(244, 114, 182, 0.13)', weather: 'sakura', stageLabel: '樱花微风夜' },
-      { bgKey: 'ch5_izakaya_lantern', ambientTint: 'rgba(251, 146, 60, 0.14)', weather: 'steam', stageLabel: '深夜微醺夜' },
-      { bgKey: 'ch5_izakaya_lantern', ambientTint: 'rgba(239, 68, 68, 0.15)', weather: 'gold', stageLabel: '祭典金红夜' }
+      { bgKey: 'bg_lv41', ambientTint: null, weather: null, stageLabel: '日式暖木堂' },
+      { bgKey: 'bg_lv43', ambientTint: null, weather: 'gold', stageLabel: '红灯笼祭夜' },
+      { bgKey: 'bg_lv45', ambientTint: 'rgba(244, 114, 182, 0.13)', weather: 'sakura', stageLabel: '樱花微风夜' },
+      { bgKey: 'bg_lv47', ambientTint: 'rgba(251, 146, 60, 0.14)', weather: 'steam', stageLabel: '深夜微醺夜' },
+      { bgKey: 'bg_lv49', ambientTint: 'rgba(239, 68, 68, 0.15)', weather: 'gold', stageLabel: '祭典金红夜' }
     ],
     6: [
-      { bgKey: 'ch6_bbq_stall', ambientTint: null, weather: null, stageLabel: '烟火烧烤摊' },
-      { bgKey: 'ch6_bbq_ember', ambientTint: null, weather: 'sparks', stageLabel: '炭火余烬夜' },
-      { bgKey: 'ch6_bbq_stall', ambientTint: 'rgba(168, 85, 247, 0.14)', weather: 'neon', stageLabel: '晚风霓虹摊' },
-      { bgKey: 'ch6_bbq_ember', ambientTint: 'rgba(234, 88, 12, 0.16)', weather: 'sparks', stageLabel: '爆烤烈焰夜' },
-      { bgKey: 'ch6_bbq_ember', ambientTint: 'rgba(220, 38, 38, 0.18)', weather: 'sparks', stageLabel: '焦金红焰夜' }
+      { bgKey: 'bg_lv51', ambientTint: null, weather: null, stageLabel: '烟火烧烤摊' },
+      { bgKey: 'bg_lv53', ambientTint: null, weather: 'sparks', stageLabel: '炭火余烬夜' },
+      { bgKey: 'bg_lv55', ambientTint: 'rgba(168, 85, 247, 0.14)', weather: 'neon', stageLabel: '晚风霓虹摊' },
+      { bgKey: 'bg_lv57', ambientTint: 'rgba(234, 88, 12, 0.16)', weather: 'sparks', stageLabel: '爆烤烈焰夜' },
+      { bgKey: 'bg_lv59', ambientTint: 'rgba(220, 38, 38, 0.18)', weather: 'sparks', stageLabel: '焦金红焰夜' }
     ],
     7: [
-      { bgKey: 'ch7_night_market', ambientTint: null, weather: null, stageLabel: '烟火夜市街' },
-      { bgKey: 'ch7_market_neon', ambientTint: null, weather: 'neon', stageLabel: '赛博霓虹海' },
-      { bgKey: 'ch7_night_market', ambientTint: 'rgba(56, 189, 248, 0.14)', weather: 'gold', stageLabel: '星光夜市夜' },
-      { bgKey: 'ch7_market_neon', ambientTint: 'rgba(236, 72, 153, 0.15)', weather: 'neon', stageLabel: '粉青电音夜' },
-      { bgKey: 'ch7_market_neon', ambientTint: 'rgba(168, 85, 247, 0.17)', weather: 'gold', stageLabel: '狂欢紫金夜' }
+      { bgKey: 'bg_lv61', ambientTint: null, weather: null, stageLabel: '烟火夜市街' },
+      { bgKey: 'bg_lv63', ambientTint: null, weather: 'neon', stageLabel: '赛博霓虹海' },
+      { bgKey: 'bg_lv65', ambientTint: 'rgba(56, 189, 248, 0.14)', weather: 'gold', stageLabel: '星光夜市夜' },
+      { bgKey: 'bg_lv67', ambientTint: 'rgba(236, 72, 153, 0.15)', weather: 'neon', stageLabel: '粉青电音夜' },
+      { bgKey: 'bg_lv69', ambientTint: 'rgba(168, 85, 247, 0.17)', weather: 'gold', stageLabel: '狂欢紫金夜' }
     ],
     8: [
-      { bgKey: 'ch8_hotpot_palace', ambientTint: null, weather: null, stageLabel: '御膳朱红殿' },
-      { bgKey: 'ch8_hotpot_gold', ambientTint: null, weather: 'gold', stageLabel: '金龙御宴殿' },
-      { bgKey: 'ch8_hotpot_palace', ambientTint: 'rgba(239, 68, 68, 0.15)', weather: 'sparks', stageLabel: '沸腾红汤殿' },
-      { bgKey: 'ch8_hotpot_gold', ambientTint: 'rgba(250, 204, 21, 0.16)', weather: 'gold', stageLabel: '皇城金雨殿' },
-      { bgKey: 'ch8_hotpot_gold', ambientTint: 'rgba(220, 38, 38, 0.18)', weather: 'sparks', stageLabel: '魔王金红殿' }
+      { bgKey: 'bg_lv71', ambientTint: null, weather: null, stageLabel: '御膳朱红殿' },
+      { bgKey: 'bg_lv73', ambientTint: null, weather: 'gold', stageLabel: '金龙御宴殿' },
+      { bgKey: 'bg_lv75', ambientTint: 'rgba(239, 68, 68, 0.15)', weather: 'sparks', stageLabel: '沸腾红汤殿' },
+      { bgKey: 'bg_lv77', ambientTint: 'rgba(250, 204, 21, 0.16)', weather: 'gold', stageLabel: '皇城金雨殿' },
+      { bgKey: 'bg_lv79', ambientTint: 'rgba(220, 38, 38, 0.18)', weather: 'sparks', stageLabel: '魔王金红殿' }
     ]
   };
 
@@ -1734,18 +1786,19 @@
 
   function getLevelTerrainVariant(levelId, mode, endlessRot) {
     var lv = Math.max(1, levelId || 1);
-    var ch = mode === 'endless' ? ((endlessRot || 0) % 8) + 1 : Math.min(8, Math.ceil(lv / 10));
+    var clampedLv = mode === 'daily' ? (((lv - 1) % 80) + 1) : Math.max(1, Math.min(80, lv));
+    var ch = mode === 'endless' ? ((endlessRot || 0) % 8) + 1 : Math.min(8, Math.ceil(clampedLv / 10));
     var base = CHAPTER_TERRAIN[ch] || CHAPTER_TERRAIN[1];
     var chCfg = CHAPTERS[ch - 1] || CHAPTERS[0];
-    var lvPad = lv < 10 ? ('0' + lv) : String(lv);
+    var lvPad = clampedLv < 10 ? ('0' + clampedLv) : String(clampedLv);
     var levelBgKey = mode === 'endless' ? null : ('bg_lv' + lvPad);
 
-    if (mode !== 'endless' && lv === 1) {
+    if (mode !== 'endless' && clampedLv === 1) {
       return {
         levelId: 1,
-        levelBgKey: levelBgKey,
+        levelBgKey: 'bg_lv01',
         name: base.name,
-        bgKey: 'ch1_fridge',
+        bgKey: 'bg_lv01',
         ambientTint: null,
         weather: null,
         stageLabel: '冷藏清冷夜',
@@ -1761,19 +1814,19 @@
       };
     }
 
-    var sub = ((lv - 1) % 10) + 1;
+    var sub = ((clampedLv - 1) % 10) + 1;
     var stageIdx = Math.ceil(sub / 2);
     var stageList = CHAPTER_STAGE_VISUALS[ch] || CHAPTER_STAGE_VISUALS[1];
-    var vis = stageList[Math.max(0, Math.min(stageList.length - 1, stageIdx - 1))] || { bgKey: chCfg.bgKey, ambientTint: null, weather: null, stageLabel: '' };
-    var bgKey = vis.bgKey || chCfg.bgKey;
+    var vis = stageList[Math.max(0, Math.min(stageList.length - 1, stageIdx - 1))] || { bgKey: levelBgKey || chCfg.bgKey, ambientTint: null, weather: null, stageLabel: '' };
+    var bgKey = levelBgKey || vis.bgKey || chCfg.bgKey;
     var ambientTint = vis.ambientTint || null;
     var weather = vis.weather || null;
     var stageLabel = vis.stageLabel || '';
 
     if (mode === 'endless') {
       var endlessBgs = [
-        'bg_endless_rooftop', 'ch1_fridge_freezer', 'ch2_stove_prep', 'ch3_table_midnight',
-        'ch4_locker_rain', 'ch5_izakaya_lantern', 'ch6_bbq_ember', 'ch7_market_neon', 'ch8_hotpot_gold'
+        'bg_endless_rooftop', 'bg_lv05', 'bg_lv15', 'bg_lv25',
+        'bg_lv35', 'bg_lv45', 'bg_lv55', 'bg_lv65', 'bg_lv75'
       ];
       bgKey = endlessBgs[(endlessRot || 0) % endlessBgs.length];
       ambientTint = null;
@@ -1802,13 +1855,13 @@
       };
     }
 
-    var route = LEVEL_ROUTE_LIBRARY[Math.min(80, lv)];
+    var route = LEVEL_ROUTE_LIBRARY[clampedLv];
     if (route) {
       return {
-        levelId: lv,
+        levelId: clampedLv,
         levelBgKey: levelBgKey,
         name: route.name,
-        bgKey: bgKey,
+        bgKey: levelBgKey,
         ambientTint: ambientTint,
         weather: weather,
         stageLabel: stageLabel,
@@ -1825,10 +1878,10 @@
     }
 
     return {
-      levelId: lv,
+      levelId: clampedLv,
       levelBgKey: levelBgKey,
       name: base.name,
-      bgKey: bgKey,
+      bgKey: levelBgKey,
       ambientTint: ambientTint,
       weather: weather,
       stageLabel: stageLabel,
@@ -1851,14 +1904,14 @@
   ];
 
   var CHAPTERS = [
-    { id: 1, name: '第1章 冰箱保卫战', shortName: '冰箱', bgKey: 'ch1_fridge', openSlots: 8, hpScale: 1.0, bossId: 'boss_rat', themeColor: '#38BDF8', particleColor: '#7DD3FC' },
-    { id: 2, name: '第2章 灶台攻防战', shortName: '灶台', bgKey: 'ch2_stove', openSlots: 10, hpScale: 1.6, bossId: 'boss_cockroach', themeColor: '#F97316', particleColor: '#FB923C' },
-    { id: 3, name: '第3章 餐桌守卫战', shortName: '餐桌', bgKey: 'ch3_table', openSlots: 12, hpScale: 2.4, bossId: 'boss_cat', themeColor: '#F59E0B', particleColor: '#FDE047' },
-    { id: 4, name: '第4章 外卖柜夜战', shortName: '外卖柜', bgKey: 'ch4_locker', openSlots: 12, hpScale: 3.5, bossId: 'boss_fly', themeColor: '#6366F1', particleColor: '#818CF8' },
-    { id: 5, name: '第5章 深夜食堂', shortName: '食堂', bgKey: 'ch5_izakaya', openSlots: 12, hpScale: 5.0, bossId: 'boss_raccoon', themeColor: '#EF4444', particleColor: '#F87171' },
-    { id: 6, name: '第6章 炭火烧烤摊', shortName: '烧烤摊', bgKey: 'ch6_bbq_stall', openSlots: 12, hpScale: 5.8, bossId: 'boss_dog', themeColor: '#EA580C', particleColor: '#FB923C' },
-    { id: 7, name: '第7章 霓虹夜市街', shortName: '夜市街', bgKey: 'ch7_night_market', openSlots: 12, hpScale: 6.6, bossId: 'boss_seagull', themeColor: '#A855F7', particleColor: '#C084FC' },
-    { id: 8, name: '第8章 御膳火锅宫', shortName: '火锅宫', bgKey: 'ch8_hotpot_palace', openSlots: 12, hpScale: 7.5, bossId: 'boss_gourmet_king', themeColor: '#DC2626', particleColor: '#FACC15' }
+    { id: 1, name: '第1章 冰箱保卫战', shortName: '冰箱', bgKey: 'bg_lv01', openSlots: 8, hpScale: 1.0, bossId: 'boss_rat', themeColor: '#38BDF8', particleColor: '#7DD3FC' },
+    { id: 2, name: '第2章 灶台攻防战', shortName: '灶台', bgKey: 'bg_lv11', openSlots: 10, hpScale: 1.6, bossId: 'boss_cockroach', themeColor: '#F97316', particleColor: '#FB923C' },
+    { id: 3, name: '第3章 餐桌守卫战', shortName: '餐桌', bgKey: 'bg_lv21', openSlots: 12, hpScale: 2.4, bossId: 'boss_cat', themeColor: '#F59E0B', particleColor: '#FDE047' },
+    { id: 4, name: '第4章 外卖柜夜战', shortName: '外卖柜', bgKey: 'bg_lv31', openSlots: 12, hpScale: 3.5, bossId: 'boss_fly', themeColor: '#6366F1', particleColor: '#818CF8' },
+    { id: 5, name: '第5章 深夜食堂', shortName: '食堂', bgKey: 'bg_lv41', openSlots: 12, hpScale: 5.0, bossId: 'boss_raccoon', themeColor: '#EF4444', particleColor: '#F87171' },
+    { id: 6, name: '第6章 炭火烧烤摊', shortName: '烧烤摊', bgKey: 'bg_lv51', openSlots: 12, hpScale: 5.8, bossId: 'boss_dog', themeColor: '#EA580C', particleColor: '#FB923C' },
+    { id: 7, name: '第7章 霓虹夜市街', shortName: '夜市街', bgKey: 'bg_lv61', openSlots: 12, hpScale: 6.6, bossId: 'boss_seagull', themeColor: '#A855F7', particleColor: '#C084FC' },
+    { id: 8, name: '第8章 御膳火锅宫', shortName: '火锅宫', bgKey: 'bg_lv71', openSlots: 12, hpScale: 7.5, bossId: 'boss_gourmet_king', themeColor: '#DC2626', particleColor: '#FACC15' }
   ];
 
   var FOODS = {

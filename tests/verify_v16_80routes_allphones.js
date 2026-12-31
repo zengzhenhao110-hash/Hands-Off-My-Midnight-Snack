@@ -299,8 +299,8 @@ assert(/^v1\.[6-8]\./.test(Config.APP_VERSION), 'Config.APP_VERSION >= v1.6.0 ('
   var evoCards = Config.ROGUELIKE_POOL.filter(function (c) { return c.rarity === 'prismatic' && c.isEvoCard; });
   assert(evoCards.length === 5, 'ROGUELIKE_POOL has 5 prismatic evolution cards');
 
-  // Assets.getLevelBg graceful fallback
-  assert(Assets.getLevelBg(45, 'ch5_izakaya') === Assets.getImage('bg', 'ch5_izakaya'), 'Assets.getLevelBg falls back gracefully');
+  // Assets.getLevelBg returns bg_lv45 or falls back cleanly
+  assert(Assets.getLevelBg(45, 'bg_lv41') === Assets.getImage('bg', 'bg_lv45') || Assets.getLevelBg(45, 'bg_lv41') === Assets.getImage('bg', 'bg_lv41'), 'Assets.getLevelBg resolves bg_lv45 or falls back gracefully');
 })();
 
 // 5. Pure-Node MP3 Frame-Header Audit: ALL 20 BGMs >= 35s & 44.1kHz

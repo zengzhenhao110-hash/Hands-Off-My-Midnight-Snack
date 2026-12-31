@@ -304,8 +304,8 @@
     for (var hti = 0; hti < homeThemeList.length; hti++) {
       if (homeThemeList[hti].id === homeThemeId) { homeThemeCfg = homeThemeList[hti]; break; }
     }
-    var chBgKey = (homeThemeCfg && homeThemeCfg.bgKey) ? homeThemeCfg.bgKey : (chCfg.bgKey || 'ch1_fridge');
-    var extCurBg = NS.Assets ? (NS.Assets.getImage('bg', chBgKey) || (homeThemeCfg && homeThemeCfg.fallbackBg && NS.Assets.getImage('bg', homeThemeCfg.fallbackBg)) || NS.Assets.getImage('bg', chCfg.bgKey || 'ch1_fridge') || NS.Assets.getImage('bg', 'ch1_fridge')) : null;
+    var chBgKey = (homeThemeCfg && homeThemeCfg.bgKey) ? homeThemeCfg.bgKey : (chCfg.bgKey || 'bg_lv01');
+    var extCurBg = NS.Assets ? (NS.Assets.getImage('bg', chBgKey) || (homeThemeCfg && homeThemeCfg.fallbackBg && NS.Assets.getImage('bg', homeThemeCfg.fallbackBg)) || NS.Assets.getImage('bg', chCfg.bgKey || 'bg_lv01') || NS.Assets.getImage('bg', 'bg_lv01')) : null;
     var extPrevBg = (state.chapterFade > 0 && state.prevChapterBgKey && NS.Assets) ? NS.Assets.getImage('bg', state.prevChapterBgKey) : null;
 
     ctx.fillStyle = '#2A1409';

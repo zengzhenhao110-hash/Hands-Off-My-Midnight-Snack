@@ -11,11 +11,11 @@
 - **技术架构**：
   - **纯原生 JavaScript（UMD + `globalThis.NightSnack` 命名空间）**，零重型引擎依赖，无 ESM `import`/`export`。
   - **HTML5 Canvas 2D** 高清贴图渲染 + 仿 Spine 弹性物理动效 + 6 层无缝圆角公路 + 离屏静态舞台缓存。
-  - **Web Audio API + 100 轨立体声 MP3**（Web 端 `fetch + decodeAudioData` 单次锁缓存，小游戏端 `createInnerAudioContext` 8 实例池 + 每音效 4 通道/50ms 节流与高优先级抢占保护；全部 20 首 BGM 均为 `44.1kHz / 96kbps / 40~58s` 无缝淡入淡出长循环；支持 Pitch Shift ±9%、Audio Ducking -6dB、Spatial Audio 左右声道、轻量化 Adaptive Music 与一键总静音 `settings.muted`）。
+  - **Web Audio API + 100 轨立体声 MP3**（Web 端 `fetch + decodeAudioData` 单次锁缓存，小游戏端 `createInnerAudioContext` 8 实例池 + 每音效 4 通道/50ms 节流与高优先级抢占保护；全部 20 首 BGM 均为 `44.1kHz / 64kbps / 40~58s` 无缝淡入淡出长循环；支持 Pitch Shift ±9%、Audio Ducking -6dB、Spatial Audio 左右声道、轻量化 Adaptive Music 与一键总静音 `settings.muted`）。
 - **当前版本规模（`APP_VERSION = 'v1.8.0'`）**：
-  - **388 张** 高清商业图片（`assets/{bg,foods,enemies,ui,props,snacks,vfx,skins}/`）+ 预置 `bg_lv01..80` 独立关卡背景与 `bg_ch1..8` 分包规则
-  - **100 轨** 立体声 MP3（`assets/audio/`，20 首 BGM 全部 `44.1kHz / 96kbps / 40~58s` 无缝微淡入淡出）
-  - **8 章 80 关 80 条独立路线（`LEVEL_ROUTE_LIBRARY` 80/80 唯一签名）** + 无尽守夜模式 + 每日菜单挑战
+  - **452 张** 高清商业图片（含 **80 张逐关独立背景 `bg_lv01.jpg ~ bg_lv80.jpg`**，`600×1067` Progressive JPEG 总计 `<= 7.5 MB`，按 `bg_ch1..bg_ch8` 分包按需加载，16 张旧章节战斗底图已清理，0 闲置资产）
+  - **100 轨** 立体声 MP3（`assets/audio/`，20 首 BGM 全部 `44.1kHz / 64kbps / 40~58s` 无缝微淡入淡出）
+  - **8 章 80 关 80 条独立路线（`LEVEL_ROUTE_LIBRARY` 80/80 唯一签名）+ 80 关一关一景直连** + 无尽守夜模式 + 每日菜单挑战
   - **首页商业级重构（v1.8.0）**：`drawIconMedallion` 专用小图标按钮（彻底消除宽幅横幅压扁畸变）；两侧统一 `100×92` 对称木牌（左补给/攻略/换景、右扭蛋/排行）；底部黄金三联出战排（左翼选关 `156×118` + 中央主战 `366×128` + 右翼无尽 `156×118`）；移除首页木栏版本号水印（移至设置弹窗底部）。
   - **英雄脚底技能充能条 & 战斗 66px 战术木纹条（v1.8.0）**：每名美食单位维护 `skillMaxCd`/`skillChargeRatio`/`skillCastFlash`，脚底绘制 `58×7px` 超薄充能进度条与大招短技能名；战斗长屏底部新增 `66px` 战术木纹条（左放羁绊/流派徽章、右放 `🎬 试用 Lv.3 榴莲重炮` 胶囊），消除 `140px` 死棕空带；图鉴翻页信息改为深木底胶囊 + `#FEF08A` 描边高对比亮字，未解锁 `🔒 2x` 使用实心深木描边底色。
   - **全站大字高清化 & 去花重分层 VFX**：清零全部 `<16px` 代码极微字（战斗 HUD `20~24px` 粗体 `4px` 描边、底栏 3 大按钮 `29px`/`20px`、首页导航 `22px`、留声机 `pageSize=8` 大卡排版）；美食 `106×106`、敌人最小半径 `>= 26`（Boss `60~66`）；所有光环/锅气/羁绊全部下沉到脚底扁平透视层，严禁糊脸，设置中新增“清爽特效模式（`settings.cleanVfx`，默认开启）”。
@@ -23,8 +23,8 @@
   - **全机型自适应排版**：`battleScale` 短屏等比微缩 + `logicalToBattleWorld` 触控逆变换 + 首页弹性布局 + 首页/战斗顶栏【🔊/🔇 一键静音】（0 胶囊重叠）+ 子页面 `84px` 紧凑木头栏。
   - **3 种可击碎障碍物 + 点击集火准星 `🎯` + 道具全清金勋章 + 2.5s 开波预警气泡 + 5 张暴走进化彩卡**
   - **18 种美食**（Lv1~Lv5 阶梯进化 + 4 大职阶被动）+ **34 种坏蛋**（含 9 大首领）+ **全角色 5 套皮肤**
-  - **26 套** 自动化测试脚本（`tests/verify_*.js`，含 `verify_v18_home_skillbar_polish.js`）
-  - 双端首包体积严格控制在 **`<= 2.30 MB (2356 KB)`**
+  - **27 套** 自动化测试脚本（`tests/verify_*.js`，含 `verify_v18_1_80bgs_30mb_gate.js`）
+  - 微信/抖音双红线严格达标：**主包 `<= 2.30 MB (2356 KB)` 且全包总大小 `<= 28 MB`（安全低于微信 30 MB 硬上限）**
 
 ---
 

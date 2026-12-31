@@ -171,16 +171,16 @@ function createMockCtx(trace) {
   }
   assert(allChDistinct, 'All 8 chapters switch bgKey/ambientTint/weather every 2 levels across Lv1..80');
 
-  // 6 new ch3~8 variant bgKeys reachable
+  // Per-level bgKeys reachable across Ch3..8
   var newChBgs = [
-    Config.getLevelTerrainVariant(23, 'campaign', 0).bgKey === 'ch3_table_midnight',
-    Config.getLevelTerrainVariant(33, 'campaign', 0).bgKey === 'ch4_locker_rain',
-    Config.getLevelTerrainVariant(43, 'campaign', 0).bgKey === 'ch5_izakaya_lantern',
-    Config.getLevelTerrainVariant(53, 'campaign', 0).bgKey === 'ch6_bbq_ember',
-    Config.getLevelTerrainVariant(63, 'campaign', 0).bgKey === 'ch7_market_neon',
-    Config.getLevelTerrainVariant(73, 'campaign', 0).bgKey === 'ch8_hotpot_gold'
+    Config.getLevelTerrainVariant(23, 'campaign', 0).bgKey === 'bg_lv23',
+    Config.getLevelTerrainVariant(33, 'campaign', 0).bgKey === 'bg_lv33',
+    Config.getLevelTerrainVariant(43, 'campaign', 0).bgKey === 'bg_lv43',
+    Config.getLevelTerrainVariant(53, 'campaign', 0).bgKey === 'bg_lv53',
+    Config.getLevelTerrainVariant(63, 'campaign', 0).bgKey === 'bg_lv63',
+    Config.getLevelTerrainVariant(73, 'campaign', 0).bgKey === 'bg_lv73'
   ];
-  assert(newChBgs.every(Boolean), 'All 6 new ch3~ch8 variant backgrounds active at levels 23/33/43/53/63/73');
+  assert(newChBgs.every(Boolean), 'All 6 ch3~ch8 per-level backgrounds active at levels 23/33/43/53/63/73');
 
   // Home 6 themes cycle + 0 AABB & 0 capsule overlap
   Storage.reset();

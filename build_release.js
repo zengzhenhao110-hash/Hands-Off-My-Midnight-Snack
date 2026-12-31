@@ -5,7 +5,8 @@ var path = require('path');
 
 var ROOT = __dirname;
 var DIST_DIR = path.join(ROOT, 'dist');
-var FIRST_PKG_LIMIT = 3.5 * 1024 * 1024; // 3.5MB safety threshold (< 3.6MB)
+var FIRST_PKG_LIMIT = 2356 * 1024; // 2.30 MB strict first-package red line
+var TOTAL_PKG_LIMIT = 28 * 1024 * 1024; // 28 MB strict total-package red line (< 30MB WeChat limit)
 var IMG_EXT_RE = /\.(png|jpg|jpeg|webp)$/i;
 
 function rmDirSync(dirPath) {
@@ -156,8 +157,8 @@ function splitDualSubpackages(outDir) {
     }
   });
 
-  // 2. subpackages/assets_bg: all non-ch1_fridge background JPGs (incl. V14 ch3~8 & home themes)
-  //    subpackages/bg_ch1..bg_ch8: V16 per-level backgrounds bg_lv01..bg_lv80
+  // 2. subpackages/assets_bg: home themes, endless & tavern subpage backgrounds
+  //    subpackages/bg_ch1..bg_ch8: per-level backgrounds bg_lv02..bg_lv80 (bg_lv01.jpg stays in first-pkg for instant Lv1/Home)
   var bgSubpkgsUsed = {};
   var bgDir = path.join(outDir, 'assets/bg');
   if (fs.existsSync(bgDir)) {
@@ -165,11 +166,12 @@ function splitDualSubpackages(outDir) {
       var lvMatch = /^bg_lv(\d{2})\./i.exec(f);
       if (lvMatch) {
         var lvNum = parseInt(lvMatch[1], 10);
+        if (lvNum === 1) return; // keep bg_lv01.jpg in first-pkg for instant cold start
         var chNum = Math.max(1, Math.min(8, Math.ceil(lvNum / 10)));
         var subName = 'bg_ch' + chNum;
         moveFile('assets/bg/' + f, subName);
         bgSubpkgsUsed[subName] = true;
-      } else if (!/^(ch1_fridge)\./i.test(f)) {
+      } else {
         moveFile('assets/bg/' + f, 'assets_bg');
       }
     });
@@ -344,8 +346,17 @@ function buildTarget(targetName, platformConst, projectConfigFile) {
   }
 
   var stats = calcDirStats(outDir, true);
-  console.log('[build_release] ' + targetName + ' -> first-pkg ' + stats.fileCount + ' files, ' + (stats.totalBytes / 1024).toFixed(1) + ' KB');
-  return stats;
+  var totalStats = calcDirStats(outDir, false);
+  var firstKB = stats.totalBytes / 1024;
+  var totalMB = totalStats.totalBytes / (1024 * 1024);
+  console.log('[build_release] ' + targetName + ' -> first-pkg ' + stats.fileCount + ' files, ' + firstKB.toFixed(1) + ' KB | total-pkg ' + totalStats.fileCount + ' files, ' + totalMB.toFixed(2) + ' MB');
+  if (stats.totalBytes > FIRST_PKG_LIMIT) {
+    throw new Error('[build_release] ' + targetName + ' first-pkg ' + firstKB.toFixed(1) + ' KB exceeds limit ' + (FIRST_PKG_LIMIT / 1024).toFixed(0) + ' KB!');
+  }
+  if (totalStats.totalBytes > TOTAL_PKG_LIMIT) {
+    throw new Error('[build_release] ' + targetName + ' total-pkg ' + totalMB.toFixed(2) + ' MB exceeds limit ' + (TOTAL_PKG_LIMIT / (1024 * 1024)).toFixed(1) + ' MB!');
+  }
+  return { first: stats, total: totalStats };
 }
 
 if (require.main === module) {

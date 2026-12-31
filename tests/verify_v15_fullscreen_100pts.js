@@ -190,21 +190,19 @@ function createMockCanvas(ctx) {
   assert(Object.keys(chTracks).length === 8, 'Chapters 1..8 map to 8 distinct home BGM tracks');
 })();
 
-// 4. 10 upgraded BGs at 750x1334, core BGM >= 35s @ 44.1kHz, and dual first packages <= 2356 KB
+// 4. 4 HD Home theme BGs at 750x1334 + 80 per-level BGs at 600x1067, core BGM >= 35s @ 44.1kHz, and dual first packages <= 2356 KB
 (function () {
-  var bgs = [
-    'home_hotpot_hall.jpg', 'home_night_market.jpg', 'home_sakura_izakaya.jpg', 'home_snow_oden.jpg',
-    'ch3_table_midnight.jpg', 'ch4_locker_rain.jpg', 'ch5_izakaya_lantern.jpg', 'ch6_bbq_ember.jpg',
-    'ch7_market_neon.jpg', 'ch8_hotpot_gold.jpg'
+  var homeBgs = [
+    'home_hotpot_hall.jpg', 'home_night_market.jpg', 'home_sakura_izakaya.jpg', 'home_snow_oden.jpg'
   ];
   var dimOut = cp.execFileSync('python3', ['-c',
     'from PIL import Image; import json; ' +
-    'bgs=' + JSON.stringify(bgs) + '; ' +
+    'bgs=' + JSON.stringify(homeBgs) + '; ' +
     'print(json.dumps({b: list(Image.open("assets/bg/"+b).size) for b in bgs}))'
   ], { cwd: ROOT }).toString().trim();
   var dims = JSON.parse(dimOut);
-  var all750 = bgs.every(function (b) { return dims[b][0] === 750 && dims[b][1] === 1334; });
-  assert(all750, 'All 10 upgraded backgrounds are exact 750x1334');
+  var all750 = homeBgs.every(function (b) { return dims[b][0] === 750 && dims[b][1] === 1334; });
+  assert(all750, 'All 4 upgraded home theme backgrounds are exact 750x1334');
 
   var coreBgms = ['bgm_home.mp3', 'bgm_battle.mp3', 'bgm_boss.mp3', 'bgm_ch1_fridge.mp3', 'bgm_ch2_stove.mp3', 'bgm_hotpot_lava.mp3', 'bgm_hype_wok_rock.mp3', 'bgm_fun_snack_party.mp3'];
   var allAudioOk = coreBgms.every(function (name) {

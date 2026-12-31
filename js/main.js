@@ -42,7 +42,7 @@
     this.nameModal = { open: false, draft: '', fromFirstWin: false, engraveAnim: 0 };
     this.pendingNameCeremony = false;
     this.chapterFade = 0;
-    this.prevChapterBgKey = 'ch1_fridge';
+    this.prevChapterBgKey = 'bg_lv01';
     this.chefSpeech = null;
     this.chefMood = 'happy';
     this._chefBag = [];
@@ -758,6 +758,7 @@
     if (NS.Assets && NS.Assets.loadSubpackage) {
       NS.Assets.loadSubpackage('hero_evo');
       NS.Assets.loadSubpackage('assets_bg');
+      NS.Assets.loadSubpackage('bg_ch' + Math.max(1, Math.min(8, this.engine.chapter || 1)));
       if (levelId >= 11 || mode === 'endless' || mode === 'daily') NS.Assets.loadSubpackage('chapter_expand');
     }
     Audio.setBgmMode(mode === 'endless' ? 'endless' : (this.engine.levelCfg.hasBoss ? 'boss' : 'battle'), this.engine.chapter);

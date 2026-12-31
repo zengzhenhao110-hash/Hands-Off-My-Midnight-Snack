@@ -42,7 +42,7 @@ function createMockCtx() {
   assert(availKeys.length >= 253, 'AvailableExternalAssets registers >= 253 HD images (got ' + availKeys.length + ')');
 
   var v5Required = [
-    'bg:bg_subpage_tavern', 'bg:ch1_fridge_freezer', 'bg:ch2_stove_prep',
+    'bg:bg_subpage_tavern', 'bg:bg_lv01', 'bg:bg_lv03', 'bg:bg_lv11', 'bg:bg_lv13',
     'ui:chef_girl_cheer', 'ui:ui_header_wood', 'ui:ui_panel_scroll',
     'ui:ui_chest_bronze', 'ui:ui_chest_silver', 'ui:ui_chest_gold',
     'ui:ui_card_level_open', 'ui:ui_card_level_boss', 'ui:ui_card_level_lock',
@@ -124,11 +124,11 @@ function createMockCtx() {
   var t11 = Config.getLevelTerrainVariant(11, 'campaign', 0);
   var t13 = Config.getLevelTerrainVariant(13, 'campaign', 0);
   assert(
-    t1.bgKey === 'ch1_fridge' && t3.bgKey === 'ch1_fridge_freezer' &&
+    t1.bgKey === 'bg_lv01' && t3.bgKey === 'bg_lv03' &&
     t1.name !== t2.name && t2.name !== t3.name && t3.name !== t4.name && t4.name !== t5.name &&
     t2.specialTiles.some(function (st) { return st.type === 'tile_frost_pad'; }) &&
     t4.specialTiles.some(function (st) { return st.type === 'tile_spice_pad'; }) &&
-    t11.bgKey === 'ch2_stove' && t13.bgKey === 'ch2_stove_prep',
+    t11.bgKey === 'bg_lv11' && t13.bgKey === 'bg_lv13',
     'Ch1 Lv1-5 & Ch2 Lv11-13 have distinct bgKey, route topology, obstacles, and special tiles'
   );
 })();
