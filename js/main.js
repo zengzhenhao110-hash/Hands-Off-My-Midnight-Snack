@@ -617,39 +617,65 @@
           Platform.vibrateShort('light');
           if (NS.Analytics) NS.Analytics.track('merge_milestone', { foodId: d.foodId, toLevel: d.level });
         },
-        shoot: function (fid) { Audio.playShoot(fid); },
-        crit: function () { Audio.playCrit(); },
-        coin: function () { if (Audio.playCoin) Audio.playCoin(); },
+        shoot: function (fid, meta) { Audio.playShoot(fid, meta); },
+        crit: function (meta) { Audio.playCrit(meta); },
+        coin: function (meta) { if (Audio.playCoin) Audio.playCoin(meta); },
         freeze: function () { Audio.playFreeze(); },
-        enemyWalk: function (kind) { if (Audio.playEnemyWalk) Audio.playEnemyWalk(kind); },
+        enemyWalk: function (kind, meta) { if (Audio.playEnemyWalk) Audio.playEnemyWalk(kind, meta); },
         enemyAttack: function (kind) {
           if (Audio.playEnemyAttack) Audio.playEnemyAttack(kind);
-          if (kind === 'boss_roar') Platform.vibrateShort('heavy');
+          if (kind === 'boss_roar') {
+            if (Audio.duckBgm) Audio.duckBgm(0.9, 6);
+            Platform.vibrateShort('heavy');
+          }
         },
-        hitKind: function (kind) { if (Audio.playHitKind) Audio.playHitKind(kind); },
+        hitKind: function (kind, meta) { if (Audio.playHitKind) Audio.playHitKind(kind, meta); },
+        killPop: function (meta) {
+          if (Audio.playKillPop) Audio.playKillPop(Boolean(meta && meta.isEliteOrBoss), meta);
+          if (meta && meta.isBoss && Audio.duckBgm) Audio.duckBgm(0.8, 6);
+        },
         enemyFlee: function () { if (Audio.playEnemyFlee) Audio.playEnemyFlee(); },
-        spatula: function () { Audio.playSpatula(); Platform.vibrateShort('heavy'); },
+        spatula: function () {
+          if (Audio.duckBgm) Audio.duckBgm(0.65, 6);
+          Audio.playSpatula();
+          Platform.vibrateShort('heavy');
+        },
         wokHei: function () {
+          if (Audio.duckBgm) Audio.duckBgm(0.55, 6);
           Audio.playWokHei();
           Audio.setBgmMode('wokhei');
           Platform.vibrateShort('heavy');
           if (NS.Analytics) NS.Analytics.track('wokhei_trigger', { levelId: levelId });
         },
-        lv5Merge: function () { Audio.playLv5Celebration(); Platform.vibrateShort('heavy'); },
+        lv5Merge: function () {
+          if (Audio.duckBgm) Audio.duckBgm(0.85, 6);
+          Audio.playLv5Celebration();
+          Platform.vibrateShort('heavy');
+        },
         steal: function () { Audio.playSteal(); },
         recover: function () { Audio.playRecover(); },
         bossWarn: function () {
+          if (Audio.duckBgm) Audio.duckBgm(1.0, 6);
           Audio.playBossAlarm();
           Audio.setBgmMode('boss', self.engine ? self.engine.chapter : 1);
           Platform.vibrateShort('heavy');
           if (NS.Analytics) NS.Analytics.track('boss_warn', { levelId: levelId });
         },
         bossActive: function () { Audio.setBgmMode('boss', self.engine ? self.engine.chapter : 1); },
-        propBreak: function () { if (Audio.playPropBreak) Audio.playPropBreak(); Platform.vibrateShort('medium'); },
+        propBreak: function (meta) { if (Audio.playPropBreak) Audio.playPropBreak(meta); Platform.vibrateShort('medium'); },
+        propAllClear: function () {
+          if (Audio.duckBgm) Audio.duckBgm(0.8, 6);
+          if (Audio.playVictoryFanfare) Audio.playVictoryFanfare();
+          else if (Audio.playPraiseFanfare) Audio.playPraiseFanfare();
+          Platform.vibrateShort('heavy');
+        },
         debrisShatter: function () { if (Audio.playDebrisShatter) Audio.playDebrisShatter(); },
         slowmoKo: function () { if (Audio.playSlowmoKo) Audio.playSlowmoKo(); Platform.vibrateShort('heavy'); },
         enemySkinSfx: function (skinId) { if (Audio.playEnemySkinSfx) Audio.playEnemySkinSfx(skinId); },
-        synergyBoom: function () { if (Audio.playSynergyBoom) Audio.playSynergyBoom(); },
+        synergyBoom: function () {
+          if (Audio.duckBgm) Audio.duckBgm(0.45, 6);
+          if (Audio.playSynergyBoom) Audio.playSynergyBoom();
+        },
         comboTier: function () { if (Audio.playComboTier) Audio.playComboTier(); },
         oilSplash: function () { if (Audio.playOilSplash) Audio.playOilSplash(); },
         portalWarp: function () { if (Audio.playPortalWarp) Audio.playPortalWarp(); },
@@ -679,6 +705,8 @@
           if (Storage.setTutorialV14State) Storage.setTutorialV14State({ skipped: true });
         },
         win: function (sum) {
+          if (Audio.duckBgm) Audio.duckBgm(0.75, 6);
+          if (Audio.setAdaptiveIntensity) Audio.setAdaptiveIntensity(0);
           self.resultStampTimer = 0;
           var preSave = Storage.get();
           var prevCoins = (preSave && preSave.totalCoins) || 0;
@@ -827,6 +855,7 @@
         this.gachaAnim.phase = 'reveal';
         this.gachaAnim.timer = 0;
         if (this.gachaAnim.hasJackpot) {
+          if (Audio.duckBgm) Audio.duckBgm(0.75, 6);
           if (Audio.playGachaJackpot) Audio.playGachaJackpot();
           Platform.vibrateShort('heavy');
           this.spawnShopBurst('vfx_chest_open_glow', 375, 420, 210);
@@ -857,6 +886,17 @@
       this.engine.update(dt * this.speed);
       if (prevWok > 0 && this.engine.wokHeiTimer <= 0 && this.engine.phase === 'PLAYING') {
         Audio.setBgmMode(this.engine.mode === 'endless' ? 'endless' : (this.engine.levelCfg.hasBoss ? 'boss' : 'battle'), this.engine.chapter);
+      }
+      if (Audio.setAdaptiveIntensity && this.engine.phase === 'PLAYING') {
+        this._adaptiveTimer = (this._adaptiveTimer || 0) - dt;
+        if (this._adaptiveTimer <= 0) {
+          this._adaptiveTimer = 0.25;
+          var trk = this.engine.getWaveTrackState ? this.engine.getWaveTrackState() : {};
+          var bossNow = this.engine.getBossEnemy ? this.engine.getBossEnemy() : null;
+          var isFinalWave = trk.totalWaves && (this.engine.waveIndex + 1 >= trk.totalWaves);
+          var intensity = (this.engine.wokHeiTimer > 0 || (bossNow && bossNow.enraged) || (trk.isDanger && isFinalWave)) ? 1.0 : (trk.isDanger || bossNow || isFinalWave ? 0.6 : 0);
+          Audio.setAdaptiveIntensity(intensity);
+        }
       }
       var curQual = (Storage.get().settings && Storage.get().settings.quality) || 'high';
       if (curQual !== 'low' && this.engine.phase === 'PLAYING' && (this.engine.chapter === 2 || this.engine.chapter === 5 || this.engine.chapter === 8 || this.engine.wokHeiTimer > 0)) {
@@ -1761,10 +1801,21 @@
           }
         });
         break;
+      case 'btn_toggle_mute':
+        if (Audio.toggleMute) {
+          var mutedNow = Audio.toggleMute();
+          this.showToast(mutedNow ? '🔇 已全部静音' : '🔊 已恢复声音', mutedNow ? '#F87171' : '#4ADE80', 1.6);
+        }
+        break;
       case 'btn_settings': this.settingsOpen = true; break;
       case 'btn_set_music': save.settings.music = !save.settings.music; Storage.save(); break;
       case 'btn_set_sfx': save.settings.sfx = !save.settings.sfx; Storage.save(); break;
       case 'btn_set_vib': save.settings.vibration = !save.settings.vibration; Storage.save(); break;
+      case 'btn_set_clean_vfx':
+        save.settings.cleanVfx = !(save.settings.cleanVfx !== false);
+        Storage.save();
+        this.showToast(save.settings.cleanVfx ? '✨ 已开启清爽特效模式（推荐）' : '🎆 已切换华丽特效模式', '#38BDF8', 1.8);
+        break;
       case 'btn_set_qual':
         var order = ['high', 'medium', 'low'];
         save.settings.quality = order[(order.indexOf(save.settings.quality) + 1) % order.length];
@@ -1794,7 +1845,7 @@
       case 'btn_pause_resume': this.pauseOpen = false; break;
       case 'btn_pause_retry': this.startLevel(this.engine.levelId, this.engine.mode); break;
       case 'btn_pause_settings': this.settingsOpen = true; break;
-      case 'btn_pause_home': this.pauseOpen = false; this.resultSeq = null; this.screen = 'HOME'; Audio.setBgmMode('home', this.selectedChapter); break;
+      case 'btn_pause_home': this.pauseOpen = false; this.resultSeq = null; this.screen = 'HOME'; if (Audio.setAdaptiveIntensity) Audio.setAdaptiveIntensity(0); Audio.setBgmMode('home', this.selectedChapter); break;
       case 'btn_speed':
         if (save.speed2xUnlocked) this.speed = this.speed === 1 ? 2 : 1;
         else {

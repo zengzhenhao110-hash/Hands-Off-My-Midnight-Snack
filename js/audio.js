@@ -55,11 +55,15 @@
   var _bufferCache = {};
   var _bufferState = {};
   var _lastSfxTs = {};
+  var _sfxPerKeyActive = {};
+  var _sfxGlobalActive = 0;
   var _sfxWindowStart = 0;
   var _sfxWindowCount = 0;
   var _audioPreloadStarted = false;
   var _webBgmSource = null;
   var _webBgmGain = null;
+  var _webBgmDuckGain = null;
+  var _webBgmFilter = null;
   var _webBgmTrack = '';
   var _miniBgm = null;
   var _miniBgmTrack = '';
@@ -69,6 +73,12 @@
   var _fileBgmTrack = '';
   var _fileSfxPool = [];
   var _fileSfxIdx = 0;
+  var _duckGain = 1.0;
+  var _duckTimer = null;
+  var _duckRestoreTimer = null;
+  var _adaptiveIntensity = 0;
+  var _baseBgmVol = 0.35;
+  var _mutedMemory = false;
 
   function isHttpWeb() {
     return Boolean(root.location && (root.location.protocol === 'http:' || root.location.protocol === 'https:'));
@@ -85,12 +95,61 @@
     return 'assets/audio/' + name + '.mp3';
   }
 
+  function computeSpatialPan(x) {
+    if (typeof x !== 'number' || isNaN(x)) return 0;
+    var pan = ((x - 375) / 375) * 0.65;
+    return Math.max(-0.65, Math.min(0.65, pan));
+  }
+
+  function extractCoordX(xOrMeta) {
+    if (typeof xOrMeta === 'number') return xOrMeta;
+    if (xOrMeta && typeof xOrMeta.x === 'number') return xOrMeta.x;
+    return undefined;
+  }
+
+  function isMuted() {
+    if (NS.Storage && NS.Storage.get) {
+      var st = NS.Storage.get().settings;
+      return Boolean(st && st.muted);
+    }
+    return _mutedMemory;
+  }
+
+  function setMuted(flag) {
+    var next = Boolean(flag);
+    _mutedMemory = next;
+    if (NS.Storage && NS.Storage.get) {
+      var s = NS.Storage.get();
+      if (!s.settings) s.settings = {};
+      s.settings.muted = next;
+      if (NS.Storage.save) NS.Storage.save({ reason: 'mute' });
+    }
+    if (next) {
+      stopBgm();
+    } else if (!_bgmPausedByHide && isMusicOn()) {
+      startBgmLoop();
+    }
+    return next;
+  }
+
+  function toggleMute() {
+    return setMuted(!isMuted());
+  }
+
   function isSfxOn() {
-    return !NS.Storage || NS.Storage.get().settings.sfx !== false;
+    return !isMuted() && (!NS.Storage || NS.Storage.get().settings.sfx !== false);
   }
 
   function isMusicOn() {
-    return !NS.Storage || NS.Storage.get().settings.music !== false;
+    return !isMuted() && (!NS.Storage || NS.Storage.get().settings.music !== false);
+  }
+
+  function getDuckGain() {
+    return _duckGain;
+  }
+
+  function getAdaptiveIntensity() {
+    return _adaptiveIntensity;
   }
 
   function ensureContext() {
@@ -240,13 +299,27 @@
 
   var WALK_SFX = { sfx_step_patter: 1, sfx_wing_flap: 1, sfx_slime_squish: 1, sfx_roll_rumble: 1 };
   var HIT_SFX = { sfx_hit_thud: 1, sfx_hit_burn: 1, sfx_hit_freeze: 1, sfx_shield_clang: 1 };
-  var PRIORITY_UI_SFX = { sfx_shop_buy: 1, sfx_upgrade_power: 1, sfx_shop_coins_fly: 1, sfx_error_buzz: 1, sfx_boss_roar: 1, sfx_firework_pop: 1, sfx_victory_fanfare: 1, sfx_star_pop: 1, sfx_coin: 1, sfx_coin_scatter: 1, sfx_coin_converge: 1, sfx_slowmo_ko: 1, sfx_debris_shatter: 1, sfx_gacha_spin: 1, sfx_gacha_jackpot: 1, sfx_card_element: 1 };
+  var HIGH_PRIORITY_SFX = {
+    sfx_spatula: 1, sfx_crit: 1, sfx_boss_warn: 1, sfx_boss_roar: 1, sfx_kill_pop: 1,
+    sfx_star_pop: 1, sfx_merge_5: 1, sfx_evolve_tier: 1, sfx_win: 1, sfx_victory_fanfare: 1,
+    sfx_synergy_boom: 1, sfx_slowmo_ko: 1, sfx_gacha_jackpot: 1, sfx_praise_fanfare: 1
+  };
+  var PRIORITY_UI_SFX = {
+    sfx_shop_buy: 1, sfx_upgrade_power: 1, sfx_shop_coins_fly: 1, sfx_error_buzz: 1,
+    sfx_firework_pop: 1, sfx_coin_scatter: 1, sfx_coin_converge: 1, sfx_debris_shatter: 1,
+    sfx_gacha_spin: 1, sfx_card_element: 1, sfx_prop_break: 1
+  };
+  var MAX_CHANNELS_PER_KEY = 4;
 
   function isThrottled(name, customMinGap) {
     var now = Date.now();
-    var minGap = customMinGap !== undefined ? customMinGap : (WALK_SFX[name] ? 150 : (HIT_SFX[name] ? 75 : (name === 'sfx_arrow' ? 80 : 60)));
-    if (_lastSfxTs[name] && now - _lastSfxTs[name] < minGap) return true;
-    if (PRIORITY_UI_SFX[name]) {
+    var isHigh = Boolean(HIGH_PRIORITY_SFX[name]);
+    var minGap = customMinGap !== undefined ? customMinGap : (WALK_SFX[name] ? 130 : (isHigh ? 50 : 50));
+    if (!isHigh && _lastSfxTs[name] && now - _lastSfxTs[name] < minGap) return true;
+    if (isHigh && _lastSfxTs[name] && now - _lastSfxTs[name] < 30) return true;
+    var activeForKey = _sfxPerKeyActive[name] || 0;
+    if (!isHigh && activeForKey >= MAX_CHANNELS_PER_KEY) return true;
+    if (isHigh || PRIORITY_UI_SFX[name]) {
       _lastSfxTs[name] = now;
       return false;
     }
@@ -254,55 +327,100 @@
       _sfxWindowStart = now;
       _sfxWindowCount = 0;
     }
-    if (_sfxWindowCount >= 4) return true;
+    if (_sfxWindowCount >= 6) return true;
     _sfxWindowCount++;
     _lastSfxTs[name] = now;
     return false;
   }
 
+  function acquireChannel(name, releaseMs) {
+    _sfxPerKeyActive[name] = (_sfxPerKeyActive[name] || 0) + 1;
+    _sfxGlobalActive++;
+    var released = false;
+    var release = function () {
+      if (released) return;
+      released = true;
+      _sfxPerKeyActive[name] = Math.max(0, (_sfxPerKeyActive[name] || 1) - 1);
+      _sfxGlobalActive = Math.max(0, _sfxGlobalActive - 1);
+    };
+    if (typeof setTimeout === 'function') {
+      setTimeout(release, releaseMs || 380);
+    }
+    return release;
+  }
+
+  function computePitchRate(baseRate, pitchJitter) {
+    var b = baseRate || 1.0;
+    if (!pitchJitter || pitchJitter <= 0) return b;
+    return b * (1 + (Math.random() * 2 - 1) * pitchJitter);
+  }
+
+  function getAudioPoolStats() {
+    return {
+      maxPerKey: MAX_CHANNELS_PER_KEY,
+      minCooldownMs: 50,
+      activeGlobal: _sfxGlobalActive,
+      activeByKey: Object.assign({}, _sfxPerKeyActive),
+      highPriorityKeys: Object.keys(HIGH_PRIORITY_SFX)
+    };
+  }
+
   function playMp3Sfx(name, opts) {
     opts = opts || {};
     if (!isSfxOn() || isThrottled(name, opts.minGap)) return true;
-    var rate = opts.rate || 1.0;
+    var rate = computePitchRate(opts.rate || 1.0, opts.pitchJitter || 0);
+    var pan = (typeof opts.x === 'number') ? computeSpatialPan(opts.x) : 0;
+    var gainVal = opts.gain !== undefined ? opts.gain : 0.65;
+    if (WALK_SFX[name] && Math.abs(pan) > 0.35) {
+      gainVal *= 0.85; // 15% edge attenuation for non-core walk SFX
+    }
+    var release = acquireChannel(name, 420);
 
     var api = NS.Platform ? NS.Platform.getMiniGameApi() : null;
     if (api && typeof api.createInnerAudioContext === 'function') {
       try {
-        if (_miniSfxPool.length < 6) {
+        if (_miniSfxPool.length < 8) {
           var inst = api.createInnerAudioContext();
-          inst.volume = 0.65;
+          inst.volume = gainVal;
           if (typeof inst.onError === 'function') {
-            inst.onError(function () {});
+            inst.onError(function () { release(); });
+          }
+          if (typeof inst.onEnded === 'function') {
+            inst.onEnded(function () { release(); });
           }
           _miniSfxPool.push(inst);
         }
         var ctxMini = _miniSfxPool[_miniPoolIdx % _miniSfxPool.length];
         _miniPoolIdx++;
         if (ctxMini.stop) try { ctxMini.stop(); } catch (e0) {}
+        ctxMini.volume = gainVal;
         ctxMini.src = getTrackSrc(name);
         if (typeof ctxMini.playbackRate === 'number') ctxMini.playbackRate = rate;
         ctxMini.play();
         return true;
       } catch (e) {
+        release();
         return false;
       }
     }
 
     if (isFileWeb()) {
       try {
-        if (_fileSfxPool.length < 4) {
+        if (_fileSfxPool.length < 6) {
           var fInst = new root.Audio();
-          fInst.volume = opts.gain || 0.65;
+          fInst.volume = gainVal;
           _fileSfxPool.push(fInst);
         }
         var fEl = _fileSfxPool[_fileSfxIdx % _fileSfxPool.length];
         _fileSfxIdx++;
+        fEl.volume = gainVal;
         fEl.src = getTrackSrc(name);
         if (typeof fEl.playbackRate === 'number') fEl.playbackRate = rate;
         var fPlay = fEl.play();
         if (fPlay && typeof fPlay.catch === 'function') fPlay.catch(function () {});
         return true;
       } catch (eFile) {
+        release();
         return false;
       }
     }
@@ -310,21 +428,34 @@
     var buf = _bufferCache[name];
     if (!buf) {
       loadWebBuffer(name);
+      release();
       return false;
     }
     var ctx = ensureContext();
-    if (!ctx || ctx.state === 'suspended') return false;
+    if (!ctx || ctx.state === 'suspended') {
+      release();
+      return false;
+    }
     try {
       var src = ctx.createBufferSource();
       var gain = ctx.createGain();
       src.buffer = buf;
       src.playbackRate.value = rate;
-      gain.gain.value = opts.gain || 0.65;
+      gain.gain.value = gainVal;
+      src.onended = release;
       src.connect(gain);
-      gain.connect(ctx.destination);
+      if (typeof ctx.createStereoPanner === 'function') {
+        var panner = ctx.createStereoPanner();
+        panner.pan.value = pan;
+        gain.connect(panner);
+        panner.connect(ctx.destination);
+      } else {
+        gain.connect(ctx.destination);
+      }
       src.start(0);
       return true;
     } catch (e2) {
+      release();
       return false;
     }
   }
@@ -397,10 +528,22 @@
     }
   }
 
-  function playShoot(foodId, skinId) {
+  function playShoot(foodId, skinOrOpts) {
+    var isObj = Boolean(skinOrOpts && typeof skinOrOpts === 'object');
+    var skinId = isObj ? skinOrOpts.skinId : skinOrOpts;
+    var x = isObj ? skinOrOpts.x : undefined;
+    var isHeavy = isObj && Boolean(skinOrOpts.isHeavy || skinOrOpts.isCrit || foodId === 'food_12' || foodId === 'food_15' || foodId === 'food_18');
     var effSkin = skinId || (NS.Storage && NS.Storage.getEquippedFoodSkin ? NS.Storage.getEquippedFoodSkin(foodId) : 'default');
+    if (isHeavy && isSfxOn() && typeof setTimeout === 'function') {
+      setTimeout(function () {
+        if (!isSfxOn()) return;
+        if (!playMp3Sfx('sfx_arrow', { gain: 0.22, rate: 1.35, pitchJitter: 0.10, x: x, minGap: 60 })) {
+          playTone(1450, 0.032, 'triangle', 0.055, 760);
+        }
+      }, 50);
+    }
     if (effSkin && effSkin !== 'default') {
-      if (playMp3Sfx('sfx_skin_' + effSkin, { gain: 0.45 })) return;
+      if (playMp3Sfx('sfx_skin_' + effSkin, { gain: 0.45, pitchJitter: 0.09, x: x })) return;
     }
     var trackMap = {
       food_01: 'sfx_punch', food_02: 'sfx_arrow', food_03: 'sfx_magic', food_04: 'sfx_cannon',
@@ -410,7 +553,7 @@
       food_16: 'sfx_bubble_poison', food_17: 'sfx_ice_chime', food_18: 'sfx_laser_charge'
     };
     var track = trackMap[foodId] || 'sfx_punch';
-    if (playMp3Sfx(track, { gain: 0.42 })) return;
+    if (playMp3Sfx(track, { gain: 0.42, pitchJitter: 0.09, x: x })) return;
 
     if (foodId === 'food_02') playTone(720, 0.045, 'square', 0.04, 460);
     else if (foodId === 'food_03') playTone(480, 0.07, 'sine', 0.06, 360);
@@ -418,22 +561,24 @@
     else playTone(560, 0.055, 'triangle', 0.055, 380);
   }
 
-  function playHitKind(kind) {
+  function playHitKind(kind, xOrMeta) {
+    var x = extractCoordX(xOrMeta);
     var track = kind === 'shield' ? 'sfx_shield_clang' : (kind === 'freeze' || kind === 'ice' ? 'sfx_hit_freeze' : (kind === 'burn' || kind === 'poison' ? 'sfx_hit_burn' : 'sfx_hit_thud'));
-    if (playMp3Sfx(track, { gain: 0.45 })) return;
+    if (playMp3Sfx(track, { gain: 0.45, pitchJitter: 0.09, x: x })) return;
     if (kind === 'shield') playTone(920, 0.08, 'square', 0.08, 620);
     else if (kind === 'freeze' || kind === 'ice') playTone(980, 0.12, 'sine', 0.07, 1480);
     else if (kind === 'burn' || kind === 'poison') playTone(260, 0.07, 'sawtooth', 0.05, 190);
     else playTone(220, 0.04, 'triangle', 0.04, 140);
   }
 
-  function playHit() {
-    playHitKind('phys');
+  function playHit(xOrMeta) {
+    playHitKind('phys', xOrMeta);
   }
 
-  function playEnemyWalk(kind) {
+  function playEnemyWalk(kind, xOrMeta) {
+    var x = extractCoordX(xOrMeta);
     var track = kind === 'fly' ? 'sfx_wing_flap' : (kind === 'slime' ? 'sfx_slime_squish' : (kind === 'roll' ? 'sfx_roll_rumble' : 'sfx_step_patter'));
-    if (playMp3Sfx(track, { gain: 0.34 })) return;
+    if (playMp3Sfx(track, { gain: 0.34, pitchJitter: 0.09, x: x })) return;
     if (kind === 'fly') playTone(460, 0.04, 'sine', 0.03, 540);
     else if (kind === 'slime') playTone(190, 0.06, 'sine', 0.035, 130);
     else if (kind === 'roll') playTone(120, 0.07, 'triangle', 0.04, 95);
@@ -450,7 +595,7 @@
   }
 
   function playEnemyFlee() {
-    if (!playMp3Sfx('sfx_enemy_flee', { gain: 0.48 })) {
+    if (!playMp3Sfx('sfx_enemy_flee', { gain: 0.48, pitchJitter: 0.09 })) {
       playTone(540, 0.14, 'triangle', 0.10, 860);
     }
   }
@@ -513,23 +658,41 @@
     }
   }
 
-  function playPropBreak() {
+  function playPropBreak(xOrMeta) {
     unlock();
-    if (!playMp3Sfx('sfx_prop_break', { gain: 0.68 })) {
+    var x = extractCoordX(xOrMeta);
+    if (!playMp3Sfx('sfx_prop_break', { gain: 0.68, pitchJitter: 0.09, x: x })) {
       playTone(280, 0.08, 'square', 0.14, 120);
       playTone(920, 0.12, 'sine', 0.12, 1320, 0.06);
     }
   }
 
-  function playCrit() {
-    if (!playMp3Sfx('sfx_crit', { gain: 0.55 })) {
+  function playCrit(xOrMeta) {
+    var x = extractCoordX(xOrMeta);
+    if (!playMp3Sfx('sfx_crit', { gain: 0.58, pitchJitter: 0.09, x: x })) {
       playTone(880, 0.09, 'square', 0.1, 1320);
       playTone(1180, 0.11, 'triangle', 0.09, 1560, 0.03);
     }
   }
 
-  function playCoin() {
-    if (!playMp3Sfx('sfx_coin', { gain: 0.55 })) {
+  function playKillPop(isEliteOrBoss, xOrMeta) {
+    var x = extractCoordX(xOrMeta);
+    if (isEliteOrBoss) {
+      duckBgm(0.45, 4);
+      if (!playMp3Sfx('sfx_star_pop', { gain: 0.72, rate: 0.92, pitchJitter: 0.09, x: x })) {
+        playTone(420, 0.12, 'triangle', 0.16, 980);
+        playTone(680, 0.16, 'sine', 0.14, 1420, 0.04);
+      }
+      return;
+    }
+    if (!playMp3Sfx('sfx_star_pop', { gain: 0.56, rate: 1.24, pitchJitter: 0.09, x: x })) {
+      playTone(620, 0.08, 'sine', 0.12, 1280);
+    }
+  }
+
+  function playCoin(xOrMeta) {
+    var x = extractCoordX(xOrMeta);
+    if (!playMp3Sfx('sfx_coin', { gain: 0.55, pitchJitter: 0.09, x: x })) {
       playTone(988, 0.07, 'sine', 0.1, 1318);
     }
   }
@@ -934,11 +1097,98 @@
     return 'bgm_home';
   }
 
+  function applyBgmMix() {
+    var rate = (_bgmMode === 'wokhei' ? 1.12 : 1.0) + _adaptiveIntensity * 0.04;
+    var vol = _baseBgmVol * _duckGain;
+    if (_webBgmSource && _webBgmSource.playbackRate) {
+      try { _webBgmSource.playbackRate.value = rate; } catch (e) {}
+    }
+    if (_webBgmFilter && _webBgmFilter.gain) {
+      try {
+        var targetDb = _adaptiveIntensity * 3.5;
+        if (_ctx && typeof _webBgmFilter.gain.linearRampToValueAtTime === 'function') {
+          _webBgmFilter.gain.cancelScheduledValues(_ctx.currentTime);
+          _webBgmFilter.gain.linearRampToValueAtTime(targetDb, _ctx.currentTime + 0.30);
+        } else {
+          _webBgmFilter.gain.value = targetDb;
+        }
+      } catch (eF) {}
+    }
+    if (_miniBgm) {
+      try {
+        _miniBgm.volume = Math.max(0.01, Math.min(1, vol));
+        if (typeof _miniBgm.playbackRate === 'number') _miniBgm.playbackRate = rate;
+      } catch (eM) {}
+    }
+    if (_fileBgm) {
+      try {
+        _fileBgm.volume = Math.max(0.01, Math.min(1, vol));
+        if (typeof _fileBgm.playbackRate === 'number') _fileBgm.playbackRate = rate;
+      } catch (eFb) {}
+    }
+  }
+
+  function duckBgm(holdSec, dbDrop) {
+    var hold = typeof holdSec === 'number' ? Math.max(0.1, holdSec) : 0.6;
+    var dropDb = typeof dbDrop === 'number' ? Math.max(0, dbDrop) : 6;
+    var targetGain = Math.pow(10, -dropDb / 20);
+    _duckGain = targetGain;
+    if (_duckTimer) { clearTimeout(_duckTimer); _duckTimer = null; }
+    if (_duckRestoreTimer) { clearTimeout(_duckRestoreTimer); _duckRestoreTimer = null; }
+
+    if (_webBgmDuckGain && _webBgmDuckGain.gain && _ctx && typeof _webBgmDuckGain.gain.linearRampToValueAtTime === 'function') {
+      try {
+        var now = _ctx.currentTime;
+        _webBgmDuckGain.gain.cancelScheduledValues(now);
+        _webBgmDuckGain.gain.setValueAtTime(Math.max(0.01, _webBgmDuckGain.gain.value || 1), now);
+        _webBgmDuckGain.gain.linearRampToValueAtTime(targetGain, now + 0.06);
+        _webBgmDuckGain.gain.setValueAtTime(targetGain, now + 0.06 + hold);
+        _webBgmDuckGain.gain.linearRampToValueAtTime(1.0, now + 0.06 + hold + 0.35);
+      } catch (eD) {}
+    }
+    applyBgmMix();
+
+    if (typeof setTimeout === 'function') {
+      _duckTimer = setTimeout(function () {
+        _duckTimer = null;
+        var steps = 7;
+        var stepIdx = 0;
+        var startGain = _duckGain;
+        var stepFn = function () {
+          stepIdx++;
+          var p = Math.min(1, stepIdx / steps);
+          _duckGain = startGain + (1.0 - startGain) * p;
+          applyBgmMix();
+          if (p < 1) {
+            _duckRestoreTimer = setTimeout(stepFn, 50);
+          } else {
+            _duckRestoreTimer = null;
+            _duckGain = 1.0;
+          }
+        };
+        stepFn();
+      }, Math.round((hold + 0.06) * 1000));
+    }
+    return _duckGain;
+  }
+
+  function setAdaptiveIntensity(level) {
+    var clamped = Math.max(0, Math.min(1, typeof level === 'number' && !isNaN(level) ? level : 0));
+    if (Math.abs(clamped - _adaptiveIntensity) < 0.01) return _adaptiveIntensity;
+    _adaptiveIntensity = clamped;
+    applyBgmMix();
+    return _adaptiveIntensity;
+  }
+
   function stopWebBgmSource(fadeSec) {
     var oldSrc = _webBgmSource;
     var oldGain = _webBgmGain;
+    var oldDuck = _webBgmDuckGain;
+    var oldFilter = _webBgmFilter;
     _webBgmSource = null;
     _webBgmGain = null;
+    _webBgmDuckGain = null;
+    _webBgmFilter = null;
     _webBgmTrack = '';
     if (!oldSrc) return;
     if (fadeSec && fadeSec > 0 && oldGain && _ctx && oldGain.gain && typeof oldGain.gain.exponentialRampToValueAtTime === 'function') {
@@ -952,6 +1202,8 @@
       } catch (eFade) {}
     }
     try { oldSrc.stop(); } catch (e) {}
+    void oldDuck;
+    void oldFilter;
   }
 
   function setBgmMode(mode, chapterId) {
@@ -961,17 +1213,10 @@
     var sameState = (_bgmMode === nextMode && _bgmChapter === nextCh);
     _bgmMode = nextMode;
     _bgmChapter = nextCh;
+    if (nextMode === 'home') _adaptiveIntensity = 0;
     var nextTrack = getTargetBgmTrack();
     if (sameState && prevTrack === nextTrack && (_bgmTimer || _webBgmSource || _miniBgm || _fileBgm)) {
-      if (_webBgmSource && _webBgmSource.playbackRate) {
-        _webBgmSource.playbackRate.value = nextMode === 'wokhei' ? 1.12 : 1.0;
-      }
-      if (_miniBgm && typeof _miniBgm.playbackRate === 'number') {
-        _miniBgm.playbackRate = nextMode === 'wokhei' ? 1.12 : 1.0;
-      }
-      if (_fileBgm && typeof _fileBgm.playbackRate === 'number') {
-        _fileBgm.playbackRate = nextMode === 'wokhei' ? 1.12 : 1.0;
-      }
+      applyBgmMix();
       return;
     }
     startBgmLoop();
@@ -995,7 +1240,8 @@
       return;
     }
     var trackName = getTargetBgmTrack();
-    var rate = _bgmMode === 'wokhei' ? 1.12 : 1.0;
+    var rate = (_bgmMode === 'wokhei' ? 1.12 : 1.0) + _adaptiveIntensity * 0.04;
+    var targetVol = _baseBgmVol * _duckGain;
 
     var api = NS.Platform ? NS.Platform.getMiniGameApi() : null;
     if (api && typeof api.createInnerAudioContext === 'function') {
@@ -1003,21 +1249,22 @@
         if (!_miniBgm) {
           _miniBgm = api.createInnerAudioContext();
           _miniBgm.loop = true;
-          _miniBgm.volume = 0.35;
+          _miniBgm.volume = targetVol;
         }
         if (_miniBgmTrack !== trackName) {
           var hadTrack = Boolean(_miniBgmTrack);
           _miniBgmTrack = trackName;
           if (hadTrack) {
-            fadeSwitchSimplePlayer(_miniBgm, getTrackSrc(trackName), rate, 0.35);
+            fadeSwitchSimplePlayer(_miniBgm, getTrackSrc(trackName), rate, targetVol);
           } else {
             _miniBgm.src = getTrackSrc(trackName);
             if (typeof _miniBgm.playbackRate === 'number') _miniBgm.playbackRate = rate;
-            _miniBgm.volume = 0.35;
+            _miniBgm.volume = targetVol;
             _miniBgm.play();
           }
         } else {
           if (typeof _miniBgm.playbackRate === 'number') _miniBgm.playbackRate = rate;
+          _miniBgm.volume = targetVol;
           _miniBgm.play();
         }
       } catch (e) {}
@@ -1029,22 +1276,23 @@
         if (!_fileBgm) {
           _fileBgm = new root.Audio();
           _fileBgm.loop = true;
-          _fileBgm.volume = 0.35;
+          _fileBgm.volume = targetVol;
         }
         if (_fileBgmTrack !== trackName) {
           var hadFb = Boolean(_fileBgmTrack);
           _fileBgmTrack = trackName;
           if (hadFb) {
-            fadeSwitchSimplePlayer(_fileBgm, getTrackSrc(trackName), rate, 0.35);
+            fadeSwitchSimplePlayer(_fileBgm, getTrackSrc(trackName), rate, targetVol);
           } else {
             _fileBgm.src = getTrackSrc(trackName);
             if (typeof _fileBgm.playbackRate === 'number') _fileBgm.playbackRate = rate;
-            _fileBgm.volume = 0.35;
+            _fileBgm.volume = targetVol;
             var fbPlay = _fileBgm.play();
             if (fbPlay && typeof fbPlay.catch === 'function') fbPlay.catch(function () {});
           }
         } else {
           if (typeof _fileBgm.playbackRate === 'number') _fileBgm.playbackRate = rate;
+          _fileBgm.volume = targetVol;
           var fbPlay2 = _fileBgm.play();
           if (fbPlay2 && typeof fbPlay2.catch === 'function') fbPlay2.catch(function () {});
         }
@@ -1057,7 +1305,7 @@
     if (buf && ctx && ctx.state === 'running') {
       if (_bgmTimer) { clearInterval(_bgmTimer); _bgmTimer = null; }
       if (_webBgmTrack === trackName && _webBgmSource) {
-        _webBgmSource.playbackRate.value = rate;
+        applyBgmMix();
         return;
       }
       var hasPrev = Boolean(_webBgmSource);
@@ -1065,6 +1313,8 @@
       try {
         var src = ctx.createBufferSource();
         var gain = ctx.createGain();
+        var duckNode = ctx.createGain();
+        var filterNode = (typeof ctx.createBiquadFilter === 'function') ? ctx.createBiquadFilter() : null;
         src.buffer = buf;
         src.loop = true;
         src.playbackRate.value = rate;
@@ -1075,11 +1325,23 @@
         } else {
           gain.gain.value = 0.32;
         }
+        duckNode.gain.value = _duckGain;
         src.connect(gain);
-        gain.connect(ctx.destination);
+        if (filterNode) {
+          filterNode.type = 'highshelf';
+          filterNode.frequency.value = 2600;
+          filterNode.gain.value = _adaptiveIntensity * 3.5;
+          gain.connect(filterNode);
+          filterNode.connect(duckNode);
+        } else {
+          gain.connect(duckNode);
+        }
+        duckNode.connect(ctx.destination);
         src.start(0);
         _webBgmSource = src;
         _webBgmGain = gain;
+        _webBgmDuckGain = duckNode;
+        _webBgmFilter = filterNode;
         _webBgmTrack = trackName;
         return;
       } catch (e2) {}
@@ -1098,9 +1360,9 @@
       var seq = MELODIES[_bgmMode] || MELODIES.home;
       var note = seq[_bgmStep % seq.length];
       _bgmStep++;
-      playBgmNote(note, intervalMs / 1000 * 0.85, _bgmMode === 'boss' ? 'sawtooth' : 'triangle', 0.032);
+      playBgmNote(note, intervalMs / 1000 * 0.85, _bgmMode === 'boss' ? 'sawtooth' : 'triangle', 0.032 * _duckGain);
       if (_bgmStep % 2 === 0) {
-        playBgmNote(note * 0.5, intervalMs / 1000 * 0.7, 'sine', 0.025);
+        playBgmNote(note * 0.5, intervalMs / 1000 * 0.7, 'sine', 0.025 * _duckGain);
       }
     }, intervalMs);
   }
@@ -1125,12 +1387,23 @@
     bindAutoUnlock: bindAutoUnlock,
     pauseForBackground: pauseForBackground,
     resumeFromBackground: resumeFromBackground,
+    isMuted: isMuted,
+    setMuted: setMuted,
+    toggleMute: toggleMute,
+    duckBgm: duckBgm,
+    getDuckGain: getDuckGain,
+    computeSpatialPan: computeSpatialPan,
+    computePitchRate: computePitchRate,
+    getAudioPoolStats: getAudioPoolStats,
+    setAdaptiveIntensity: setAdaptiveIntensity,
+    getAdaptiveIntensity: getAdaptiveIntensity,
     playButton: playButton,
     playSummon: playSummon,
     playMerge: playMerge,
     playShoot: playShoot,
     playHit: playHit,
     playHitKind: playHitKind,
+    playKillPop: playKillPop,
     playEnemyWalk: playEnemyWalk,
     playEnemyAttack: playEnemyAttack,
     playEnemyFlee: playEnemyFlee,

@@ -229,7 +229,7 @@ function splitDualSubpackages(outDir) {
     'icon_reward_ingredients.png', 'icon_reward_shards.png', 'icon_reward_skin_burger.png', 'icon_reward_title_badge.png'
   ].forEach(function (f) { moveFile('assets/ui/' + f, 'chapter_expand'); });
 
-  ['vfx_enemy_ink.png', 'vfx_enemy_web.png', 'vfx_slime_trail.png', 'vfx_coin_glow.png', 'vfx_debris_shards.png', 'vfx_ko_flash.png', 'vfx_boss_aura.png', 'vfx_enemy_shockwave.png', 'vfx_upgrade_arrow.png', 'vfx_chest_open_glow.png', 'vfx_shop_burst.png'].forEach(function (f) {
+  ['vfx_enemy_ink.png', 'vfx_enemy_web.png', 'vfx_slime_trail.png', 'vfx_coin_glow.png', 'vfx_debris_shards.png', 'vfx_ko_flash.png', 'vfx_boss_aura.png', 'vfx_enemy_shockwave.png', 'vfx_upgrade_arrow.png', 'vfx_chest_open_glow.png', 'vfx_shop_burst.png', 'vfx_coin_shower.png', 'vfx_enemy_bite.png', 'vfx_heal_heart.png'].forEach(function (f) {
     moveFile('assets/vfx/' + f, 'chapter_expand');
   });
 

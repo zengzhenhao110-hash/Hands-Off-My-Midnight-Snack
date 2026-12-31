@@ -171,6 +171,8 @@
     merged.hasNamedChef = Boolean(p.hasNamedChef || (merged.playerName && merged.playerName.length > 0));
     merged.lastPraiseThemeIds = Array.isArray(p.lastPraiseThemeIds) ? p.lastPraiseThemeIds.slice(0, 5) : [];
     merged.settings = Object.assign({}, def.settings, p.settings || {});
+    merged.settings.muted = Boolean(merged.settings.muted);
+    merged.settings.cleanVfx = merged.settings.cleanVfx !== false;
     merged.adStats = Object.assign({}, def.adStats, p.adStats || {});
     merged.adStats.fallbackCount = (p.adStats && typeof p.adStats.fallbackCount === 'number') ? p.adStats.fallbackCount : 0;
     merged.adStats.dailySlots = (p.adStats && p.adStats.dailySlots) || {};

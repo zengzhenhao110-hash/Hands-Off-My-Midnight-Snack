@@ -59,9 +59,9 @@
     this.initLevel(levelId || 1);
   }
 
-  BattleEngine.prototype.emit = function (name, payload) {
+  BattleEngine.prototype.emit = function (name, payload, meta) {
     if (this.callbacks && typeof this.callbacks[name] === 'function') {
-      this.callbacks[name](payload);
+      this.callbacks[name](payload, meta);
     }
   };
 
@@ -138,6 +138,10 @@
     this.koFocus = null;
     this.shakeTimer = 0;
     this.shakeIntensity = 0;
+    this.shakeDirX = 0;
+    this.shakeDirY = 0;
+    this.shakeMaxDur = 0.25;
+    this.synergyPulseTimer = 0;
 
     this.combo = 0;
     this.comboTimer = 0;
@@ -910,6 +914,7 @@
           }
           if (!silent && !this.announcedSynergies[syn.id]) {
             this.announcedSynergies[syn.id] = true;
+            this.synergyPulseTimer = 0.60;
             this.pushBanner('套餐羁绊【' + syn.name + '】激活！', syn.color, 2.3);
             this.emit('synergyBoom', syn);
           }
@@ -919,13 +924,31 @@
     }
   };
 
-  BattleEngine.prototype.triggerShake = function (duration, intensity) {
+  BattleEngine.prototype.triggerShake = function (duration, intensity, dirX, dirY) {
     if (NS.Storage) {
       var st = NS.Storage.get().settings;
       if (!st.vibration || st.quality === 'low') return;
     }
-    this.shakeTimer = Math.max(this.shakeTimer, duration || 0.25);
-    this.shakeIntensity = Math.max(this.shakeIntensity, intensity || 6);
+    var dur = duration || 0.25;
+    var mag = intensity || 6;
+    if (mag >= this.shakeIntensity || this.shakeTimer <= 0) {
+      this.shakeMaxDur = Math.max(0.05, dur);
+      if (typeof dirX === 'number' && typeof dirY === 'number') {
+        var len = Math.hypot(dirX, dirY);
+        if (len > 0.001) {
+          this.shakeDirX = dirX / len;
+          this.shakeDirY = dirY / len;
+        } else {
+          this.shakeDirX = 0;
+          this.shakeDirY = 1;
+        }
+      } else {
+        this.shakeDirX = 0;
+        this.shakeDirY = 1;
+      }
+    }
+    this.shakeTimer = Math.max(this.shakeTimer, dur);
+    this.shakeIntensity = Math.max(this.shakeIntensity, mag);
   };
 
   BattleEngine.prototype.addSpeechBubble = function (x, y, text, duration) {
@@ -997,8 +1020,8 @@
     this.spatulaCd = this.getSpatulaMaxCd();
     this.spatulaAnim = 0.85;
     this.spatulaFlashTimer = 0.08;
-    this.hitStopTimer = 0.065;
-    this.triggerShake(0.35, 7);
+    this.hitStopTimer = Math.max(this.hitStopTimer, 0.065);
+    this.triggerShake(0.32, 13, 0, 1);
     this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_spatula_slam', x: 375, y: 540, size: 360, additive: false, timer: 0.52, maxTimer: 0.52 });
     this._pushEffect({ type: 'impact_ring', x: 375, y: 540, color: '#F59E0B', radius: 290, timer: 0.42, maxTimer: 0.42 });
     this._pushEffect({ type: 'impact_ring', x: 375, y: 540, color: '#FEF08A', radius: 210, timer: 0.30, maxTimer: 0.30 });
@@ -1420,25 +1443,35 @@
     return enemy;
   };
 
-  BattleEngine.prototype._spawnParticles = function (x, y, color, count, speed, additive) {
+  BattleEngine.prototype._spawnParticles = function (x, y, color, count, speed, additiveOrOpts) {
     var q = getQualityMode();
     var isLow = q === 'low';
     var cap = isLow ? 45 : (q === 'medium' ? 60 : 110);
     if (this.particles.length >= cap) return;
+    var opts = (additiveOrOpts && typeof additiveOrOpts === 'object') ? additiveOrOpts : null;
+    var additive = opts ? Boolean(opts.additive) : Boolean(additiveOrOpts);
     var actualCount = isLow ? Math.max(1, Math.ceil(count * 0.4)) : (q === 'medium' ? Math.max(1, Math.ceil(count * 0.7)) : count);
+    var baseAng = (opts && typeof opts.dirAngle === 'number') ? opts.dirAngle : null;
+    var spread = (opts && typeof opts.spread === 'number') ? opts.spread : 1.1;
+    var life = (opts && typeof opts.life === 'number') ? opts.life : null;
+    var colors = (opts && Array.isArray(opts.colors)) ? opts.colors : null;
+    var shape = (opts && opts.shape) || null;
+    var szBase = (opts && typeof opts.size === 'number') ? opts.size : 4;
     for (var i = 0; i < actualCount && this.particles.length < cap; i++) {
-      var ang = this.rng() * Math.PI * 2;
-      var sp = (0.4 + this.rng() * 0.6) * (speed || 100);
+      var ang = baseAng !== null ? (baseAng + (this.rng() - 0.5) * spread) : (this.rng() * Math.PI * 2);
+      var sp = (0.45 + this.rng() * 0.55) * (speed || 100);
+      var tLife = life !== null ? (life * (0.8 + this.rng() * 0.35)) : (0.35 + this.rng() * 0.25);
       this.particles.push({
         x: x,
         y: y,
         vx: Math.cos(ang) * sp,
         vy: Math.sin(ang) * sp,
-        size: 4 + this.rng() * 5,
-        color: color,
-        additive: Boolean(additive),
-        timer: 0.35 + this.rng() * 0.25,
-        maxTimer: 0.55
+        size: szBase + this.rng() * (shape === 'star' ? 4 : 5),
+        color: colors ? colors[i % colors.length] : color,
+        additive: additive,
+        shape: shape,
+        timer: tLife,
+        maxTimer: life !== null ? life * 1.15 : 0.55
       });
     }
   };
@@ -1510,7 +1543,7 @@
       if (ft.kind !== 'gold' && distSq(ft.x, ft.y, x, y) < proxSq) {
         if (numericDmg > 0 && !ft.isCrit && ft.age < 0.10 && /^\d+$/.test(String(ft.text || ''))) {
           ft.text = String(parseInt(ft.text, 10) + numericDmg);
-          ft.timer = Math.max(ft.timer, 0.85);
+          ft.timer = Math.max(ft.timer, 0.55);
           return;
         }
         nearCount++;
@@ -1534,19 +1567,19 @@
 
     var dir = this.rng() < 0.5 ? -1 : 1;
     this.floatingTexts.push({
-      x: x + dir * 6,
-      y: Math.min(y, 930),
-      vx: dir * (40 + this.rng() * 55),
-      vy: isCrit ? -(210 + this.rng() * 45) : -(145 + this.rng() * 40),
-      gravity: 480,
+      x: x + dir * (6 + nearCount * 8),
+      y: Math.min(y - nearCount * 22, 930),
+      vx: dir * (36 + this.rng() * 48),
+      vy: isCrit ? -(195 + this.rng() * 40) : -(145 + this.rng() * 35),
+      gravity: 420,
       text: text,
       color: color || '#FFFFFF',
-      size: size || 26,
+      size: size || (isCrit ? 38 : 25),
       isCrit: Boolean(isCrit),
       kind: 'dmg',
       age: 0,
-      timer: isCrit ? 1.05 : 0.85,
-      maxTimer: isCrit ? 1.05 : 0.85
+      timer: 0.55,
+      maxTimer: 0.55
     });
   };
 
@@ -1557,13 +1590,13 @@
     prop.hitFlash = 0.07;
     prop.shakeTimer = 0.18;
     this._spawnParticles(prop.x, prop.y, '#FACC15', 4, 90, true);
-    this.addFloatingText(prop.x, prop.y - 26, '-' + dealt, '#FEF08A', 20);
+    this.addFloatingText(prop.x, prop.y - 26, '-' + dealt, '#FEF08A', 22);
     if (prop.hp <= 0) {
       prop.broken = true;
       if (this.focusedPropUid === prop.uid) this.focusedPropUid = null;
       var bounty = prop.bountyGold || 80;
       var pType = prop.type || 'breakable_egg';
-      this.triggerShake(0.22, 6);
+      this.triggerShake(0.18, 6, 0, -1);
       this._spawnDebris(prop.x, prop.y, 7);
       this._spawnParticles(prop.x, prop.y, pType === 'breakable_ice_cube' ? '#38BDF8' : (pType === 'breakable_spice_jar' ? '#EF4444' : '#FACC15'), 14, 150, true);
       this._pushEffect({ type: 'splash', x: prop.x, y: prop.y, radius: 75, timer: 0.32, maxTimer: 0.32 });
@@ -1629,7 +1662,7 @@
       }
 
       if (NS.RenderArt && typeof NS.RenderArt.invalidateStageCache === 'function') NS.RenderArt.invalidateStageCache();
-      this.emit('propBreak', { type: pType, bountyGold: pType === 'breakable_egg' ? bounty : 0, source: source || 'tap' });
+      this.emit('propBreak', { type: pType, bountyGold: pType === 'breakable_egg' ? bounty : 0, source: source || 'tap', x: prop.x, y: prop.y });
 
       if (this.initialBreakableCount > 0 && !this.allPropsCleared) {
         var allGone = true;
@@ -1700,13 +1733,23 @@
     if (opts.meltRatio && (enemy.slowTimer > 0 || enemy.freezeTimer > 0)) dmg += rawDmg * opts.meltRatio;
 
     var finalDmg = Math.max(1, Math.round(dmg));
-    enemy.hitFlash = 0.07;
-    enemy.hitSquash = 0.14;
+    var rawHdx = (typeof opts.hitDirX === 'number') ? opts.hitDirX : 0;
+    var rawHdy = (typeof opts.hitDirY === 'number') ? opts.hitDirY : -1;
+    var hLen = Math.hypot(rawHdx, rawHdy);
+    var hitDx = hLen > 0.001 ? (rawHdx / hLen) : 0;
+    var hitDy = hLen > 0.001 ? (rawHdy / hLen) : -1;
+
+    enemy.hitFlash = 0.06;
+    enemy.hitFlashMax = 0.06;
+    enemy.hitJoltX = hitDx * 4;
+    enemy.hitJoltY = hitDy * 4;
+    enemy.hitJoltTimer = 0.08;
+    enemy.hitSquash = 0.08;
     if (opts.hitDirX !== undefined && !opts.isBurn && enemy.carryingSnackIdx < 0) {
       if (!enemy.hitKnockCd || enemy.hitKnockCd <= 0) {
         enemy.hitKnockCd = 0.45;
-        enemy.hitKnockX = opts.hitDirX * (enemy.isBoss ? 2 : 6);
-        enemy.hitKnockY = opts.hitDirY * (enemy.isBoss ? 2 : 6);
+        enemy.hitKnockX = hitDx * (enemy.isBoss ? 2 : 6);
+        enemy.hitKnockY = hitDy * (enemy.isBoss ? 2 : 6);
       }
     } else if (!opts.isBurn && enemy.carryingSnackIdx < 0) {
       enemy.y = Math.max(Config.LAYOUT.ESCAPE_Y + 6, enemy.y - (enemy.isBoss ? 2 : 5));
@@ -1714,7 +1757,7 @@
     if (opts.armorBreak) enemy.armorBreakTimer = Math.max(enemy.armorBreakTimer, 3.0);
 
     if (enemy.skinId === 'mecha' && !opts.silentNumber) {
-      this._spawnParticles(enemy.x, enemy.y, '#38BDF8', 4, 120, true);
+      this._spawnParticles(enemy.x, enemy.y, '#38BDF8', 3, 120, { additive: true, life: 0.18, dirAngle: Math.atan2(-hitDy, -hitDx), spread: 1.2 });
     }
     var hitShield = enemy.shield > 0 || (enemy.id === 'beetle' && !opts.isBurn && !opts.isSplash);
     var prevShield = enemy.shield || 0;
@@ -1729,7 +1772,7 @@
         this._spawnDebris(enemy.x, enemy.y, 6);
         if (enemy.isBoss) {
           this.hitStopTimer = Math.max(this.hitStopTimer, 0.065);
-          this.triggerShake(0.24, 5);
+          this.triggerShake(0.24, 5, -hitDx, -hitDy);
         }
       }
     }
@@ -1741,37 +1784,48 @@
     if (enemy.isBoss) {
       this.lastBossHpPct = Math.max(1, Math.round((Math.max(0, enemy.hp) / Math.max(1, enemy.maxHp)) * 100));
     }
+    var hitMeta = { x: enemy.x, y: enemy.y, isCrit: isCrit };
     var isElemFreeze = Boolean(opts.isFreeze || opts.projType === 'ice' || opts.projType === 'ice_jelly');
     var isElemBurn = Boolean(opts.isBurn || opts.isPoison || opts.projType === 'flame' || opts.projType === 'tofu');
+    var bounceAng = Math.atan2(-hitDy, -hitDx);
+    if (!opts.silentNumber && !opts.isBurn) {
+      var sparkCol = hitShield ? '#7DD3FC' : (isElemFreeze ? '#38BDF8' : (isElemBurn ? '#FB923C' : '#FEF08A'));
+      var sparkCount = 2 + Math.floor(this.rng() * 3); // 2~4 crisp bounce sparks
+      this._spawnParticles(enemy.x, enemy.y, sparkCol, sparkCount, 155, {
+        additive: true, dirAngle: bounceAng, spread: 1.0, life: 0.18, size: 3
+      });
+    }
     if (hitShield) {
       if (!opts.silentNumber || !enemy.elemVfxCd || enemy.elemVfxCd <= 0) {
-        this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_hit_shield', x: enemy.x, y: enemy.y, size: 54, additive: true, timer: 0.28, maxTimer: 0.28 });
-        this.emit('hitKind', 'shield');
+        this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_hit_shield', x: enemy.x, y: enemy.y, size: 48, additive: true, timer: 0.20, maxTimer: 0.20 });
+        this.emit('hitKind', 'shield', hitMeta);
         enemy.elemVfxCd = 0.25;
       }
     } else if (isElemFreeze) {
-      this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_hit_element', x: enemy.x, y: enemy.y, size: 52, additive: true, timer: 0.28, maxTimer: 0.28 });
-      this.emit('hitKind', 'freeze');
+      this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_hit_element', x: enemy.x, y: enemy.y, size: 46, additive: true, timer: 0.20, maxTimer: 0.20 });
+      this.emit('hitKind', 'freeze', hitMeta);
     } else if (isElemBurn) {
       if (!opts.silentNumber || !enemy.elemVfxCd || enemy.elemVfxCd <= 0) {
-        this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_hit_element', x: enemy.x, y: enemy.y, size: 52, additive: true, timer: 0.28, maxTimer: 0.28 });
-        this.emit('hitKind', 'burn');
+        this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_hit_element', x: enemy.x, y: enemy.y, size: 46, additive: true, timer: 0.20, maxTimer: 0.20 });
+        this.emit('hitKind', 'burn', hitMeta);
         enemy.elemVfxCd = 0.35;
       }
     } else if (!opts.silentNumber) {
-      this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_hit_spark', x: enemy.x, y: enemy.y, size: 48, additive: true, timer: 0.24, maxTimer: 0.24 });
-      this.emit('hitKind', 'phys');
+      this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_hit_spark', x: enemy.x, y: enemy.y, size: 42, additive: true, timer: 0.18, maxTimer: 0.18 });
+      this.emit('hitKind', 'phys', hitMeta);
     }
+
+    var isHeavyFood = srcFoodId === 'food_12' || srcFoodId === 'food_15' || srcFoodId === 'food_18' || opts.unitLevel >= 5;
     if (opts.unitLevel >= 5 && isCrit) {
-      this._pushEffect({ type: 'crit_burst', x: enemy.x, y: enemy.y, radius: 74, timer: 0.36, maxTimer: 0.36 });
-      this.triggerShake(0.16, 4);
-    } else if (opts.unitLevel >= 4 && !opts.isBurn) {
-      this.triggerShake(0.10, 2);
+      this._pushEffect({ type: 'crit_burst', x: enemy.x, y: enemy.y, radius: 52, timer: 0.22, maxTimer: 0.22 });
+      this.triggerShake(0.14, 4, -hitDx, -hitDy);
+    } else if (isHeavyFood && !opts.isBurn && (opts.isSplash || srcFoodId === 'food_12' || srcFoodId === 'food_15' || srcFoodId === 'food_18')) {
+      this.triggerShake(0.14, 4, -hitDx, -hitDy);
     }
 
     if (this.buffs.flameNova && enemy.burnStacks >= 3 && !opts.isNova) {
       enemy.burnStacks = 1;
-      this._pushEffect({ type: 'splash', x: enemy.x, y: enemy.y, radius: 85, timer: 0.28, maxTimer: 0.28 });
+      this._pushEffect({ type: 'splash', x: enemy.x, y: enemy.y, radius: 60, timer: 0.22, maxTimer: 0.22 });
       var novaSq = 85 * 85;
       for (var nIdx = 0; nIdx < this.enemies.length; nIdx++) {
         var ne = this.enemies[nIdx];
@@ -1783,29 +1837,29 @@
 
     var shown = Math.max(1, Math.round(dmg));
     if (isCrit) {
-      this.addFloatingText(enemy.x + (this.rng() * 24 - 12), enemy.y - 26, '⚡' + shown + '!', '#FFE047', 42, true);
-      this._spawnParticles(enemy.x, enemy.y, '#FACC15', 5, 110);
-      this.triggerShake(0.10, 2);
-      this.emit('crit');
+      this.addFloatingText(enemy.x + (this.rng() * 20 - 10), enemy.y - 26, '⚡' + shown + '!', '#FFE047', 38, true);
+      this.hitStopTimer = Math.max(this.hitStopTimer, 0.025);
+      this.triggerShake(0.11, 2.5, -hitDx, -hitDy);
+      this.emit('crit', { x: enemy.x, y: enemy.y });
     } else if (!opts.silentNumber) {
-      this.addFloatingText(enemy.x + (this.rng() * 20 - 10), enemy.y - 16, String(shown), opts.color || '#FFFBEB', 26, false);
+      this.addFloatingText(enemy.x + (this.rng() * 18 - 9), enemy.y - 16, String(shown), opts.color || '#FFFBEB', 25, false);
     }
 
     if (enemy.hp <= 0) {
-      this._killEnemy(enemy, opts.killGoldBonus || 0, srcFoodId);
+      this._killEnemy(enemy, opts.killGoldBonus || 0, srcFoodId, hitDx, hitDy);
     } else if (enemy.isBoss && !enemy.enraged && enemy.hp <= enemy.maxHp * 0.5) {
       enemy.enraged = true;
       enemy.dashTimer = 2.0;
       enemy.shield += Math.round(enemy.maxHp * 0.12);
-      this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_enemy_shockwave', x: enemy.x, y: enemy.y, size: 150, additive: true, timer: 0.55, maxTimer: 0.55 });
+      this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_enemy_shockwave', x: enemy.x, y: enemy.y, size: 130, additive: false, timer: 0.45, maxTimer: 0.45 });
       this.bossWarning = { active: true, timer: 1.2, maxTimer: 1.2, bossId: enemy.id, bossName: enemy.name + ' 狂暴' };
-      this.triggerShake(0.35, 8);
+      this.triggerShake(0.32, 8, 0, 1);
       this.emit('enemyAttack', 'boss_roar');
       this.pushBanner('🔥 ' + enemy.name + ' 狂暴了！快用锅铲打断！', '#EF4444', 2.4);
     }
   };
 
-  BattleEngine.prototype._killEnemy = function (enemy, synergyGold, sourceFoodId) {
+  BattleEngine.prototype._killEnemy = function (enemy, synergyGold, sourceFoodId, hitDx, hitDy) {
     if (enemy._dead) return;
     enemy._dead = true;
     this.kills += 1;
@@ -1813,16 +1867,23 @@
       this.killsByFood[sourceFoodId] = (this.killsByFood[sourceFoodId] || 0) + 1;
     }
     this.waveDefeatedEnemies = Math.min(this.waveTotalEnemies || 1, (this.waveDefeatedEnemies || 0) + 1);
+    var kDx = (typeof hitDx === 'number') ? hitDx : (this.rng() < 0.5 ? -0.8 : 0.8);
+    var kDy = (typeof hitDy === 'number') ? hitDy : -0.6;
+    var kLen = Math.hypot(kDx, kDy);
+    if (kLen > 0.001) { kDx /= kLen; kDy /= kLen; } else { kDx = 0.7; kDy = -0.7; }
+
     if (enemy.isBoss) {
       this.bossKills += 1;
       this.lastBossHpPct = 0;
-      this.hitStopTimer = Math.max(this.hitStopTimer, 0.065);
-      this.triggerShake(0.35, 9);
+      this.hitStopTimer = Math.max(this.hitStopTimer, 0.09);
+      this.triggerShake(0.36, 10, kDx, kDy);
       this._spawnDebris(enemy.x, enemy.y, 8);
     } else if (enemy.isElite) {
+      this.hitStopTimer = Math.max(this.hitStopTimer, 0.045);
       this._spawnDebris(enemy.x, enemy.y, 5);
     }
-    this.emit('coin');
+    this.emit('killPop', { isEliteOrBoss: Boolean(enemy.isElite || enemy.isBoss), isBoss: Boolean(enemy.isBoss), x: enemy.x, y: enemy.y });
+    this.emit('coin', { x: enemy.x, y: enemy.y });
 
     var goldGain = enemy.gold + (synergyGold || 0);
     var eSkinTheme = (Config.ENEMY_SKIN_THEME_MAP && enemy.skinId && Config.ENEMY_SKIN_THEME_MAP[enemy.skinId]) || null;
@@ -1835,10 +1896,10 @@
 
     if (eSkinTheme) {
       if (eSkinTheme.smokeBomb) {
-        this._spawnParticles(enemy.x, enemy.y, '#6366F1', 10, 130, true);
+        this._spawnParticles(enemy.x, enemy.y, '#6366F1', 6, 130, { additive: false, life: 0.25 });
       }
       if (eSkinTheme.mechSparks) {
-        this._spawnParticles(enemy.x, enemy.y, '#38BDF8', 10, 145, true);
+        this._spawnParticles(enemy.x, enemy.y, '#38BDF8', 6, 145, { additive: true, life: 0.22 });
       }
       if (eSkinTheme.shardDropChance > 0 && this.rng() < eSkinTheme.shardDropChance) {
         this.bonusShardsEarned = (this.bonusShardsEarned || 0) + 1;
@@ -1871,7 +1932,12 @@
     }
 
     this.addFloatingText(enemy.x, enemy.y - 52, '+' + goldGain + '币', '#FBBF24', 24, false, 'gold');
-    this._spawnParticles(enemy.x, enemy.y, '#FDE047', enemy.isBoss ? 18 : 6, 130);
+    // Layer 5: 6~10 crisp colorful star pop particles (no muddy smoke)
+    this._spawnParticles(enemy.x, enemy.y, '#FACC15', enemy.isBoss ? 10 : (6 + Math.floor(this.rng() * 5)), 175, {
+      additive: false, shape: 'star',
+      colors: ['#FACC15', '#FB923C', '#38BDF8', '#F472B6', '#4ADE80'],
+      life: 0.30, size: enemy.isBoss ? 7 : 5
+    });
 
     if (enemy.carryingSnackIdx >= 0) {
       var snack = this.snacks[enemy.carryingSnackIdx];
@@ -1886,19 +1952,24 @@
     }
 
     var cfg = Config.ENEMIES[enemy.id] || {};
+    var fleeDur = enemy.isBoss ? 0.65 : 0.32;
     this.fleeingEnemies.push({
       id: enemy.id,
+      type: enemy.id,
+      color: cfg.color || '#64748B',
       x: enemy.x,
       y: enemy.y,
-      vx: (this.rng() < 0.5 ? -1 : 1) * (160 + this.rng() * 110),
-      vy: -(210 + this.rng() * 80),
+      vx: kDx * (220 + this.rng() * 110),
+      vy: -240 - this.rng() * 90 + kDy * 80,
       angle: 0,
-      rotSpeed: (this.rng() < 0.5 ? -1 : 1) * 11,
+      rotSpeed: (kDx >= 0 ? 1 : -1) * (10 + this.rng() * 6),
       radius: enemy.radius,
-      isBoss: enemy.isBoss,
+      isElite: Boolean(enemy.isElite),
+      isBoss: Boolean(enemy.isBoss),
+      isKnockout: true,
       line: enemy.isBoss ? (cfg.fleeLine || '夜宵我还会回来的！') : '',
-      timer: enemy.isBoss ? 1.8 : 0.95,
-      maxTimer: enemy.isBoss ? 1.8 : 0.95
+      timer: fleeDur,
+      maxTimer: fleeDur
     });
     this.emit('enemyFlee', enemy.id);
 
@@ -1989,9 +2060,17 @@
       }
       if (tgtProp) {
         var fAim = Math.atan2(tgtProp.y - pos.y, tgtProp.x - pos.x);
+        var fHeavy = unit.id === 'food_01' || unit.id === 'food_05' || unit.id === 'food_12' || unit.id === 'food_15' || unit.id === 'food_18' || lv >= 5;
+        var fRapid = unit.id === 'food_02' || unit.id === 'food_10';
         unit.aimAngle = fAim;
-        unit.muzzleFlash = 0.12;
-        this.emit('shoot', unit.id);
+        unit.muzzleFlash = 0.07;
+        unit.muzzleMaxDur = 0.07;
+        unit.muzzleColor = cfg.projColor || '#F97316';
+        unit.recoilAngle = fAim;
+        unit.recoilDur = 0.12;
+        unit.recoilTimer = 0.12;
+        unit.recoilPower = fHeavy ? 12 : (fRapid ? 5 : 8);
+        this.emit('shoot', unit.id, { x: pos.x, y: pos.y, isHeavy: fHeavy, isCrit: false, lv: lv });
         this.damageBreakableProp(tgtProp, Math.max(15, Math.round(Config.getFoodAtk(unit.id, lv) * (1 + this.buffs.teamAtkBonus + this.decorAtkBonus))), 'focus');
         return;
       }
@@ -2050,12 +2129,20 @@
     }
 
     var aim = Math.atan2(ty - pos.y, tx - pos.x);
+    var isHeavyShot = unit.id === 'food_01' || unit.id === 'food_05' || unit.id === 'food_12' || unit.id === 'food_15' || unit.id === 'food_18' || lv >= 5;
+    var isRapidShot = unit.id === 'food_02' || unit.id === 'food_10';
     unit.aimAngle = aim;
-    unit.muzzleFlash = 0.12;
+    unit.muzzleFlash = 0.07;
+    unit.muzzleMaxDur = 0.07;
+    unit.muzzleColor = cfg.projColor || (cfg.projType === 'ice' ? '#38BDF8' : (cfg.projType === 'flame' ? '#F97316' : '#FACC15'));
     unit.muzzleScale = lvScale;
-    this.emit('shoot', unit.id);
+    unit.recoilAngle = aim;
+    unit.recoilDur = 0.12;
+    unit.recoilTimer = 0.12;
+    unit.recoilPower = isHeavyShot ? 12 : (isRapidShot ? 5 : 8);
+    this.emit('shoot', unit.id, { x: pos.x, y: pos.y, isHeavy: isHeavyShot, isCrit: isCrit, lv: lv });
 
-    var muzzleDist = cfg.muzzleDist || 28;
+    var muzzleDist = cfg.muzzleDist || 36;
     var mx = pos.x + Math.cos(aim) * muzzleDist;
     var my = pos.y + Math.sin(aim) * muzzleDist;
 
@@ -2330,6 +2417,9 @@
     if (this.waveGuideTimer > 0) {
       this.waveGuideTimer = Math.max(0, this.waveGuideTimer - dt);
     }
+    if (this.synergyPulseTimer > 0) {
+      this.synergyPulseTimer = Math.max(0, this.synergyPulseTimer - dt);
+    }
 
     this.passiveGoldTimer += dt;
     if (this.passiveGoldTimer >= 1.0) {
@@ -2380,6 +2470,7 @@
         this._releaseUnitShot(cell, unit, unit.pendingShot);
       }
       if (unit.muzzleFlash > 0) unit.muzzleFlash = Math.max(0, unit.muzzleFlash - dt);
+      if (unit.recoilTimer > 0) unit.recoilTimer = Math.max(0, unit.recoilTimer - dt);
       if (unit.rapidFireTimer > 0) unit.rapidFireTimer = Math.max(0, unit.rapidFireTimer - dt);
       if (unit.stunTimer > 0) { unit.stunTimer = Math.max(0, unit.stunTimer - dt); continue; }
       if (unit.webTimer > 0) unit.webTimer = Math.max(0, unit.webTimer - dt);
@@ -2571,19 +2662,21 @@
         if (proj.splashRadius > 0) {
           this._pushEffect({
             type: proj.foodId === 'food_12' ? 'durian_boom' : 'splash',
-            x: proj.targetX, y: proj.targetY, radius: proj.splashRadius, timer: 0.35, maxTimer: 0.35
+            x: proj.targetX, y: proj.targetY, radius: proj.splashRadius * 0.65, timer: 0.22, maxTimer: 0.22
           });
-          if (proj.foodId === 'food_12') this.triggerShake(0.22, 6);
-          this._spawnParticles(proj.targetX, proj.targetY, proj.foodId === 'food_12' ? '#84CC16' : '#FB923C', 10, 140);
+          if (proj.foodId === 'food_12') this.triggerShake(0.16, 4.5, 0, 1);
+          this._spawnParticles(proj.targetX, proj.targetY, proj.foodId === 'food_12' ? '#84CC16' : '#FB923C', 6, 135, { additive: true, life: 0.22 });
           var splashSq = proj.splashRadius * proj.splashRadius;
           for (var sIdx = 0; sIdx < this.enemies.length; sIdx++) {
             var se = this.enemies[sIdx];
             if (se._dead) continue;
             var sdSq = distSq(se.x, se.y, proj.targetX, proj.targetY);
             if (sdSq <= splashSq) {
+              var sDist = Math.max(1, Math.sqrt(sdSq));
               this._damageEnemy(se, proj.dmg * (sdSq < 2025 ? 1 : 0.7), {
                 isCrit: proj.isCrit, extraCritDmg: proj.extraCritDmg, meltRatio: proj.meltRatio,
-                killGoldBonus: proj.killGoldBonus, isSplash: true, projType: proj.projType, sourceFoodId: proj.foodId
+                killGoldBonus: proj.killGoldBonus, isSplash: true, projType: proj.projType, sourceFoodId: proj.foodId,
+                hitDirX: (se.x - proj.targetX) / sDist, hitDirY: (se.y - proj.targetY) / sDist
               });
               if (proj.stunDur > 0) se.stunTimer = Math.max(se.stunTimer, proj.stunDur);
             }
@@ -2724,6 +2817,10 @@
       if (enemy._dead || enemy.hp <= 0) { this.enemies.splice(e, 1); continue; }
 
       if (enemy.hitFlash > 0) enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
+      if (enemy.hitJoltTimer > 0) {
+        enemy.hitJoltTimer = Math.max(0, enemy.hitJoltTimer - dt);
+        if (enemy.hitJoltTimer === 0) { enemy.hitJoltX = 0; enemy.hitJoltY = 0; }
+      }
       if (enemy.hitSquash > 0) enemy.hitSquash = Math.max(0, enemy.hitSquash - dt);
       if (enemy.hitKnockCd > 0) enemy.hitKnockCd = Math.max(0, enemy.hitKnockCd - dt);
       if (enemy.moveVfxCd > 0) enemy.moveVfxCd = Math.max(0, enemy.moveVfxCd - dt);
@@ -2829,19 +2926,19 @@
         if (enemy.moveVfxCd <= 0) {
           enemy.moveVfxCd = qMode === 'low' ? 1.1 : 0.6;
           this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_fly_feather', x: enemy.x, y: enemy.y, size: 34, vy: 28, timer: 0.45, maxTimer: 0.45 });
-          this.emit('enemyWalk', 'fly');
+          this.emit('enemyWalk', 'fly', { x: enemy.x, y: enemy.y });
         }
       } else if (enemy.id === 'snail' || enemy.id === 'slime_oil') {
         if (enemy.moveVfxCd <= 0) {
           enemy.moveVfxCd = qMode === 'low' ? 0.95 : 0.55;
           this._pushEffect({ type: 'vfx_ground', imgKey: 'vfx_slime_trail', x: enemy.x, y: enemy.y + enemy.radius * 0.65, size: 42, timer: 1.4, maxTimer: 1.4 });
-          this.emit('enemyWalk', 'slime');
+          this.emit('enemyWalk', 'slime', { x: enemy.x, y: enemy.y });
         }
       } else if (enemy.id === 'hedgehog' || enemy.id === 'hamster_roll') {
         if (enemy.moveVfxCd <= 0) {
           enemy.moveVfxCd = qMode === 'low' ? 0.9 : 0.5;
           this._pushEffect({ type: 'vfx_ground', imgKey: 'vfx_walk_dust', x: enemy.x, y: enemy.y + enemy.radius * 0.72, size: 36, timer: 0.35, maxTimer: 0.35 });
-          this.emit('enemyWalk', 'roll');
+          this.emit('enemyWalk', 'roll', { x: enemy.x, y: enemy.y });
         }
       } else if (enemy.id === 'frog') {
         enemy._frogHopCd = (enemy._frogHopCd !== undefined ? enemy._frogHopCd : 0.6) - dt;
@@ -2849,7 +2946,7 @@
           enemy._frogHopCd = 1.2;
           enemy.hitBounce = Math.max(enemy.hitBounce || 0, 0.22);
           this._pushEffect({ type: 'vfx_ground', imgKey: 'vfx_walk_dust', x: enemy.x, y: enemy.y + enemy.radius * 0.72, size: 34, timer: 0.32, maxTimer: 0.32 });
-          this.emit('frogBoing');
+          this.emit('frogBoing', { x: enemy.x, y: enemy.y });
         }
       } else if (enemy.dustCd <= 0) {
         enemy.dustCd = qMode === 'medium' ? 0.85 : 0.48;
@@ -2857,7 +2954,7 @@
           this._pushEffect({ type: 'vfx_ground', imgKey: 'vfx_walk_dust', x: enemy.x, y: enemy.y + enemy.radius * 0.72, size: 32, timer: 0.35, maxTimer: 0.35 });
           this._spawnParticles(enemy.x, enemy.y + enemy.radius * 0.7, 'rgba(226, 232, 240, 0.85)', 1, 35, false);
         }
-        this.emit('enemyWalk', 'ground');
+        this.emit('enemyWalk', 'ground', { x: enemy.x, y: enemy.y });
       }
       if ((enemy.carryingSnackIdx >= 0 || enemy.id === 'crow') && enemy.sweatCd <= 0) {
         enemy.sweatCd = 0.7;

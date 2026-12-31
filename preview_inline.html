@@ -478,7 +478,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function () {
   'use strict';
 
-  var APP_VERSION = 'v1.6.0';
+  var APP_VERSION = 'v1.7.0';
 
   var CANVAS = {
     WIDTH: 750,
@@ -2512,40 +2512,40 @@
   }
 
   var ENEMIES = {
-    rat: { id: 'rat', name: '偷吃老鼠', hp: 120, hpMult: 1.0, shield: 0, speed: 56, gold: 10, radius: 26, flying: false, isElite: false, isBoss: false, color: '#64748B', accent: '#94A3B8', weakness: '薯条快速清理', desc: '抱着小奶酪的偷吃惯犯' },
-    ant: { id: 'ant', name: '蚂蚁大军', hp: 72, hpMult: 0.6, shield: 0, speed: 95, gold: 7, radius: 19, flying: false, isElite: false, isBoss: false, color: '#475569', accent: '#A855F7', weakness: '披萨溅射、辣椒灼烧', desc: '排队搬运夜宵糖粒，速度极快' },
-    elite_rat: { id: 'elite_rat', name: '护盾奶酪鼠', hp: 420, hpMult: 3.5, shield: 80, speed: 40, gold: 22, radius: 34, flying: false, isElite: true, isBoss: false, color: '#475569', accent: '#38BDF8', weakness: '高星合成火力集火', desc: '头顶奶酪盾牌的坦克老鼠' },
-    cockroach: { id: 'cockroach', name: '蟑螂兄弟', hp: 280, hpMult: 2.3, shield: 90, speed: 40, gold: 16, radius: 30, flying: false, isElite: false, isBoss: false, color: '#4C1D95', accent: '#A78BFA', weakness: '辣椒灼烧、寿司暴击', desc: '戴着安全帽的硬壳偷吃客' },
-    fly: { id: 'fly', name: '苍蝇侦察兵', hp: 72, hpMult: 0.6, shield: 0, speed: 74, gold: 10, radius: 22, flying: true, isElite: false, isBoss: false, color: '#334155', accent: '#34D399', weakness: '薯条对空点杀', desc: '飞行越过前排包子直扑后方' },
-    cat: { id: 'cat', name: '流浪猫', hp: 180, hpMult: 1.5, shield: 0, speed: 76, gold: 24, radius: 29, flying: false, isElite: false, isBoss: false, color: '#6366F1', accent: '#A5B4FC', weakness: '冰淇淋冰冻、奶茶减速', desc: '跳跃扑晕最高级美食 2 秒' },
-    snail: { id: 'snail', name: '蜗牛搬运工', hp: 480, hpMult: 4.0, shield: 0, speed: 26, gold: 38, radius: 32, flying: false, isElite: true, isBoss: false, color: '#115E59', accent: '#2DD4BF', weakness: '持续灼烧与暴击', desc: '超高血量但击退掉落大量金币' },
-    spider: { id: 'spider', name: '蜘蛛织网者', hp: 144, hpMult: 1.2, shield: 0, speed: 48, gold: 20, radius: 25, flying: false, isElite: false, isBoss: false, color: '#312E81', accent: '#C084FC', weakness: '拉面穿透打后排', desc: '远程吐网降低美食攻速' },
-    mosquito: { id: 'mosquito', name: '蚊子吸血鬼', hp: 72, hpMult: 0.6, shield: 0, speed: 82, gold: 16, radius: 21, flying: true, isElite: false, isBoss: false, color: '#581C87', accent: '#E879F9', weakness: '薯条高频集火', desc: '飞行吸取能量回复自身血量' },
-    beetle: { id: 'beetle', name: '甲虫坦克', hp: 420, hpMult: 3.5, shield: 80, speed: 34, gold: 32, radius: 32, flying: false, isElite: true, isBoss: false, color: '#064E3B', accent: '#34D399', weakness: '灼烧和溅射伤害', desc: '正面硬甲减伤 40%' },
-    bat: { id: 'bat', name: '蝙蝠夜行者', hp: 108, hpMult: 0.9, shield: 0, speed: 70, gold: 20, radius: 24, flying: true, isElite: false, isBoss: false, color: '#3B0764', accent: '#C084FC', weakness: '减速或冰冻后必中', desc: '飞行飘忽，自带 25% 闪避' },
-    hedgehog: { id: 'hedgehog', name: '刺猬滚滚', hp: 216, hpMult: 1.8, shield: 0, speed: 58, gold: 24, radius: 28, flying: false, isElite: false, isBoss: false, color: '#3F3F46', accent: '#A1A1AA', weakness: '冰冻打断滚动冲锋', desc: '周期缩成球加速冲锋' },
-    crow: { id: 'crow', name: '乌鸦小偷', hp: 96, hpMult: 0.8, shield: 0, speed: 74, gold: 36, radius: 24, flying: true, isElite: false, isBoss: false, color: '#1E293B', accent: '#38BDF8', weakness: '寿司暴击秒杀返双倍币', desc: '出场偷走15币，击退返还36币' },
-    gecko: { id: 'gecko', name: '壁虎盗贼', hp: 135, hpMult: 1.1, shield: 0, speed: 72, gold: 22, radius: 23, flying: false, isElite: false, isBoss: false, color: '#15803D', accent: '#4ADE80', weakness: '冰冻减速控制', desc: '动作敏捷的夜宵摊常客' },
-    pigeon: { id: 'pigeon', name: '胖鸽子', hp: 110, hpMult: 0.9, shield: 0, speed: 68, gold: 20, radius: 24, flying: true, isElite: false, isBoss: false, color: '#64748B', accent: '#E2E8F0', weakness: '薯条对空连射', desc: '低空滑翔寻找掉落地面的薯条' },
-    stray_dog: { id: 'stray_dog', name: '野狗馋虫', hp: 310, hpMult: 2.5, shield: 40, speed: 66, gold: 30, radius: 31, flying: false, isElite: true, isBoss: false, color: '#92400E', accent: '#F59E0B', weakness: '辣椒灼烧与包子阻挡', desc: '嗅觉灵敏，扑咬前排美食' },
-    moth: { id: 'moth', name: '夜蛾斥候', hp: 84, hpMult: 0.7, shield: 0, speed: 84, gold: 18, radius: 21, flying: true, isElite: false, isBoss: false, color: '#6B21A8', accent: '#E879F9', weakness: '薯条与冰粉折射', desc: '被灯光吸引的夜间飞行小盗' },
-    frog: { id: 'frog', name: '跳跳蛙', hp: 168, hpMult: 1.4, shield: 0, speed: 62, gold: 24, radius: 26, flying: false, isElite: false, isBoss: false, color: '#16A34A', accent: '#86EFAC', weakness: '奶茶减速防跳跃', desc: '一步三跳快速逼近夜宵餐盘' },
-    crab_thief: { id: 'crab_thief', name: '偷食大闸蟹', hp: 390, hpMult: 3.2, shield: 140, speed: 36, gold: 38, radius: 32, flying: false, isElite: true, isBoss: false, color: '#B91C1C', accent: '#FCA5A5', weakness: '小龙虾破甲与生蚝激光', desc: '双钳硬壳，护盾极厚' },
-    squirrel: { id: 'squirrel', name: '松鼠搬运工', hp: 120, hpMult: 1.0, shield: 0, speed: 88, gold: 26, radius: 23, flying: false, isElite: false, isBoss: false, color: '#B45309', accent: '#FDE68A', weakness: '披萨溅射与冰冻', desc: '抱走夜宵后逃跑速度极快' },
-    weasel: { id: 'weasel', name: '黄鼠狼大盗', hp: 240, hpMult: 2.0, shield: 0, speed: 78, gold: 32, radius: 28, flying: false, isElite: false, isBoss: false, color: '#CA8A04', accent: '#FEF08A', weakness: '暴击刺客高伤秒杀', desc: '狡猾偷盗，行踪飘忽' },
-    slime_oil: { id: 'slime_oil', name: '油垢怪', hp: 360, hpMult: 3.0, shield: 60, speed: 34, gold: 30, radius: 30, flying: false, isElite: true, isBoss: false, color: '#78350F', accent: '#FACC15', weakness: '辣椒火焰引燃油污', desc: '留下滑溜油渍的厨房顽垢' },
-    seagull: { id: 'seagull', name: '海鸥掠夺者', hp: 132, hpMult: 1.1, shield: 0, speed: 86, gold: 26, radius: 25, flying: true, isElite: false, isBoss: false, color: '#475569', accent: '#FFFFFF', weakness: '薯条对空点杀', desc: '夜市空中霸王，专抢烤串' },
-    centipede: { id: 'centipede', name: '铁甲蜈蚣', hp: 450, hpMult: 3.7, shield: 110, speed: 44, gold: 40, radius: 33, flying: false, isElite: true, isBoss: false, color: '#581C87', accent: '#F43F5E', weakness: '穿透激光与毒雾真伤', desc: '多节硬甲，普通物理攻击难撼动' },
-    hamster_roll: { id: 'hamster_roll', name: '仓鼠滚球', hp: 260, hpMult: 2.2, shield: 50, speed: 74, gold: 32, radius: 29, flying: false, isElite: false, isBoss: false, color: '#D97706', accent: '#FED7AA', weakness: '冰淇淋冰冻打断滚动', desc: '团成球高速翻滚冲击防线' },
-    boss_rat: { id: 'boss_rat', name: '偷吃大老鼠', hp: 2800, hpMult: 24, shield: 0, speed: 32, gold: 150, radius: 54, flying: false, isElite: true, isBoss: true, color: '#334155', accent: '#A855F7', fleeLine: '夜宵我还会回来的！', weakness: '大厨锅铲打断冲刺', desc: '第1章首领：50%血量狂暴+召唤小老鼠' },
-    boss_cockroach: { id: 'boss_cockroach', name: '蟑螂大王', hp: 4600, hpMult: 38, shield: 400, speed: 28, gold: 200, radius: 56, flying: false, isElite: true, isBoss: true, color: '#4C1D95', accent: '#34D399', fleeLine: '哎呀好烫！', weakness: '怕辣椒灼烧（1.5倍真伤）', desc: '第2章首领：厚重护盾分阶段召唤蟑螂' },
-    boss_cat: { id: 'boss_cat', name: '流浪猫女王', hp: 6200, hpMult: 42, shield: 0, speed: 42, gold: 260, radius: 54, flying: false, isElite: true, isBoss: true, color: '#4338CA', accent: '#F472B6', fleeLine: '小鱼干下次再拿！', weakness: '怕冰淇淋冰冻（1.4倍伤）', desc: '第3章首领：跳跃扑晕美食+召唤流浪猫' },
-    boss_fly: { id: 'boss_fly', name: '苍蝇军团长', hp: 8000, hpMult: 44, shield: 0, speed: 38, gold: 320, radius: 54, flying: true, isElite: true, isBoss: true, color: '#1E293B', accent: '#6EE7B7', fleeLine: '空中撤退！', weakness: '怕薯条对空与披萨溅射', desc: '第4章首领：高空越过前排并召唤苍蝇群' },
-    boss_raccoon: { id: 'boss_raccoon', name: '夜宵大盗浣熊', hp: 11000, hpMult: 45, shield: 600, speed: 34, gold: 450, radius: 58, flying: false, isElite: true, isBoss: true, color: '#1E1B4B', accent: '#38BDF8', fleeLine: '这顿夜宵太硬核了！', weakness: '全流派协同集火', desc: '第5章终极首领：偷取金币并高速轮番冲锋' },
-    boss_dog: { id: 'boss_dog', name: '烧烤霸王犬', hp: 12500, hpMult: 48, shield: 650, speed: 36, gold: 520, radius: 58, flying: false, isElite: true, isBoss: true, color: '#92400E', accent: '#F59E0B', fleeLine: '烤串我先记账了！', weakness: '冰冻控场+破甲激光', desc: '第6章首领：狂暴扑咬并召唤野狗馋虫' },
-    boss_seagull: { id: 'boss_seagull', name: '海鸥空中督军', hp: 14500, hpMult: 52, shield: 500, speed: 42, gold: 600, radius: 56, flying: true, isElite: true, isBoss: true, color: '#334155', accent: '#38BDF8', fleeLine: '海风呼唤我撤退！', weakness: '满星薯条与冰粉折射', desc: '第7章首领：高速俯冲并召唤海鸥夜蛾群' },
-    boss_octopus: { id: 'boss_octopus', name: '深海章鱼大厨', hp: 16000, hpMult: 54, shield: 750, speed: 32, gold: 680, radius: 58, flying: false, isElite: true, isBoss: true, color: '#581C87', accent: '#C084FC', fleeLine: '墨汁掩护撤退！', weakness: '高暴击刺客与毒雾真伤', desc: '火锅宫殿前哨首领：喷吐墨汁降低攻速' },
-    boss_gourmet_king: { id: 'boss_gourmet_king', name: '贪吃美食魔王', hp: 18000, hpMult: 60, shield: 900, speed: 34, gold: 888, radius: 62, flying: false, isElite: true, isBoss: true, color: '#7F1D1D', accent: '#FACC15', fleeLine: '不可能！我的夜宵帝国！', weakness: '全流派满星神阵协同', desc: '第8章终极首领：全屏威压与召唤精锐军团' }
+    rat: { id: 'rat', name: '偷吃老鼠', hp: 120, hpMult: 1.0, shield: 0, speed: 56, gold: 10, radius: 32, flying: false, isElite: false, isBoss: false, color: '#64748B', accent: '#94A3B8', weakness: '薯条快速清理', desc: '抱着小奶酪的偷吃惯犯' },
+    ant: { id: 'ant', name: '蚂蚁大军', hp: 72, hpMult: 0.6, shield: 0, speed: 95, gold: 7, radius: 26, flying: false, isElite: false, isBoss: false, color: '#475569', accent: '#A855F7', weakness: '披萨溅射、辣椒灼烧', desc: '排队搬运夜宵糖粒，速度极快' },
+    elite_rat: { id: 'elite_rat', name: '护盾奶酪鼠', hp: 420, hpMult: 3.5, shield: 80, speed: 40, gold: 22, radius: 40, flying: false, isElite: true, isBoss: false, color: '#475569', accent: '#38BDF8', weakness: '高星合成火力集火', desc: '头顶奶酪盾牌的坦克老鼠' },
+    cockroach: { id: 'cockroach', name: '蟑螂兄弟', hp: 280, hpMult: 2.3, shield: 90, speed: 40, gold: 16, radius: 34, flying: false, isElite: false, isBoss: false, color: '#4C1D95', accent: '#A78BFA', weakness: '辣椒灼烧、寿司暴击', desc: '戴着安全帽的硬壳偷吃客' },
+    fly: { id: 'fly', name: '苍蝇侦察兵', hp: 72, hpMult: 0.6, shield: 0, speed: 74, gold: 10, radius: 27, flying: true, isElite: false, isBoss: false, color: '#334155', accent: '#34D399', weakness: '薯条对空点杀', desc: '飞行越过前排包子直扑后方' },
+    cat: { id: 'cat', name: '流浪猫', hp: 180, hpMult: 1.5, shield: 0, speed: 76, gold: 24, radius: 34, flying: false, isElite: false, isBoss: false, color: '#6366F1', accent: '#A5B4FC', weakness: '冰淇淋冰冻、奶茶减速', desc: '跳跃扑晕最高级美食 2 秒' },
+    snail: { id: 'snail', name: '蜗牛搬运工', hp: 480, hpMult: 4.0, shield: 0, speed: 26, gold: 38, radius: 38, flying: false, isElite: true, isBoss: false, color: '#115E59', accent: '#2DD4BF', weakness: '持续灼烧与暴击', desc: '超高血量但击退掉落大量金币' },
+    spider: { id: 'spider', name: '蜘蛛织网者', hp: 144, hpMult: 1.2, shield: 0, speed: 48, gold: 20, radius: 28, flying: false, isElite: false, isBoss: false, color: '#312E81', accent: '#C084FC', weakness: '拉面穿透打后排', desc: '远程吐网降低美食攻速' },
+    mosquito: { id: 'mosquito', name: '蚊子吸血鬼', hp: 72, hpMult: 0.6, shield: 0, speed: 82, gold: 16, radius: 26, flying: true, isElite: false, isBoss: false, color: '#581C87', accent: '#E879F9', weakness: '薯条高频集火', desc: '飞行吸取能量回复自身血量' },
+    beetle: { id: 'beetle', name: '甲虫坦克', hp: 420, hpMult: 3.5, shield: 80, speed: 34, gold: 32, radius: 38, flying: false, isElite: true, isBoss: false, color: '#064E3B', accent: '#34D399', weakness: '灼烧和溅射伤害', desc: '正面硬甲减伤 40%' },
+    bat: { id: 'bat', name: '蝙蝠夜行者', hp: 108, hpMult: 0.9, shield: 0, speed: 70, gold: 20, radius: 28, flying: true, isElite: false, isBoss: false, color: '#3B0764', accent: '#C084FC', weakness: '减速或冰冻后必中', desc: '飞行飘忽，自带 25% 闪避' },
+    hedgehog: { id: 'hedgehog', name: '刺猬滚滚', hp: 216, hpMult: 1.8, shield: 0, speed: 58, gold: 24, radius: 32, flying: false, isElite: false, isBoss: false, color: '#3F3F46', accent: '#A1A1AA', weakness: '冰冻打断滚动冲锋', desc: '周期缩成球加速冲锋' },
+    crow: { id: 'crow', name: '乌鸦小偷', hp: 96, hpMult: 0.8, shield: 0, speed: 74, gold: 36, radius: 29, flying: true, isElite: false, isBoss: false, color: '#1E293B', accent: '#38BDF8', weakness: '寿司暴击秒杀返双倍币', desc: '出场偷走15币，击退返还36币' },
+    gecko: { id: 'gecko', name: '壁虎盗贼', hp: 135, hpMult: 1.1, shield: 0, speed: 72, gold: 22, radius: 28, flying: false, isElite: false, isBoss: false, color: '#15803D', accent: '#4ADE80', weakness: '冰冻减速控制', desc: '动作敏捷的夜宵摊常客' },
+    pigeon: { id: 'pigeon', name: '胖鸽子', hp: 110, hpMult: 0.9, shield: 0, speed: 68, gold: 20, radius: 29, flying: true, isElite: false, isBoss: false, color: '#64748B', accent: '#E2E8F0', weakness: '薯条对空连射', desc: '低空滑翔寻找掉落地面的薯条' },
+    stray_dog: { id: 'stray_dog', name: '野狗馋虫', hp: 310, hpMult: 2.5, shield: 40, speed: 66, gold: 30, radius: 37, flying: false, isElite: true, isBoss: false, color: '#92400E', accent: '#F59E0B', weakness: '辣椒灼烧与包子阻挡', desc: '嗅觉灵敏，扑咬前排美食' },
+    moth: { id: 'moth', name: '夜蛾斥候', hp: 84, hpMult: 0.7, shield: 0, speed: 84, gold: 18, radius: 26, flying: true, isElite: false, isBoss: false, color: '#6B21A8', accent: '#E879F9', weakness: '薯条与冰粉折射', desc: '被灯光吸引的夜间飞行小盗' },
+    frog: { id: 'frog', name: '跳跳蛙', hp: 168, hpMult: 1.4, shield: 0, speed: 62, gold: 24, radius: 28, flying: false, isElite: false, isBoss: false, color: '#16A34A', accent: '#86EFAC', weakness: '奶茶减速防跳跃', desc: '一步三跳快速逼近夜宵餐盘' },
+    crab_thief: { id: 'crab_thief', name: '偷食大闸蟹', hp: 390, hpMult: 3.2, shield: 140, speed: 36, gold: 38, radius: 38, flying: false, isElite: true, isBoss: false, color: '#B91C1C', accent: '#FCA5A5', weakness: '小龙虾破甲与生蚝激光', desc: '双钳硬壳，护盾极厚' },
+    squirrel: { id: 'squirrel', name: '松鼠搬运工', hp: 120, hpMult: 1.0, shield: 0, speed: 88, gold: 26, radius: 28, flying: false, isElite: false, isBoss: false, color: '#B45309', accent: '#FDE68A', weakness: '披萨溅射与冰冻', desc: '抱走夜宵后逃跑速度极快' },
+    weasel: { id: 'weasel', name: '黄鼠狼大盗', hp: 240, hpMult: 2.0, shield: 0, speed: 78, gold: 32, radius: 32, flying: false, isElite: false, isBoss: false, color: '#CA8A04', accent: '#FEF08A', weakness: '暴击刺客高伤秒杀', desc: '狡猾偷盗，行踪飘忽' },
+    slime_oil: { id: 'slime_oil', name: '油垢怪', hp: 360, hpMult: 3.0, shield: 60, speed: 34, gold: 30, radius: 36, flying: false, isElite: true, isBoss: false, color: '#78350F', accent: '#FACC15', weakness: '辣椒火焰引燃油污', desc: '留下滑溜油渍的厨房顽垢' },
+    seagull: { id: 'seagull', name: '海鸥掠夺者', hp: 132, hpMult: 1.1, shield: 0, speed: 86, gold: 26, radius: 29, flying: true, isElite: false, isBoss: false, color: '#475569', accent: '#FFFFFF', weakness: '薯条对空点杀', desc: '夜市空中霸王，专抢烤串' },
+    centipede: { id: 'centipede', name: '铁甲蜈蚣', hp: 450, hpMult: 3.7, shield: 110, speed: 44, gold: 40, radius: 39, flying: false, isElite: true, isBoss: false, color: '#581C87', accent: '#F43F5E', weakness: '穿透激光与毒雾真伤', desc: '多节硬甲，普通物理攻击难撼动' },
+    hamster_roll: { id: 'hamster_roll', name: '仓鼠滚球', hp: 260, hpMult: 2.2, shield: 50, speed: 74, gold: 32, radius: 33, flying: false, isElite: false, isBoss: false, color: '#D97706', accent: '#FED7AA', weakness: '冰淇淋冰冻打断滚动', desc: '团成球高速翻滚冲击防线' },
+    boss_rat: { id: 'boss_rat', name: '偷吃大老鼠', hp: 2800, hpMult: 24, shield: 0, speed: 32, gold: 150, radius: 60, flying: false, isElite: true, isBoss: true, color: '#334155', accent: '#A855F7', fleeLine: '夜宵我还会回来的！', weakness: '大厨锅铲打断冲刺', desc: '第1章首领：50%血量狂暴+召唤小老鼠' },
+    boss_cockroach: { id: 'boss_cockroach', name: '蟑螂大王', hp: 4600, hpMult: 38, shield: 400, speed: 28, gold: 200, radius: 62, flying: false, isElite: true, isBoss: true, color: '#4C1D95', accent: '#34D399', fleeLine: '哎呀好烫！', weakness: '怕辣椒灼烧（1.5倍真伤）', desc: '第2章首领：厚重护盾分阶段召唤蟑螂' },
+    boss_cat: { id: 'boss_cat', name: '流浪猫女王', hp: 6200, hpMult: 42, shield: 0, speed: 42, gold: 260, radius: 60, flying: false, isElite: true, isBoss: true, color: '#4338CA', accent: '#F472B6', fleeLine: '小鱼干下次再拿！', weakness: '怕冰淇淋冰冻（1.4倍伤）', desc: '第3章首领：跳跃扑晕美食+召唤流浪猫' },
+    boss_fly: { id: 'boss_fly', name: '苍蝇军团长', hp: 8000, hpMult: 44, shield: 0, speed: 38, gold: 320, radius: 60, flying: true, isElite: true, isBoss: true, color: '#1E293B', accent: '#6EE7B7', fleeLine: '空中撤退！', weakness: '怕薯条对空与披萨溅射', desc: '第4章首领：高空越过前排并召唤苍蝇群' },
+    boss_raccoon: { id: 'boss_raccoon', name: '夜宵大盗浣熊', hp: 11000, hpMult: 45, shield: 600, speed: 34, gold: 450, radius: 63, flying: false, isElite: true, isBoss: true, color: '#1E1B4B', accent: '#38BDF8', fleeLine: '这顿夜宵太硬核了！', weakness: '全流派协同集火', desc: '第5章终极首领：偷取金币并高速轮番冲锋' },
+    boss_dog: { id: 'boss_dog', name: '烧烤霸王犬', hp: 12500, hpMult: 48, shield: 650, speed: 36, gold: 520, radius: 63, flying: false, isElite: true, isBoss: true, color: '#92400E', accent: '#F59E0B', fleeLine: '烤串我先记账了！', weakness: '冰冻控场+破甲激光', desc: '第6章首领：狂暴扑咬并召唤野狗馋虫' },
+    boss_seagull: { id: 'boss_seagull', name: '海鸥空中督军', hp: 14500, hpMult: 52, shield: 500, speed: 42, gold: 600, radius: 61, flying: true, isElite: true, isBoss: true, color: '#334155', accent: '#38BDF8', fleeLine: '海风呼唤我撤退！', weakness: '满星薯条与冰粉折射', desc: '第7章首领：高速俯冲并召唤海鸥夜蛾群' },
+    boss_octopus: { id: 'boss_octopus', name: '深海章鱼大厨', hp: 16000, hpMult: 54, shield: 750, speed: 32, gold: 680, radius: 64, flying: false, isElite: true, isBoss: true, color: '#581C87', accent: '#C084FC', fleeLine: '墨汁掩护撤退！', weakness: '高暴击刺客与毒雾真伤', desc: '火锅宫殿前哨首领：喷吐墨汁降低攻速' },
+    boss_gourmet_king: { id: 'boss_gourmet_king', name: '贪吃美食魔王', hp: 18000, hpMult: 60, shield: 900, speed: 34, gold: 888, radius: 66, flying: false, isElite: true, isBoss: true, color: '#7F1D1D', accent: '#FACC15', fleeLine: '不可能！我的夜宵帝国！', weakness: '全流派满星神阵协同', desc: '第8章终极首领：全屏威压与召唤精锐军团' }
   };
 
   var ENEMY_CODEX_KEYS = [
@@ -4154,6 +4154,8 @@
     merged.hasNamedChef = Boolean(p.hasNamedChef || (merged.playerName && merged.playerName.length > 0));
     merged.lastPraiseThemeIds = Array.isArray(p.lastPraiseThemeIds) ? p.lastPraiseThemeIds.slice(0, 5) : [];
     merged.settings = Object.assign({}, def.settings, p.settings || {});
+    merged.settings.muted = Boolean(merged.settings.muted);
+    merged.settings.cleanVfx = merged.settings.cleanVfx !== false;
     merged.adStats = Object.assign({}, def.adStats, p.adStats || {});
     merged.adStats.fallbackCount = (p.adStats && typeof p.adStats.fallbackCount === 'number') ? p.adStats.fallbackCount : 0;
     merged.adStats.dailySlots = (p.adStats && p.adStats.dailySlots) || {};
@@ -6286,11 +6288,15 @@
   var _bufferCache = {};
   var _bufferState = {};
   var _lastSfxTs = {};
+  var _sfxPerKeyActive = {};
+  var _sfxGlobalActive = 0;
   var _sfxWindowStart = 0;
   var _sfxWindowCount = 0;
   var _audioPreloadStarted = false;
   var _webBgmSource = null;
   var _webBgmGain = null;
+  var _webBgmDuckGain = null;
+  var _webBgmFilter = null;
   var _webBgmTrack = '';
   var _miniBgm = null;
   var _miniBgmTrack = '';
@@ -6300,6 +6306,12 @@
   var _fileBgmTrack = '';
   var _fileSfxPool = [];
   var _fileSfxIdx = 0;
+  var _duckGain = 1.0;
+  var _duckTimer = null;
+  var _duckRestoreTimer = null;
+  var _adaptiveIntensity = 0;
+  var _baseBgmVol = 0.35;
+  var _mutedMemory = false;
 
   function isHttpWeb() {
     return Boolean(root.location && (root.location.protocol === 'http:' || root.location.protocol === 'https:'));
@@ -6316,12 +6328,61 @@
     return 'assets/audio/' + name + '.mp3';
   }
 
+  function computeSpatialPan(x) {
+    if (typeof x !== 'number' || isNaN(x)) return 0;
+    var pan = ((x - 375) / 375) * 0.65;
+    return Math.max(-0.65, Math.min(0.65, pan));
+  }
+
+  function extractCoordX(xOrMeta) {
+    if (typeof xOrMeta === 'number') return xOrMeta;
+    if (xOrMeta && typeof xOrMeta.x === 'number') return xOrMeta.x;
+    return undefined;
+  }
+
+  function isMuted() {
+    if (NS.Storage && NS.Storage.get) {
+      var st = NS.Storage.get().settings;
+      return Boolean(st && st.muted);
+    }
+    return _mutedMemory;
+  }
+
+  function setMuted(flag) {
+    var next = Boolean(flag);
+    _mutedMemory = next;
+    if (NS.Storage && NS.Storage.get) {
+      var s = NS.Storage.get();
+      if (!s.settings) s.settings = {};
+      s.settings.muted = next;
+      if (NS.Storage.save) NS.Storage.save({ reason: 'mute' });
+    }
+    if (next) {
+      stopBgm();
+    } else if (!_bgmPausedByHide && isMusicOn()) {
+      startBgmLoop();
+    }
+    return next;
+  }
+
+  function toggleMute() {
+    return setMuted(!isMuted());
+  }
+
   function isSfxOn() {
-    return !NS.Storage || NS.Storage.get().settings.sfx !== false;
+    return !isMuted() && (!NS.Storage || NS.Storage.get().settings.sfx !== false);
   }
 
   function isMusicOn() {
-    return !NS.Storage || NS.Storage.get().settings.music !== false;
+    return !isMuted() && (!NS.Storage || NS.Storage.get().settings.music !== false);
+  }
+
+  function getDuckGain() {
+    return _duckGain;
+  }
+
+  function getAdaptiveIntensity() {
+    return _adaptiveIntensity;
   }
 
   function ensureContext() {
@@ -6471,13 +6532,27 @@
 
   var WALK_SFX = { sfx_step_patter: 1, sfx_wing_flap: 1, sfx_slime_squish: 1, sfx_roll_rumble: 1 };
   var HIT_SFX = { sfx_hit_thud: 1, sfx_hit_burn: 1, sfx_hit_freeze: 1, sfx_shield_clang: 1 };
-  var PRIORITY_UI_SFX = { sfx_shop_buy: 1, sfx_upgrade_power: 1, sfx_shop_coins_fly: 1, sfx_error_buzz: 1, sfx_boss_roar: 1, sfx_firework_pop: 1, sfx_victory_fanfare: 1, sfx_star_pop: 1, sfx_coin: 1, sfx_coin_scatter: 1, sfx_coin_converge: 1, sfx_slowmo_ko: 1, sfx_debris_shatter: 1, sfx_gacha_spin: 1, sfx_gacha_jackpot: 1, sfx_card_element: 1 };
+  var HIGH_PRIORITY_SFX = {
+    sfx_spatula: 1, sfx_crit: 1, sfx_boss_warn: 1, sfx_boss_roar: 1, sfx_kill_pop: 1,
+    sfx_star_pop: 1, sfx_merge_5: 1, sfx_evolve_tier: 1, sfx_win: 1, sfx_victory_fanfare: 1,
+    sfx_synergy_boom: 1, sfx_slowmo_ko: 1, sfx_gacha_jackpot: 1, sfx_praise_fanfare: 1
+  };
+  var PRIORITY_UI_SFX = {
+    sfx_shop_buy: 1, sfx_upgrade_power: 1, sfx_shop_coins_fly: 1, sfx_error_buzz: 1,
+    sfx_firework_pop: 1, sfx_coin_scatter: 1, sfx_coin_converge: 1, sfx_debris_shatter: 1,
+    sfx_gacha_spin: 1, sfx_card_element: 1, sfx_prop_break: 1
+  };
+  var MAX_CHANNELS_PER_KEY = 4;
 
   function isThrottled(name, customMinGap) {
     var now = Date.now();
-    var minGap = customMinGap !== undefined ? customMinGap : (WALK_SFX[name] ? 150 : (HIT_SFX[name] ? 75 : (name === 'sfx_arrow' ? 80 : 60)));
-    if (_lastSfxTs[name] && now - _lastSfxTs[name] < minGap) return true;
-    if (PRIORITY_UI_SFX[name]) {
+    var isHigh = Boolean(HIGH_PRIORITY_SFX[name]);
+    var minGap = customMinGap !== undefined ? customMinGap : (WALK_SFX[name] ? 130 : (isHigh ? 50 : 50));
+    if (!isHigh && _lastSfxTs[name] && now - _lastSfxTs[name] < minGap) return true;
+    if (isHigh && _lastSfxTs[name] && now - _lastSfxTs[name] < 30) return true;
+    var activeForKey = _sfxPerKeyActive[name] || 0;
+    if (!isHigh && activeForKey >= MAX_CHANNELS_PER_KEY) return true;
+    if (isHigh || PRIORITY_UI_SFX[name]) {
       _lastSfxTs[name] = now;
       return false;
     }
@@ -6485,55 +6560,100 @@
       _sfxWindowStart = now;
       _sfxWindowCount = 0;
     }
-    if (_sfxWindowCount >= 4) return true;
+    if (_sfxWindowCount >= 6) return true;
     _sfxWindowCount++;
     _lastSfxTs[name] = now;
     return false;
   }
 
+  function acquireChannel(name, releaseMs) {
+    _sfxPerKeyActive[name] = (_sfxPerKeyActive[name] || 0) + 1;
+    _sfxGlobalActive++;
+    var released = false;
+    var release = function () {
+      if (released) return;
+      released = true;
+      _sfxPerKeyActive[name] = Math.max(0, (_sfxPerKeyActive[name] || 1) - 1);
+      _sfxGlobalActive = Math.max(0, _sfxGlobalActive - 1);
+    };
+    if (typeof setTimeout === 'function') {
+      setTimeout(release, releaseMs || 380);
+    }
+    return release;
+  }
+
+  function computePitchRate(baseRate, pitchJitter) {
+    var b = baseRate || 1.0;
+    if (!pitchJitter || pitchJitter <= 0) return b;
+    return b * (1 + (Math.random() * 2 - 1) * pitchJitter);
+  }
+
+  function getAudioPoolStats() {
+    return {
+      maxPerKey: MAX_CHANNELS_PER_KEY,
+      minCooldownMs: 50,
+      activeGlobal: _sfxGlobalActive,
+      activeByKey: Object.assign({}, _sfxPerKeyActive),
+      highPriorityKeys: Object.keys(HIGH_PRIORITY_SFX)
+    };
+  }
+
   function playMp3Sfx(name, opts) {
     opts = opts || {};
     if (!isSfxOn() || isThrottled(name, opts.minGap)) return true;
-    var rate = opts.rate || 1.0;
+    var rate = computePitchRate(opts.rate || 1.0, opts.pitchJitter || 0);
+    var pan = (typeof opts.x === 'number') ? computeSpatialPan(opts.x) : 0;
+    var gainVal = opts.gain !== undefined ? opts.gain : 0.65;
+    if (WALK_SFX[name] && Math.abs(pan) > 0.35) {
+      gainVal *= 0.85; // 15% edge attenuation for non-core walk SFX
+    }
+    var release = acquireChannel(name, 420);
 
     var api = NS.Platform ? NS.Platform.getMiniGameApi() : null;
     if (api && typeof api.createInnerAudioContext === 'function') {
       try {
-        if (_miniSfxPool.length < 6) {
+        if (_miniSfxPool.length < 8) {
           var inst = api.createInnerAudioContext();
-          inst.volume = 0.65;
+          inst.volume = gainVal;
           if (typeof inst.onError === 'function') {
-            inst.onError(function () {});
+            inst.onError(function () { release(); });
+          }
+          if (typeof inst.onEnded === 'function') {
+            inst.onEnded(function () { release(); });
           }
           _miniSfxPool.push(inst);
         }
         var ctxMini = _miniSfxPool[_miniPoolIdx % _miniSfxPool.length];
         _miniPoolIdx++;
         if (ctxMini.stop) try { ctxMini.stop(); } catch (e0) {}
+        ctxMini.volume = gainVal;
         ctxMini.src = getTrackSrc(name);
         if (typeof ctxMini.playbackRate === 'number') ctxMini.playbackRate = rate;
         ctxMini.play();
         return true;
       } catch (e) {
+        release();
         return false;
       }
     }
 
     if (isFileWeb()) {
       try {
-        if (_fileSfxPool.length < 4) {
+        if (_fileSfxPool.length < 6) {
           var fInst = new root.Audio();
-          fInst.volume = opts.gain || 0.65;
+          fInst.volume = gainVal;
           _fileSfxPool.push(fInst);
         }
         var fEl = _fileSfxPool[_fileSfxIdx % _fileSfxPool.length];
         _fileSfxIdx++;
+        fEl.volume = gainVal;
         fEl.src = getTrackSrc(name);
         if (typeof fEl.playbackRate === 'number') fEl.playbackRate = rate;
         var fPlay = fEl.play();
         if (fPlay && typeof fPlay.catch === 'function') fPlay.catch(function () {});
         return true;
       } catch (eFile) {
+        release();
         return false;
       }
     }
@@ -6541,21 +6661,34 @@
     var buf = _bufferCache[name];
     if (!buf) {
       loadWebBuffer(name);
+      release();
       return false;
     }
     var ctx = ensureContext();
-    if (!ctx || ctx.state === 'suspended') return false;
+    if (!ctx || ctx.state === 'suspended') {
+      release();
+      return false;
+    }
     try {
       var src = ctx.createBufferSource();
       var gain = ctx.createGain();
       src.buffer = buf;
       src.playbackRate.value = rate;
-      gain.gain.value = opts.gain || 0.65;
+      gain.gain.value = gainVal;
+      src.onended = release;
       src.connect(gain);
-      gain.connect(ctx.destination);
+      if (typeof ctx.createStereoPanner === 'function') {
+        var panner = ctx.createStereoPanner();
+        panner.pan.value = pan;
+        gain.connect(panner);
+        panner.connect(ctx.destination);
+      } else {
+        gain.connect(ctx.destination);
+      }
       src.start(0);
       return true;
     } catch (e2) {
+      release();
       return false;
     }
   }
@@ -6628,10 +6761,22 @@
     }
   }
 
-  function playShoot(foodId, skinId) {
+  function playShoot(foodId, skinOrOpts) {
+    var isObj = Boolean(skinOrOpts && typeof skinOrOpts === 'object');
+    var skinId = isObj ? skinOrOpts.skinId : skinOrOpts;
+    var x = isObj ? skinOrOpts.x : undefined;
+    var isHeavy = isObj && Boolean(skinOrOpts.isHeavy || skinOrOpts.isCrit || foodId === 'food_12' || foodId === 'food_15' || foodId === 'food_18');
     var effSkin = skinId || (NS.Storage && NS.Storage.getEquippedFoodSkin ? NS.Storage.getEquippedFoodSkin(foodId) : 'default');
+    if (isHeavy && isSfxOn() && typeof setTimeout === 'function') {
+      setTimeout(function () {
+        if (!isSfxOn()) return;
+        if (!playMp3Sfx('sfx_arrow', { gain: 0.22, rate: 1.35, pitchJitter: 0.10, x: x, minGap: 60 })) {
+          playTone(1450, 0.032, 'triangle', 0.055, 760);
+        }
+      }, 50);
+    }
     if (effSkin && effSkin !== 'default') {
-      if (playMp3Sfx('sfx_skin_' + effSkin, { gain: 0.45 })) return;
+      if (playMp3Sfx('sfx_skin_' + effSkin, { gain: 0.45, pitchJitter: 0.09, x: x })) return;
     }
     var trackMap = {
       food_01: 'sfx_punch', food_02: 'sfx_arrow', food_03: 'sfx_magic', food_04: 'sfx_cannon',
@@ -6641,7 +6786,7 @@
       food_16: 'sfx_bubble_poison', food_17: 'sfx_ice_chime', food_18: 'sfx_laser_charge'
     };
     var track = trackMap[foodId] || 'sfx_punch';
-    if (playMp3Sfx(track, { gain: 0.42 })) return;
+    if (playMp3Sfx(track, { gain: 0.42, pitchJitter: 0.09, x: x })) return;
 
     if (foodId === 'food_02') playTone(720, 0.045, 'square', 0.04, 460);
     else if (foodId === 'food_03') playTone(480, 0.07, 'sine', 0.06, 360);
@@ -6649,22 +6794,24 @@
     else playTone(560, 0.055, 'triangle', 0.055, 380);
   }
 
-  function playHitKind(kind) {
+  function playHitKind(kind, xOrMeta) {
+    var x = extractCoordX(xOrMeta);
     var track = kind === 'shield' ? 'sfx_shield_clang' : (kind === 'freeze' || kind === 'ice' ? 'sfx_hit_freeze' : (kind === 'burn' || kind === 'poison' ? 'sfx_hit_burn' : 'sfx_hit_thud'));
-    if (playMp3Sfx(track, { gain: 0.45 })) return;
+    if (playMp3Sfx(track, { gain: 0.45, pitchJitter: 0.09, x: x })) return;
     if (kind === 'shield') playTone(920, 0.08, 'square', 0.08, 620);
     else if (kind === 'freeze' || kind === 'ice') playTone(980, 0.12, 'sine', 0.07, 1480);
     else if (kind === 'burn' || kind === 'poison') playTone(260, 0.07, 'sawtooth', 0.05, 190);
     else playTone(220, 0.04, 'triangle', 0.04, 140);
   }
 
-  function playHit() {
-    playHitKind('phys');
+  function playHit(xOrMeta) {
+    playHitKind('phys', xOrMeta);
   }
 
-  function playEnemyWalk(kind) {
+  function playEnemyWalk(kind, xOrMeta) {
+    var x = extractCoordX(xOrMeta);
     var track = kind === 'fly' ? 'sfx_wing_flap' : (kind === 'slime' ? 'sfx_slime_squish' : (kind === 'roll' ? 'sfx_roll_rumble' : 'sfx_step_patter'));
-    if (playMp3Sfx(track, { gain: 0.34 })) return;
+    if (playMp3Sfx(track, { gain: 0.34, pitchJitter: 0.09, x: x })) return;
     if (kind === 'fly') playTone(460, 0.04, 'sine', 0.03, 540);
     else if (kind === 'slime') playTone(190, 0.06, 'sine', 0.035, 130);
     else if (kind === 'roll') playTone(120, 0.07, 'triangle', 0.04, 95);
@@ -6681,7 +6828,7 @@
   }
 
   function playEnemyFlee() {
-    if (!playMp3Sfx('sfx_enemy_flee', { gain: 0.48 })) {
+    if (!playMp3Sfx('sfx_enemy_flee', { gain: 0.48, pitchJitter: 0.09 })) {
       playTone(540, 0.14, 'triangle', 0.10, 860);
     }
   }
@@ -6744,23 +6891,41 @@
     }
   }
 
-  function playPropBreak() {
+  function playPropBreak(xOrMeta) {
     unlock();
-    if (!playMp3Sfx('sfx_prop_break', { gain: 0.68 })) {
+    var x = extractCoordX(xOrMeta);
+    if (!playMp3Sfx('sfx_prop_break', { gain: 0.68, pitchJitter: 0.09, x: x })) {
       playTone(280, 0.08, 'square', 0.14, 120);
       playTone(920, 0.12, 'sine', 0.12, 1320, 0.06);
     }
   }
 
-  function playCrit() {
-    if (!playMp3Sfx('sfx_crit', { gain: 0.55 })) {
+  function playCrit(xOrMeta) {
+    var x = extractCoordX(xOrMeta);
+    if (!playMp3Sfx('sfx_crit', { gain: 0.58, pitchJitter: 0.09, x: x })) {
       playTone(880, 0.09, 'square', 0.1, 1320);
       playTone(1180, 0.11, 'triangle', 0.09, 1560, 0.03);
     }
   }
 
-  function playCoin() {
-    if (!playMp3Sfx('sfx_coin', { gain: 0.55 })) {
+  function playKillPop(isEliteOrBoss, xOrMeta) {
+    var x = extractCoordX(xOrMeta);
+    if (isEliteOrBoss) {
+      duckBgm(0.45, 4);
+      if (!playMp3Sfx('sfx_star_pop', { gain: 0.72, rate: 0.92, pitchJitter: 0.09, x: x })) {
+        playTone(420, 0.12, 'triangle', 0.16, 980);
+        playTone(680, 0.16, 'sine', 0.14, 1420, 0.04);
+      }
+      return;
+    }
+    if (!playMp3Sfx('sfx_star_pop', { gain: 0.56, rate: 1.24, pitchJitter: 0.09, x: x })) {
+      playTone(620, 0.08, 'sine', 0.12, 1280);
+    }
+  }
+
+  function playCoin(xOrMeta) {
+    var x = extractCoordX(xOrMeta);
+    if (!playMp3Sfx('sfx_coin', { gain: 0.55, pitchJitter: 0.09, x: x })) {
       playTone(988, 0.07, 'sine', 0.1, 1318);
     }
   }
@@ -7165,11 +7330,98 @@
     return 'bgm_home';
   }
 
+  function applyBgmMix() {
+    var rate = (_bgmMode === 'wokhei' ? 1.12 : 1.0) + _adaptiveIntensity * 0.04;
+    var vol = _baseBgmVol * _duckGain;
+    if (_webBgmSource && _webBgmSource.playbackRate) {
+      try { _webBgmSource.playbackRate.value = rate; } catch (e) {}
+    }
+    if (_webBgmFilter && _webBgmFilter.gain) {
+      try {
+        var targetDb = _adaptiveIntensity * 3.5;
+        if (_ctx && typeof _webBgmFilter.gain.linearRampToValueAtTime === 'function') {
+          _webBgmFilter.gain.cancelScheduledValues(_ctx.currentTime);
+          _webBgmFilter.gain.linearRampToValueAtTime(targetDb, _ctx.currentTime + 0.30);
+        } else {
+          _webBgmFilter.gain.value = targetDb;
+        }
+      } catch (eF) {}
+    }
+    if (_miniBgm) {
+      try {
+        _miniBgm.volume = Math.max(0.01, Math.min(1, vol));
+        if (typeof _miniBgm.playbackRate === 'number') _miniBgm.playbackRate = rate;
+      } catch (eM) {}
+    }
+    if (_fileBgm) {
+      try {
+        _fileBgm.volume = Math.max(0.01, Math.min(1, vol));
+        if (typeof _fileBgm.playbackRate === 'number') _fileBgm.playbackRate = rate;
+      } catch (eFb) {}
+    }
+  }
+
+  function duckBgm(holdSec, dbDrop) {
+    var hold = typeof holdSec === 'number' ? Math.max(0.1, holdSec) : 0.6;
+    var dropDb = typeof dbDrop === 'number' ? Math.max(0, dbDrop) : 6;
+    var targetGain = Math.pow(10, -dropDb / 20);
+    _duckGain = targetGain;
+    if (_duckTimer) { clearTimeout(_duckTimer); _duckTimer = null; }
+    if (_duckRestoreTimer) { clearTimeout(_duckRestoreTimer); _duckRestoreTimer = null; }
+
+    if (_webBgmDuckGain && _webBgmDuckGain.gain && _ctx && typeof _webBgmDuckGain.gain.linearRampToValueAtTime === 'function') {
+      try {
+        var now = _ctx.currentTime;
+        _webBgmDuckGain.gain.cancelScheduledValues(now);
+        _webBgmDuckGain.gain.setValueAtTime(Math.max(0.01, _webBgmDuckGain.gain.value || 1), now);
+        _webBgmDuckGain.gain.linearRampToValueAtTime(targetGain, now + 0.06);
+        _webBgmDuckGain.gain.setValueAtTime(targetGain, now + 0.06 + hold);
+        _webBgmDuckGain.gain.linearRampToValueAtTime(1.0, now + 0.06 + hold + 0.35);
+      } catch (eD) {}
+    }
+    applyBgmMix();
+
+    if (typeof setTimeout === 'function') {
+      _duckTimer = setTimeout(function () {
+        _duckTimer = null;
+        var steps = 7;
+        var stepIdx = 0;
+        var startGain = _duckGain;
+        var stepFn = function () {
+          stepIdx++;
+          var p = Math.min(1, stepIdx / steps);
+          _duckGain = startGain + (1.0 - startGain) * p;
+          applyBgmMix();
+          if (p < 1) {
+            _duckRestoreTimer = setTimeout(stepFn, 50);
+          } else {
+            _duckRestoreTimer = null;
+            _duckGain = 1.0;
+          }
+        };
+        stepFn();
+      }, Math.round((hold + 0.06) * 1000));
+    }
+    return _duckGain;
+  }
+
+  function setAdaptiveIntensity(level) {
+    var clamped = Math.max(0, Math.min(1, typeof level === 'number' && !isNaN(level) ? level : 0));
+    if (Math.abs(clamped - _adaptiveIntensity) < 0.01) return _adaptiveIntensity;
+    _adaptiveIntensity = clamped;
+    applyBgmMix();
+    return _adaptiveIntensity;
+  }
+
   function stopWebBgmSource(fadeSec) {
     var oldSrc = _webBgmSource;
     var oldGain = _webBgmGain;
+    var oldDuck = _webBgmDuckGain;
+    var oldFilter = _webBgmFilter;
     _webBgmSource = null;
     _webBgmGain = null;
+    _webBgmDuckGain = null;
+    _webBgmFilter = null;
     _webBgmTrack = '';
     if (!oldSrc) return;
     if (fadeSec && fadeSec > 0 && oldGain && _ctx && oldGain.gain && typeof oldGain.gain.exponentialRampToValueAtTime === 'function') {
@@ -7183,6 +7435,8 @@
       } catch (eFade) {}
     }
     try { oldSrc.stop(); } catch (e) {}
+    void oldDuck;
+    void oldFilter;
   }
 
   function setBgmMode(mode, chapterId) {
@@ -7192,17 +7446,10 @@
     var sameState = (_bgmMode === nextMode && _bgmChapter === nextCh);
     _bgmMode = nextMode;
     _bgmChapter = nextCh;
+    if (nextMode === 'home') _adaptiveIntensity = 0;
     var nextTrack = getTargetBgmTrack();
     if (sameState && prevTrack === nextTrack && (_bgmTimer || _webBgmSource || _miniBgm || _fileBgm)) {
-      if (_webBgmSource && _webBgmSource.playbackRate) {
-        _webBgmSource.playbackRate.value = nextMode === 'wokhei' ? 1.12 : 1.0;
-      }
-      if (_miniBgm && typeof _miniBgm.playbackRate === 'number') {
-        _miniBgm.playbackRate = nextMode === 'wokhei' ? 1.12 : 1.0;
-      }
-      if (_fileBgm && typeof _fileBgm.playbackRate === 'number') {
-        _fileBgm.playbackRate = nextMode === 'wokhei' ? 1.12 : 1.0;
-      }
+      applyBgmMix();
       return;
     }
     startBgmLoop();
@@ -7226,7 +7473,8 @@
       return;
     }
     var trackName = getTargetBgmTrack();
-    var rate = _bgmMode === 'wokhei' ? 1.12 : 1.0;
+    var rate = (_bgmMode === 'wokhei' ? 1.12 : 1.0) + _adaptiveIntensity * 0.04;
+    var targetVol = _baseBgmVol * _duckGain;
 
     var api = NS.Platform ? NS.Platform.getMiniGameApi() : null;
     if (api && typeof api.createInnerAudioContext === 'function') {
@@ -7234,21 +7482,22 @@
         if (!_miniBgm) {
           _miniBgm = api.createInnerAudioContext();
           _miniBgm.loop = true;
-          _miniBgm.volume = 0.35;
+          _miniBgm.volume = targetVol;
         }
         if (_miniBgmTrack !== trackName) {
           var hadTrack = Boolean(_miniBgmTrack);
           _miniBgmTrack = trackName;
           if (hadTrack) {
-            fadeSwitchSimplePlayer(_miniBgm, getTrackSrc(trackName), rate, 0.35);
+            fadeSwitchSimplePlayer(_miniBgm, getTrackSrc(trackName), rate, targetVol);
           } else {
             _miniBgm.src = getTrackSrc(trackName);
             if (typeof _miniBgm.playbackRate === 'number') _miniBgm.playbackRate = rate;
-            _miniBgm.volume = 0.35;
+            _miniBgm.volume = targetVol;
             _miniBgm.play();
           }
         } else {
           if (typeof _miniBgm.playbackRate === 'number') _miniBgm.playbackRate = rate;
+          _miniBgm.volume = targetVol;
           _miniBgm.play();
         }
       } catch (e) {}
@@ -7260,22 +7509,23 @@
         if (!_fileBgm) {
           _fileBgm = new root.Audio();
           _fileBgm.loop = true;
-          _fileBgm.volume = 0.35;
+          _fileBgm.volume = targetVol;
         }
         if (_fileBgmTrack !== trackName) {
           var hadFb = Boolean(_fileBgmTrack);
           _fileBgmTrack = trackName;
           if (hadFb) {
-            fadeSwitchSimplePlayer(_fileBgm, getTrackSrc(trackName), rate, 0.35);
+            fadeSwitchSimplePlayer(_fileBgm, getTrackSrc(trackName), rate, targetVol);
           } else {
             _fileBgm.src = getTrackSrc(trackName);
             if (typeof _fileBgm.playbackRate === 'number') _fileBgm.playbackRate = rate;
-            _fileBgm.volume = 0.35;
+            _fileBgm.volume = targetVol;
             var fbPlay = _fileBgm.play();
             if (fbPlay && typeof fbPlay.catch === 'function') fbPlay.catch(function () {});
           }
         } else {
           if (typeof _fileBgm.playbackRate === 'number') _fileBgm.playbackRate = rate;
+          _fileBgm.volume = targetVol;
           var fbPlay2 = _fileBgm.play();
           if (fbPlay2 && typeof fbPlay2.catch === 'function') fbPlay2.catch(function () {});
         }
@@ -7288,7 +7538,7 @@
     if (buf && ctx && ctx.state === 'running') {
       if (_bgmTimer) { clearInterval(_bgmTimer); _bgmTimer = null; }
       if (_webBgmTrack === trackName && _webBgmSource) {
-        _webBgmSource.playbackRate.value = rate;
+        applyBgmMix();
         return;
       }
       var hasPrev = Boolean(_webBgmSource);
@@ -7296,6 +7546,8 @@
       try {
         var src = ctx.createBufferSource();
         var gain = ctx.createGain();
+        var duckNode = ctx.createGain();
+        var filterNode = (typeof ctx.createBiquadFilter === 'function') ? ctx.createBiquadFilter() : null;
         src.buffer = buf;
         src.loop = true;
         src.playbackRate.value = rate;
@@ -7306,11 +7558,23 @@
         } else {
           gain.gain.value = 0.32;
         }
+        duckNode.gain.value = _duckGain;
         src.connect(gain);
-        gain.connect(ctx.destination);
+        if (filterNode) {
+          filterNode.type = 'highshelf';
+          filterNode.frequency.value = 2600;
+          filterNode.gain.value = _adaptiveIntensity * 3.5;
+          gain.connect(filterNode);
+          filterNode.connect(duckNode);
+        } else {
+          gain.connect(duckNode);
+        }
+        duckNode.connect(ctx.destination);
         src.start(0);
         _webBgmSource = src;
         _webBgmGain = gain;
+        _webBgmDuckGain = duckNode;
+        _webBgmFilter = filterNode;
         _webBgmTrack = trackName;
         return;
       } catch (e2) {}
@@ -7329,9 +7593,9 @@
       var seq = MELODIES[_bgmMode] || MELODIES.home;
       var note = seq[_bgmStep % seq.length];
       _bgmStep++;
-      playBgmNote(note, intervalMs / 1000 * 0.85, _bgmMode === 'boss' ? 'sawtooth' : 'triangle', 0.032);
+      playBgmNote(note, intervalMs / 1000 * 0.85, _bgmMode === 'boss' ? 'sawtooth' : 'triangle', 0.032 * _duckGain);
       if (_bgmStep % 2 === 0) {
-        playBgmNote(note * 0.5, intervalMs / 1000 * 0.7, 'sine', 0.025);
+        playBgmNote(note * 0.5, intervalMs / 1000 * 0.7, 'sine', 0.025 * _duckGain);
       }
     }, intervalMs);
   }
@@ -7356,12 +7620,23 @@
     bindAutoUnlock: bindAutoUnlock,
     pauseForBackground: pauseForBackground,
     resumeFromBackground: resumeFromBackground,
+    isMuted: isMuted,
+    setMuted: setMuted,
+    toggleMute: toggleMute,
+    duckBgm: duckBgm,
+    getDuckGain: getDuckGain,
+    computeSpatialPan: computeSpatialPan,
+    computePitchRate: computePitchRate,
+    getAudioPoolStats: getAudioPoolStats,
+    setAdaptiveIntensity: setAdaptiveIntensity,
+    getAdaptiveIntensity: getAdaptiveIntensity,
     playButton: playButton,
     playSummon: playSummon,
     playMerge: playMerge,
     playShoot: playShoot,
     playHit: playHit,
     playHitKind: playHitKind,
+    playKillPop: playKillPop,
     playEnemyWalk: playEnemyWalk,
     playEnemyAttack: playEnemyAttack,
     playEnemyFlee: playEnemyFlee,
@@ -7952,9 +8227,9 @@
     this.initLevel(levelId || 1);
   }
 
-  BattleEngine.prototype.emit = function (name, payload) {
+  BattleEngine.prototype.emit = function (name, payload, meta) {
     if (this.callbacks && typeof this.callbacks[name] === 'function') {
-      this.callbacks[name](payload);
+      this.callbacks[name](payload, meta);
     }
   };
 
@@ -8031,6 +8306,10 @@
     this.koFocus = null;
     this.shakeTimer = 0;
     this.shakeIntensity = 0;
+    this.shakeDirX = 0;
+    this.shakeDirY = 0;
+    this.shakeMaxDur = 0.25;
+    this.synergyPulseTimer = 0;
 
     this.combo = 0;
     this.comboTimer = 0;
@@ -8803,6 +9082,7 @@
           }
           if (!silent && !this.announcedSynergies[syn.id]) {
             this.announcedSynergies[syn.id] = true;
+            this.synergyPulseTimer = 0.60;
             this.pushBanner('套餐羁绊【' + syn.name + '】激活！', syn.color, 2.3);
             this.emit('synergyBoom', syn);
           }
@@ -8812,13 +9092,31 @@
     }
   };
 
-  BattleEngine.prototype.triggerShake = function (duration, intensity) {
+  BattleEngine.prototype.triggerShake = function (duration, intensity, dirX, dirY) {
     if (NS.Storage) {
       var st = NS.Storage.get().settings;
       if (!st.vibration || st.quality === 'low') return;
     }
-    this.shakeTimer = Math.max(this.shakeTimer, duration || 0.25);
-    this.shakeIntensity = Math.max(this.shakeIntensity, intensity || 6);
+    var dur = duration || 0.25;
+    var mag = intensity || 6;
+    if (mag >= this.shakeIntensity || this.shakeTimer <= 0) {
+      this.shakeMaxDur = Math.max(0.05, dur);
+      if (typeof dirX === 'number' && typeof dirY === 'number') {
+        var len = Math.hypot(dirX, dirY);
+        if (len > 0.001) {
+          this.shakeDirX = dirX / len;
+          this.shakeDirY = dirY / len;
+        } else {
+          this.shakeDirX = 0;
+          this.shakeDirY = 1;
+        }
+      } else {
+        this.shakeDirX = 0;
+        this.shakeDirY = 1;
+      }
+    }
+    this.shakeTimer = Math.max(this.shakeTimer, dur);
+    this.shakeIntensity = Math.max(this.shakeIntensity, mag);
   };
 
   BattleEngine.prototype.addSpeechBubble = function (x, y, text, duration) {
@@ -8890,8 +9188,8 @@
     this.spatulaCd = this.getSpatulaMaxCd();
     this.spatulaAnim = 0.85;
     this.spatulaFlashTimer = 0.08;
-    this.hitStopTimer = 0.065;
-    this.triggerShake(0.35, 7);
+    this.hitStopTimer = Math.max(this.hitStopTimer, 0.065);
+    this.triggerShake(0.32, 13, 0, 1);
     this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_spatula_slam', x: 375, y: 540, size: 360, additive: false, timer: 0.52, maxTimer: 0.52 });
     this._pushEffect({ type: 'impact_ring', x: 375, y: 540, color: '#F59E0B', radius: 290, timer: 0.42, maxTimer: 0.42 });
     this._pushEffect({ type: 'impact_ring', x: 375, y: 540, color: '#FEF08A', radius: 210, timer: 0.30, maxTimer: 0.30 });
@@ -9313,25 +9611,35 @@
     return enemy;
   };
 
-  BattleEngine.prototype._spawnParticles = function (x, y, color, count, speed, additive) {
+  BattleEngine.prototype._spawnParticles = function (x, y, color, count, speed, additiveOrOpts) {
     var q = getQualityMode();
     var isLow = q === 'low';
     var cap = isLow ? 45 : (q === 'medium' ? 60 : 110);
     if (this.particles.length >= cap) return;
+    var opts = (additiveOrOpts && typeof additiveOrOpts === 'object') ? additiveOrOpts : null;
+    var additive = opts ? Boolean(opts.additive) : Boolean(additiveOrOpts);
     var actualCount = isLow ? Math.max(1, Math.ceil(count * 0.4)) : (q === 'medium' ? Math.max(1, Math.ceil(count * 0.7)) : count);
+    var baseAng = (opts && typeof opts.dirAngle === 'number') ? opts.dirAngle : null;
+    var spread = (opts && typeof opts.spread === 'number') ? opts.spread : 1.1;
+    var life = (opts && typeof opts.life === 'number') ? opts.life : null;
+    var colors = (opts && Array.isArray(opts.colors)) ? opts.colors : null;
+    var shape = (opts && opts.shape) || null;
+    var szBase = (opts && typeof opts.size === 'number') ? opts.size : 4;
     for (var i = 0; i < actualCount && this.particles.length < cap; i++) {
-      var ang = this.rng() * Math.PI * 2;
-      var sp = (0.4 + this.rng() * 0.6) * (speed || 100);
+      var ang = baseAng !== null ? (baseAng + (this.rng() - 0.5) * spread) : (this.rng() * Math.PI * 2);
+      var sp = (0.45 + this.rng() * 0.55) * (speed || 100);
+      var tLife = life !== null ? (life * (0.8 + this.rng() * 0.35)) : (0.35 + this.rng() * 0.25);
       this.particles.push({
         x: x,
         y: y,
         vx: Math.cos(ang) * sp,
         vy: Math.sin(ang) * sp,
-        size: 4 + this.rng() * 5,
-        color: color,
-        additive: Boolean(additive),
-        timer: 0.35 + this.rng() * 0.25,
-        maxTimer: 0.55
+        size: szBase + this.rng() * (shape === 'star' ? 4 : 5),
+        color: colors ? colors[i % colors.length] : color,
+        additive: additive,
+        shape: shape,
+        timer: tLife,
+        maxTimer: life !== null ? life * 1.15 : 0.55
       });
     }
   };
@@ -9403,7 +9711,7 @@
       if (ft.kind !== 'gold' && distSq(ft.x, ft.y, x, y) < proxSq) {
         if (numericDmg > 0 && !ft.isCrit && ft.age < 0.10 && /^\d+$/.test(String(ft.text || ''))) {
           ft.text = String(parseInt(ft.text, 10) + numericDmg);
-          ft.timer = Math.max(ft.timer, 0.85);
+          ft.timer = Math.max(ft.timer, 0.55);
           return;
         }
         nearCount++;
@@ -9427,19 +9735,19 @@
 
     var dir = this.rng() < 0.5 ? -1 : 1;
     this.floatingTexts.push({
-      x: x + dir * 6,
-      y: Math.min(y, 930),
-      vx: dir * (40 + this.rng() * 55),
-      vy: isCrit ? -(210 + this.rng() * 45) : -(145 + this.rng() * 40),
-      gravity: 480,
+      x: x + dir * (6 + nearCount * 8),
+      y: Math.min(y - nearCount * 22, 930),
+      vx: dir * (36 + this.rng() * 48),
+      vy: isCrit ? -(195 + this.rng() * 40) : -(145 + this.rng() * 35),
+      gravity: 420,
       text: text,
       color: color || '#FFFFFF',
-      size: size || 26,
+      size: size || (isCrit ? 38 : 25),
       isCrit: Boolean(isCrit),
       kind: 'dmg',
       age: 0,
-      timer: isCrit ? 1.05 : 0.85,
-      maxTimer: isCrit ? 1.05 : 0.85
+      timer: 0.55,
+      maxTimer: 0.55
     });
   };
 
@@ -9450,13 +9758,13 @@
     prop.hitFlash = 0.07;
     prop.shakeTimer = 0.18;
     this._spawnParticles(prop.x, prop.y, '#FACC15', 4, 90, true);
-    this.addFloatingText(prop.x, prop.y - 26, '-' + dealt, '#FEF08A', 20);
+    this.addFloatingText(prop.x, prop.y - 26, '-' + dealt, '#FEF08A', 22);
     if (prop.hp <= 0) {
       prop.broken = true;
       if (this.focusedPropUid === prop.uid) this.focusedPropUid = null;
       var bounty = prop.bountyGold || 80;
       var pType = prop.type || 'breakable_egg';
-      this.triggerShake(0.22, 6);
+      this.triggerShake(0.18, 6, 0, -1);
       this._spawnDebris(prop.x, prop.y, 7);
       this._spawnParticles(prop.x, prop.y, pType === 'breakable_ice_cube' ? '#38BDF8' : (pType === 'breakable_spice_jar' ? '#EF4444' : '#FACC15'), 14, 150, true);
       this._pushEffect({ type: 'splash', x: prop.x, y: prop.y, radius: 75, timer: 0.32, maxTimer: 0.32 });
@@ -9522,7 +9830,7 @@
       }
 
       if (NS.RenderArt && typeof NS.RenderArt.invalidateStageCache === 'function') NS.RenderArt.invalidateStageCache();
-      this.emit('propBreak', { type: pType, bountyGold: pType === 'breakable_egg' ? bounty : 0, source: source || 'tap' });
+      this.emit('propBreak', { type: pType, bountyGold: pType === 'breakable_egg' ? bounty : 0, source: source || 'tap', x: prop.x, y: prop.y });
 
       if (this.initialBreakableCount > 0 && !this.allPropsCleared) {
         var allGone = true;
@@ -9593,13 +9901,23 @@
     if (opts.meltRatio && (enemy.slowTimer > 0 || enemy.freezeTimer > 0)) dmg += rawDmg * opts.meltRatio;
 
     var finalDmg = Math.max(1, Math.round(dmg));
-    enemy.hitFlash = 0.07;
-    enemy.hitSquash = 0.14;
+    var rawHdx = (typeof opts.hitDirX === 'number') ? opts.hitDirX : 0;
+    var rawHdy = (typeof opts.hitDirY === 'number') ? opts.hitDirY : -1;
+    var hLen = Math.hypot(rawHdx, rawHdy);
+    var hitDx = hLen > 0.001 ? (rawHdx / hLen) : 0;
+    var hitDy = hLen > 0.001 ? (rawHdy / hLen) : -1;
+
+    enemy.hitFlash = 0.06;
+    enemy.hitFlashMax = 0.06;
+    enemy.hitJoltX = hitDx * 4;
+    enemy.hitJoltY = hitDy * 4;
+    enemy.hitJoltTimer = 0.08;
+    enemy.hitSquash = 0.08;
     if (opts.hitDirX !== undefined && !opts.isBurn && enemy.carryingSnackIdx < 0) {
       if (!enemy.hitKnockCd || enemy.hitKnockCd <= 0) {
         enemy.hitKnockCd = 0.45;
-        enemy.hitKnockX = opts.hitDirX * (enemy.isBoss ? 2 : 6);
-        enemy.hitKnockY = opts.hitDirY * (enemy.isBoss ? 2 : 6);
+        enemy.hitKnockX = hitDx * (enemy.isBoss ? 2 : 6);
+        enemy.hitKnockY = hitDy * (enemy.isBoss ? 2 : 6);
       }
     } else if (!opts.isBurn && enemy.carryingSnackIdx < 0) {
       enemy.y = Math.max(Config.LAYOUT.ESCAPE_Y + 6, enemy.y - (enemy.isBoss ? 2 : 5));
@@ -9607,7 +9925,7 @@
     if (opts.armorBreak) enemy.armorBreakTimer = Math.max(enemy.armorBreakTimer, 3.0);
 
     if (enemy.skinId === 'mecha' && !opts.silentNumber) {
-      this._spawnParticles(enemy.x, enemy.y, '#38BDF8', 4, 120, true);
+      this._spawnParticles(enemy.x, enemy.y, '#38BDF8', 3, 120, { additive: true, life: 0.18, dirAngle: Math.atan2(-hitDy, -hitDx), spread: 1.2 });
     }
     var hitShield = enemy.shield > 0 || (enemy.id === 'beetle' && !opts.isBurn && !opts.isSplash);
     var prevShield = enemy.shield || 0;
@@ -9622,7 +9940,7 @@
         this._spawnDebris(enemy.x, enemy.y, 6);
         if (enemy.isBoss) {
           this.hitStopTimer = Math.max(this.hitStopTimer, 0.065);
-          this.triggerShake(0.24, 5);
+          this.triggerShake(0.24, 5, -hitDx, -hitDy);
         }
       }
     }
@@ -9634,37 +9952,48 @@
     if (enemy.isBoss) {
       this.lastBossHpPct = Math.max(1, Math.round((Math.max(0, enemy.hp) / Math.max(1, enemy.maxHp)) * 100));
     }
+    var hitMeta = { x: enemy.x, y: enemy.y, isCrit: isCrit };
     var isElemFreeze = Boolean(opts.isFreeze || opts.projType === 'ice' || opts.projType === 'ice_jelly');
     var isElemBurn = Boolean(opts.isBurn || opts.isPoison || opts.projType === 'flame' || opts.projType === 'tofu');
+    var bounceAng = Math.atan2(-hitDy, -hitDx);
+    if (!opts.silentNumber && !opts.isBurn) {
+      var sparkCol = hitShield ? '#7DD3FC' : (isElemFreeze ? '#38BDF8' : (isElemBurn ? '#FB923C' : '#FEF08A'));
+      var sparkCount = 2 + Math.floor(this.rng() * 3); // 2~4 crisp bounce sparks
+      this._spawnParticles(enemy.x, enemy.y, sparkCol, sparkCount, 155, {
+        additive: true, dirAngle: bounceAng, spread: 1.0, life: 0.18, size: 3
+      });
+    }
     if (hitShield) {
       if (!opts.silentNumber || !enemy.elemVfxCd || enemy.elemVfxCd <= 0) {
-        this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_hit_shield', x: enemy.x, y: enemy.y, size: 54, additive: true, timer: 0.28, maxTimer: 0.28 });
-        this.emit('hitKind', 'shield');
+        this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_hit_shield', x: enemy.x, y: enemy.y, size: 48, additive: true, timer: 0.20, maxTimer: 0.20 });
+        this.emit('hitKind', 'shield', hitMeta);
         enemy.elemVfxCd = 0.25;
       }
     } else if (isElemFreeze) {
-      this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_hit_element', x: enemy.x, y: enemy.y, size: 52, additive: true, timer: 0.28, maxTimer: 0.28 });
-      this.emit('hitKind', 'freeze');
+      this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_hit_element', x: enemy.x, y: enemy.y, size: 46, additive: true, timer: 0.20, maxTimer: 0.20 });
+      this.emit('hitKind', 'freeze', hitMeta);
     } else if (isElemBurn) {
       if (!opts.silentNumber || !enemy.elemVfxCd || enemy.elemVfxCd <= 0) {
-        this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_hit_element', x: enemy.x, y: enemy.y, size: 52, additive: true, timer: 0.28, maxTimer: 0.28 });
-        this.emit('hitKind', 'burn');
+        this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_hit_element', x: enemy.x, y: enemy.y, size: 46, additive: true, timer: 0.20, maxTimer: 0.20 });
+        this.emit('hitKind', 'burn', hitMeta);
         enemy.elemVfxCd = 0.35;
       }
     } else if (!opts.silentNumber) {
-      this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_hit_spark', x: enemy.x, y: enemy.y, size: 48, additive: true, timer: 0.24, maxTimer: 0.24 });
-      this.emit('hitKind', 'phys');
+      this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_hit_spark', x: enemy.x, y: enemy.y, size: 42, additive: true, timer: 0.18, maxTimer: 0.18 });
+      this.emit('hitKind', 'phys', hitMeta);
     }
+
+    var isHeavyFood = srcFoodId === 'food_12' || srcFoodId === 'food_15' || srcFoodId === 'food_18' || opts.unitLevel >= 5;
     if (opts.unitLevel >= 5 && isCrit) {
-      this._pushEffect({ type: 'crit_burst', x: enemy.x, y: enemy.y, radius: 74, timer: 0.36, maxTimer: 0.36 });
-      this.triggerShake(0.16, 4);
-    } else if (opts.unitLevel >= 4 && !opts.isBurn) {
-      this.triggerShake(0.10, 2);
+      this._pushEffect({ type: 'crit_burst', x: enemy.x, y: enemy.y, radius: 52, timer: 0.22, maxTimer: 0.22 });
+      this.triggerShake(0.14, 4, -hitDx, -hitDy);
+    } else if (isHeavyFood && !opts.isBurn && (opts.isSplash || srcFoodId === 'food_12' || srcFoodId === 'food_15' || srcFoodId === 'food_18')) {
+      this.triggerShake(0.14, 4, -hitDx, -hitDy);
     }
 
     if (this.buffs.flameNova && enemy.burnStacks >= 3 && !opts.isNova) {
       enemy.burnStacks = 1;
-      this._pushEffect({ type: 'splash', x: enemy.x, y: enemy.y, radius: 85, timer: 0.28, maxTimer: 0.28 });
+      this._pushEffect({ type: 'splash', x: enemy.x, y: enemy.y, radius: 60, timer: 0.22, maxTimer: 0.22 });
       var novaSq = 85 * 85;
       for (var nIdx = 0; nIdx < this.enemies.length; nIdx++) {
         var ne = this.enemies[nIdx];
@@ -9676,29 +10005,29 @@
 
     var shown = Math.max(1, Math.round(dmg));
     if (isCrit) {
-      this.addFloatingText(enemy.x + (this.rng() * 24 - 12), enemy.y - 26, '⚡' + shown + '!', '#FFE047', 42, true);
-      this._spawnParticles(enemy.x, enemy.y, '#FACC15', 5, 110);
-      this.triggerShake(0.10, 2);
-      this.emit('crit');
+      this.addFloatingText(enemy.x + (this.rng() * 20 - 10), enemy.y - 26, '⚡' + shown + '!', '#FFE047', 38, true);
+      this.hitStopTimer = Math.max(this.hitStopTimer, 0.025);
+      this.triggerShake(0.11, 2.5, -hitDx, -hitDy);
+      this.emit('crit', { x: enemy.x, y: enemy.y });
     } else if (!opts.silentNumber) {
-      this.addFloatingText(enemy.x + (this.rng() * 20 - 10), enemy.y - 16, String(shown), opts.color || '#FFFBEB', 26, false);
+      this.addFloatingText(enemy.x + (this.rng() * 18 - 9), enemy.y - 16, String(shown), opts.color || '#FFFBEB', 25, false);
     }
 
     if (enemy.hp <= 0) {
-      this._killEnemy(enemy, opts.killGoldBonus || 0, srcFoodId);
+      this._killEnemy(enemy, opts.killGoldBonus || 0, srcFoodId, hitDx, hitDy);
     } else if (enemy.isBoss && !enemy.enraged && enemy.hp <= enemy.maxHp * 0.5) {
       enemy.enraged = true;
       enemy.dashTimer = 2.0;
       enemy.shield += Math.round(enemy.maxHp * 0.12);
-      this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_enemy_shockwave', x: enemy.x, y: enemy.y, size: 150, additive: true, timer: 0.55, maxTimer: 0.55 });
+      this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_enemy_shockwave', x: enemy.x, y: enemy.y, size: 130, additive: false, timer: 0.45, maxTimer: 0.45 });
       this.bossWarning = { active: true, timer: 1.2, maxTimer: 1.2, bossId: enemy.id, bossName: enemy.name + ' 狂暴' };
-      this.triggerShake(0.35, 8);
+      this.triggerShake(0.32, 8, 0, 1);
       this.emit('enemyAttack', 'boss_roar');
       this.pushBanner('🔥 ' + enemy.name + ' 狂暴了！快用锅铲打断！', '#EF4444', 2.4);
     }
   };
 
-  BattleEngine.prototype._killEnemy = function (enemy, synergyGold, sourceFoodId) {
+  BattleEngine.prototype._killEnemy = function (enemy, synergyGold, sourceFoodId, hitDx, hitDy) {
     if (enemy._dead) return;
     enemy._dead = true;
     this.kills += 1;
@@ -9706,16 +10035,23 @@
       this.killsByFood[sourceFoodId] = (this.killsByFood[sourceFoodId] || 0) + 1;
     }
     this.waveDefeatedEnemies = Math.min(this.waveTotalEnemies || 1, (this.waveDefeatedEnemies || 0) + 1);
+    var kDx = (typeof hitDx === 'number') ? hitDx : (this.rng() < 0.5 ? -0.8 : 0.8);
+    var kDy = (typeof hitDy === 'number') ? hitDy : -0.6;
+    var kLen = Math.hypot(kDx, kDy);
+    if (kLen > 0.001) { kDx /= kLen; kDy /= kLen; } else { kDx = 0.7; kDy = -0.7; }
+
     if (enemy.isBoss) {
       this.bossKills += 1;
       this.lastBossHpPct = 0;
-      this.hitStopTimer = Math.max(this.hitStopTimer, 0.065);
-      this.triggerShake(0.35, 9);
+      this.hitStopTimer = Math.max(this.hitStopTimer, 0.09);
+      this.triggerShake(0.36, 10, kDx, kDy);
       this._spawnDebris(enemy.x, enemy.y, 8);
     } else if (enemy.isElite) {
+      this.hitStopTimer = Math.max(this.hitStopTimer, 0.045);
       this._spawnDebris(enemy.x, enemy.y, 5);
     }
-    this.emit('coin');
+    this.emit('killPop', { isEliteOrBoss: Boolean(enemy.isElite || enemy.isBoss), isBoss: Boolean(enemy.isBoss), x: enemy.x, y: enemy.y });
+    this.emit('coin', { x: enemy.x, y: enemy.y });
 
     var goldGain = enemy.gold + (synergyGold || 0);
     var eSkinTheme = (Config.ENEMY_SKIN_THEME_MAP && enemy.skinId && Config.ENEMY_SKIN_THEME_MAP[enemy.skinId]) || null;
@@ -9728,10 +10064,10 @@
 
     if (eSkinTheme) {
       if (eSkinTheme.smokeBomb) {
-        this._spawnParticles(enemy.x, enemy.y, '#6366F1', 10, 130, true);
+        this._spawnParticles(enemy.x, enemy.y, '#6366F1', 6, 130, { additive: false, life: 0.25 });
       }
       if (eSkinTheme.mechSparks) {
-        this._spawnParticles(enemy.x, enemy.y, '#38BDF8', 10, 145, true);
+        this._spawnParticles(enemy.x, enemy.y, '#38BDF8', 6, 145, { additive: true, life: 0.22 });
       }
       if (eSkinTheme.shardDropChance > 0 && this.rng() < eSkinTheme.shardDropChance) {
         this.bonusShardsEarned = (this.bonusShardsEarned || 0) + 1;
@@ -9764,7 +10100,12 @@
     }
 
     this.addFloatingText(enemy.x, enemy.y - 52, '+' + goldGain + '币', '#FBBF24', 24, false, 'gold');
-    this._spawnParticles(enemy.x, enemy.y, '#FDE047', enemy.isBoss ? 18 : 6, 130);
+    // Layer 5: 6~10 crisp colorful star pop particles (no muddy smoke)
+    this._spawnParticles(enemy.x, enemy.y, '#FACC15', enemy.isBoss ? 10 : (6 + Math.floor(this.rng() * 5)), 175, {
+      additive: false, shape: 'star',
+      colors: ['#FACC15', '#FB923C', '#38BDF8', '#F472B6', '#4ADE80'],
+      life: 0.30, size: enemy.isBoss ? 7 : 5
+    });
 
     if (enemy.carryingSnackIdx >= 0) {
       var snack = this.snacks[enemy.carryingSnackIdx];
@@ -9779,19 +10120,24 @@
     }
 
     var cfg = Config.ENEMIES[enemy.id] || {};
+    var fleeDur = enemy.isBoss ? 0.65 : 0.32;
     this.fleeingEnemies.push({
       id: enemy.id,
+      type: enemy.id,
+      color: cfg.color || '#64748B',
       x: enemy.x,
       y: enemy.y,
-      vx: (this.rng() < 0.5 ? -1 : 1) * (160 + this.rng() * 110),
-      vy: -(210 + this.rng() * 80),
+      vx: kDx * (220 + this.rng() * 110),
+      vy: -240 - this.rng() * 90 + kDy * 80,
       angle: 0,
-      rotSpeed: (this.rng() < 0.5 ? -1 : 1) * 11,
+      rotSpeed: (kDx >= 0 ? 1 : -1) * (10 + this.rng() * 6),
       radius: enemy.radius,
-      isBoss: enemy.isBoss,
+      isElite: Boolean(enemy.isElite),
+      isBoss: Boolean(enemy.isBoss),
+      isKnockout: true,
       line: enemy.isBoss ? (cfg.fleeLine || '夜宵我还会回来的！') : '',
-      timer: enemy.isBoss ? 1.8 : 0.95,
-      maxTimer: enemy.isBoss ? 1.8 : 0.95
+      timer: fleeDur,
+      maxTimer: fleeDur
     });
     this.emit('enemyFlee', enemy.id);
 
@@ -9882,9 +10228,17 @@
       }
       if (tgtProp) {
         var fAim = Math.atan2(tgtProp.y - pos.y, tgtProp.x - pos.x);
+        var fHeavy = unit.id === 'food_01' || unit.id === 'food_05' || unit.id === 'food_12' || unit.id === 'food_15' || unit.id === 'food_18' || lv >= 5;
+        var fRapid = unit.id === 'food_02' || unit.id === 'food_10';
         unit.aimAngle = fAim;
-        unit.muzzleFlash = 0.12;
-        this.emit('shoot', unit.id);
+        unit.muzzleFlash = 0.07;
+        unit.muzzleMaxDur = 0.07;
+        unit.muzzleColor = cfg.projColor || '#F97316';
+        unit.recoilAngle = fAim;
+        unit.recoilDur = 0.12;
+        unit.recoilTimer = 0.12;
+        unit.recoilPower = fHeavy ? 12 : (fRapid ? 5 : 8);
+        this.emit('shoot', unit.id, { x: pos.x, y: pos.y, isHeavy: fHeavy, isCrit: false, lv: lv });
         this.damageBreakableProp(tgtProp, Math.max(15, Math.round(Config.getFoodAtk(unit.id, lv) * (1 + this.buffs.teamAtkBonus + this.decorAtkBonus))), 'focus');
         return;
       }
@@ -9943,12 +10297,20 @@
     }
 
     var aim = Math.atan2(ty - pos.y, tx - pos.x);
+    var isHeavyShot = unit.id === 'food_01' || unit.id === 'food_05' || unit.id === 'food_12' || unit.id === 'food_15' || unit.id === 'food_18' || lv >= 5;
+    var isRapidShot = unit.id === 'food_02' || unit.id === 'food_10';
     unit.aimAngle = aim;
-    unit.muzzleFlash = 0.12;
+    unit.muzzleFlash = 0.07;
+    unit.muzzleMaxDur = 0.07;
+    unit.muzzleColor = cfg.projColor || (cfg.projType === 'ice' ? '#38BDF8' : (cfg.projType === 'flame' ? '#F97316' : '#FACC15'));
     unit.muzzleScale = lvScale;
-    this.emit('shoot', unit.id);
+    unit.recoilAngle = aim;
+    unit.recoilDur = 0.12;
+    unit.recoilTimer = 0.12;
+    unit.recoilPower = isHeavyShot ? 12 : (isRapidShot ? 5 : 8);
+    this.emit('shoot', unit.id, { x: pos.x, y: pos.y, isHeavy: isHeavyShot, isCrit: isCrit, lv: lv });
 
-    var muzzleDist = cfg.muzzleDist || 28;
+    var muzzleDist = cfg.muzzleDist || 36;
     var mx = pos.x + Math.cos(aim) * muzzleDist;
     var my = pos.y + Math.sin(aim) * muzzleDist;
 
@@ -10223,6 +10585,9 @@
     if (this.waveGuideTimer > 0) {
       this.waveGuideTimer = Math.max(0, this.waveGuideTimer - dt);
     }
+    if (this.synergyPulseTimer > 0) {
+      this.synergyPulseTimer = Math.max(0, this.synergyPulseTimer - dt);
+    }
 
     this.passiveGoldTimer += dt;
     if (this.passiveGoldTimer >= 1.0) {
@@ -10273,6 +10638,7 @@
         this._releaseUnitShot(cell, unit, unit.pendingShot);
       }
       if (unit.muzzleFlash > 0) unit.muzzleFlash = Math.max(0, unit.muzzleFlash - dt);
+      if (unit.recoilTimer > 0) unit.recoilTimer = Math.max(0, unit.recoilTimer - dt);
       if (unit.rapidFireTimer > 0) unit.rapidFireTimer = Math.max(0, unit.rapidFireTimer - dt);
       if (unit.stunTimer > 0) { unit.stunTimer = Math.max(0, unit.stunTimer - dt); continue; }
       if (unit.webTimer > 0) unit.webTimer = Math.max(0, unit.webTimer - dt);
@@ -10464,19 +10830,21 @@
         if (proj.splashRadius > 0) {
           this._pushEffect({
             type: proj.foodId === 'food_12' ? 'durian_boom' : 'splash',
-            x: proj.targetX, y: proj.targetY, radius: proj.splashRadius, timer: 0.35, maxTimer: 0.35
+            x: proj.targetX, y: proj.targetY, radius: proj.splashRadius * 0.65, timer: 0.22, maxTimer: 0.22
           });
-          if (proj.foodId === 'food_12') this.triggerShake(0.22, 6);
-          this._spawnParticles(proj.targetX, proj.targetY, proj.foodId === 'food_12' ? '#84CC16' : '#FB923C', 10, 140);
+          if (proj.foodId === 'food_12') this.triggerShake(0.16, 4.5, 0, 1);
+          this._spawnParticles(proj.targetX, proj.targetY, proj.foodId === 'food_12' ? '#84CC16' : '#FB923C', 6, 135, { additive: true, life: 0.22 });
           var splashSq = proj.splashRadius * proj.splashRadius;
           for (var sIdx = 0; sIdx < this.enemies.length; sIdx++) {
             var se = this.enemies[sIdx];
             if (se._dead) continue;
             var sdSq = distSq(se.x, se.y, proj.targetX, proj.targetY);
             if (sdSq <= splashSq) {
+              var sDist = Math.max(1, Math.sqrt(sdSq));
               this._damageEnemy(se, proj.dmg * (sdSq < 2025 ? 1 : 0.7), {
                 isCrit: proj.isCrit, extraCritDmg: proj.extraCritDmg, meltRatio: proj.meltRatio,
-                killGoldBonus: proj.killGoldBonus, isSplash: true, projType: proj.projType, sourceFoodId: proj.foodId
+                killGoldBonus: proj.killGoldBonus, isSplash: true, projType: proj.projType, sourceFoodId: proj.foodId,
+                hitDirX: (se.x - proj.targetX) / sDist, hitDirY: (se.y - proj.targetY) / sDist
               });
               if (proj.stunDur > 0) se.stunTimer = Math.max(se.stunTimer, proj.stunDur);
             }
@@ -10617,6 +10985,10 @@
       if (enemy._dead || enemy.hp <= 0) { this.enemies.splice(e, 1); continue; }
 
       if (enemy.hitFlash > 0) enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
+      if (enemy.hitJoltTimer > 0) {
+        enemy.hitJoltTimer = Math.max(0, enemy.hitJoltTimer - dt);
+        if (enemy.hitJoltTimer === 0) { enemy.hitJoltX = 0; enemy.hitJoltY = 0; }
+      }
       if (enemy.hitSquash > 0) enemy.hitSquash = Math.max(0, enemy.hitSquash - dt);
       if (enemy.hitKnockCd > 0) enemy.hitKnockCd = Math.max(0, enemy.hitKnockCd - dt);
       if (enemy.moveVfxCd > 0) enemy.moveVfxCd = Math.max(0, enemy.moveVfxCd - dt);
@@ -10722,19 +11094,19 @@
         if (enemy.moveVfxCd <= 0) {
           enemy.moveVfxCd = qMode === 'low' ? 1.1 : 0.6;
           this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_fly_feather', x: enemy.x, y: enemy.y, size: 34, vy: 28, timer: 0.45, maxTimer: 0.45 });
-          this.emit('enemyWalk', 'fly');
+          this.emit('enemyWalk', 'fly', { x: enemy.x, y: enemy.y });
         }
       } else if (enemy.id === 'snail' || enemy.id === 'slime_oil') {
         if (enemy.moveVfxCd <= 0) {
           enemy.moveVfxCd = qMode === 'low' ? 0.95 : 0.55;
           this._pushEffect({ type: 'vfx_ground', imgKey: 'vfx_slime_trail', x: enemy.x, y: enemy.y + enemy.radius * 0.65, size: 42, timer: 1.4, maxTimer: 1.4 });
-          this.emit('enemyWalk', 'slime');
+          this.emit('enemyWalk', 'slime', { x: enemy.x, y: enemy.y });
         }
       } else if (enemy.id === 'hedgehog' || enemy.id === 'hamster_roll') {
         if (enemy.moveVfxCd <= 0) {
           enemy.moveVfxCd = qMode === 'low' ? 0.9 : 0.5;
           this._pushEffect({ type: 'vfx_ground', imgKey: 'vfx_walk_dust', x: enemy.x, y: enemy.y + enemy.radius * 0.72, size: 36, timer: 0.35, maxTimer: 0.35 });
-          this.emit('enemyWalk', 'roll');
+          this.emit('enemyWalk', 'roll', { x: enemy.x, y: enemy.y });
         }
       } else if (enemy.id === 'frog') {
         enemy._frogHopCd = (enemy._frogHopCd !== undefined ? enemy._frogHopCd : 0.6) - dt;
@@ -10742,7 +11114,7 @@
           enemy._frogHopCd = 1.2;
           enemy.hitBounce = Math.max(enemy.hitBounce || 0, 0.22);
           this._pushEffect({ type: 'vfx_ground', imgKey: 'vfx_walk_dust', x: enemy.x, y: enemy.y + enemy.radius * 0.72, size: 34, timer: 0.32, maxTimer: 0.32 });
-          this.emit('frogBoing');
+          this.emit('frogBoing', { x: enemy.x, y: enemy.y });
         }
       } else if (enemy.dustCd <= 0) {
         enemy.dustCd = qMode === 'medium' ? 0.85 : 0.48;
@@ -10750,7 +11122,7 @@
           this._pushEffect({ type: 'vfx_ground', imgKey: 'vfx_walk_dust', x: enemy.x, y: enemy.y + enemy.radius * 0.72, size: 32, timer: 0.35, maxTimer: 0.35 });
           this._spawnParticles(enemy.x, enemy.y + enemy.radius * 0.7, 'rgba(226, 232, 240, 0.85)', 1, 35, false);
         }
-        this.emit('enemyWalk', 'ground');
+        this.emit('enemyWalk', 'ground', { x: enemy.x, y: enemy.y });
       }
       if ((enemy.carryingSnackIdx >= 0 || enemy.id === 'crow') && enemy.sweatCd <= 0) {
         enemy.sweatCd = 0.7;
@@ -11344,6 +11716,42 @@
     }
   }
 
+  var _whiteSilhouetteCache = {};
+  var _whiteSilhouetteCount = 0;
+
+  function getWhiteSilhouetteSprite(img, cacheKey) {
+    if (!img) return null;
+    var fullKey = cacheKey || 'sil';
+    if (_whiteSilhouetteCache[fullKey]) return _whiteSilhouetteCache[fullKey];
+    var off = createStageOffscreen(96, 96);
+    if (!off || !off.ctx) return null;
+    var octx = off.ctx;
+    try {
+      octx.clearRect(0, 0, 96, 96);
+      drawImageContain(octx, img, 48, 48, 88, 88);
+      octx.save();
+      octx.globalCompositeOperation = 'source-in';
+      octx.fillStyle = '#FFFFFF';
+      octx.fillRect(0, 0, 96, 96);
+      octx.restore();
+      if (_whiteSilhouetteCount >= 64) {
+        _whiteSilhouetteCache = {};
+        _whiteSilhouetteCount = 0;
+      }
+      _whiteSilhouetteCache[fullKey] = off.canvas;
+      _whiteSilhouetteCount++;
+      return off.canvas;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function isCleanVfxMode() {
+    if (!NS.Storage || !NS.Storage.get) return true;
+    var st = NS.Storage.get().settings;
+    return !(st && st.cleanVfx === false);
+  }
+
   function setButtonFeedbackState(st) {
     _btnFeedback.pressTime = (st && typeof st.pressTime === 'number') ? st.pressTime : 0;
     _btnFeedback.flashes = (st && st.flashes) || {};
@@ -11640,7 +12048,7 @@
     if (hasSub && theme !== 'arrow_l' && theme !== 'arrow_r') {
       drawStrokedText(
         ctx, opts.subLabel, 0, h * 0.29,
-        opts.subFont || 'bold 16px sans-serif',
+        opts.subFont || 'bold 18px sans-serif',
         theme === 'wood_sq' ? '#FFFBEB' : (opts.subColor || '#FEF08A'),
         '#3B1F0E',
         theme === 'wood_sq' ? 3.5 : 3
@@ -11666,7 +12074,7 @@
     var topOff = opts.topOffset !== undefined ? opts.topOffset : 20;
     var botOff = opts.bottomOffset !== undefined ? opts.bottomOffset : 18;
     if (opts.topLabel) {
-      drawStrokedText(ctx, opts.topLabel, x + w * 0.5, y + topOff, opts.topFont || 'bold 16px sans-serif', '#FFFBEB', '#3B1F0E', 3);
+      drawStrokedText(ctx, opts.topLabel, x + w * 0.5, y + topOff, opts.topFont || 'bold 18px sans-serif', '#FFFBEB', '#3B1F0E', 3);
     }
     var iconGroup = opts.iconGroup || 'ui';
     var iconImg = (NS.Assets && opts.iconKey) ? NS.Assets.getImage(iconGroup, opts.iconKey) : null;
@@ -11678,7 +12086,7 @@
       drawStrokedText(ctx, opts.fallbackEmoji, x + w * 0.5, iconCy, 'bold 30px sans-serif', '#FACC15', '#3B1F0E', 3);
     }
     if (opts.valueLabel) {
-      drawStrokedText(ctx, opts.valueLabel, x + w * 0.5, y + h - botOff, opts.valFont || 'bold 17px sans-serif', claimed ? '#86EFAC' : '#FEF08A', '#3B1F0E', 3.5);
+      drawStrokedText(ctx, opts.valueLabel, x + w * 0.5, y + h - botOff, opts.valFont || 'bold 18px sans-serif', claimed ? '#86EFAC' : '#FEF08A', '#3B1F0E', 3.5);
     }
     if (claimed) {
       drawStrokedText(ctx, '✅', x + w - 18, y + topOff, 'bold 18px sans-serif', '#22C55E', null, 0);
@@ -11769,8 +12177,8 @@
       ctx.arc(cx + spread, cy + 1, 5, Math.PI * 1.1, Math.PI * 1.9);
       ctx.stroke();
     } else if (mode === 'frenzy') {
-      drawStrokedText(ctx, '★', cx - spread, cy, 'bold 14px sans-serif', '#FACC15', OUTLINE, 2.5);
-      drawStrokedText(ctx, '★', cx + spread, cy, 'bold 14px sans-serif', '#FACC15', OUTLINE, 2.5);
+      drawStrokedText(ctx, '★', cx - spread, cy, 'bold 18px sans-serif', '#FACC15', OUTLINE, 2.5);
+      drawStrokedText(ctx, '★', cx + spread, cy, 'bold 18px sans-serif', '#FACC15', OUTLINE, 2.5);
     } else if (isBlinking) {
       ctx.strokeStyle = OUTLINE;
       ctx.lineWidth = 3;
@@ -11966,6 +12374,18 @@
       }
     }
 
+    if (anim && anim.recoilTimer > 0) {
+      var rDur = anim.recoilDur || 0.12;
+      var rpNorm = Math.max(0, Math.min(1, anim.recoilTimer / rDur));
+      var rCurve = Math.pow(rpNorm, 1.6);
+      var rAng = (typeof anim.recoilAngle === 'number') ? anim.recoilAngle : aim;
+      var rPow = anim.recoilPower || 8;
+      offsetX -= Math.cos(rAng) * rPow * rCurve;
+      offsetY -= Math.sin(rAng) * rPow * rCurve;
+      scaleX *= (1 - 0.10 * rpNorm);
+      scaleY *= (1 + 0.10 * rpNorm);
+    }
+
     return { scaleX: scaleX, scaleY: scaleY, offsetX: offsetX, offsetY: offsetY, rotation: rotation, facingDir: facingDir };
   }
 
@@ -12035,11 +12455,11 @@
       }
 
       if (cell.buffType) {
-        var bLabel = cell.buffType === 'aspd' ? '⚡攻速+25%' : (cell.buffType === 'crit' ? '⚡暴击+20%' : (cell.buffType === 'range' ? '🎯射程+25%' : '🔥伤害+30%'));
+        var bLabel = cell.buffType === 'aspd' ? '⚡速+25%' : (cell.buffType === 'crit' ? '✦暴+20%' : (cell.buffType === 'range' ? '◎射+25%' : '🔥攻+30%'));
         var bBg = cell.buffType === 'aspd' ? '#D97706' : (cell.buffType === 'crit' ? '#7C3AED' : (cell.buffType === 'range' ? '#0284C7' : '#DC2626'));
-        var bTagW = Math.min(92, rect.w - 4);
-        fillRoundRect(ctx, cx - bTagW * 0.5, rect.y + rect.h - 20, bTagW, 20, 8, bBg, OUTLINE, 2);
-        drawStrokedText(ctx, bLabel, cx, rect.y + rect.h - 10, 'bold 12px sans-serif', '#FEF08A', null, 0);
+        var bTagW = Math.min(96, rect.w - 2);
+        fillRoundRect(ctx, cx - bTagW * 0.5, rect.y + rect.h - 24, bTagW, 25, 9, bBg, OUTLINE, 2.5);
+        drawStrokedText(ctx, bLabel, cx, rect.y + rect.h - 11, 'bold 18px sans-serif', '#FEF08A', OUTLINE, 2.5);
       }
       ctx.restore();
       return;
@@ -12580,7 +13000,7 @@
         ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.ellipse(sn.x, sn.y + 2, 30, 20, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
-        drawStrokedText(ctx, sn.state === 'carried' ? '被叼走' : '空盘', sn.x, sn.y + 2, 'bold 13px sans-serif', '#78350F', null, 0);
+        drawStrokedText(ctx, sn.state === 'carried' ? '被叼走' : '空盘', sn.x, sn.y + 2, 'bold 18px sans-serif', '#78350F', null, 0);
       }
     }
   }
@@ -12733,68 +13153,71 @@
     if (lv < 2) return;
     var t = time || 0;
     ctx.save();
+    // Flat ground perspective pedestal under feet (scaleY = 0.42, alpha <= 0.45, rot <= 0.6 rad/s, NO lighter!)
+    ctx.translate(0, 24);
+    ctx.scale(1, 0.42);
     if (quality === 'low') {
-      ctx.fillStyle = lv >= 5 ? 'rgba(250, 204, 21, 0.28)' : (lv >= 3 ? 'rgba(99, 102, 241, 0.20)' : 'rgba(74, 222, 128, 0.18)');
-      ctx.beginPath(); ctx.arc(0, -4, lv >= 5 ? 44 : 38, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = lv >= 5 ? '#FACC15' : (lv === 4 ? '#C084FC' : (lv === 3 ? '#38BDF8' : '#4ADE80'));
+      ctx.globalAlpha = 0.36;
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0, 0, lv >= 5 ? 46 : 42, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
       return;
     }
     if (lv === 2) {
-      var g2 = ctx.createRadialGradient(0, -4, 6, 0, -4, 42);
-      g2.addColorStop(0, 'rgba(74, 222, 128, 0.28)');
-      g2.addColorStop(1, 'rgba(74, 222, 128, 0)');
-      ctx.fillStyle = g2;
-      ctx.beginPath(); ctx.arc(0, -4, 42, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#4ADE80';
+      ctx.globalAlpha = 0.24;
+      ctx.beginPath(); ctx.arc(0, 0, 42, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#86EFAC';
+      ctx.globalAlpha = 0.40;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 42, 0, Math.PI * 2); ctx.stroke();
     } else if (lv === 3) {
-      var g3 = ctx.createRadialGradient(0, -4, 8, 0, -4, 46);
-      g3.addColorStop(0, 'rgba(99, 102, 241, 0.34)');
-      g3.addColorStop(1, 'rgba(99, 102, 241, 0)');
-      ctx.fillStyle = g3;
-      ctx.beginPath(); ctx.arc(0, -4, 46, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#38BDF8';
+      ctx.globalAlpha = 0.22;
+      ctx.beginPath(); ctx.arc(0, 0, 45, 0, Math.PI * 2); ctx.fill();
+      ctx.rotate(t * 0.45);
+      ctx.strokeStyle = '#38BDF8';
+      ctx.globalAlpha = 0.42;
+      ctx.lineWidth = 3.5;
+      ctx.setLineDash([16, 10]);
+      ctx.beginPath(); ctx.arc(0, 0, 45, 0, Math.PI * 2); ctx.stroke();
     } else if (lv === 4) {
-      var g4 = ctx.createRadialGradient(0, -4, 8, 0, -4, 48);
-      g4.addColorStop(0, 'rgba(168, 85, 247, 0.42)');
-      g4.addColorStop(1, 'rgba(168, 85, 247, 0)');
-      ctx.fillStyle = g4;
-      ctx.beginPath(); ctx.arc(0, -4, 48, 0, Math.PI * 2); ctx.fill();
-    } else {
-      var g5 = ctx.createRadialGradient(0, -4, 10, 0, -4, 54);
-      g5.addColorStop(0, 'rgba(250, 204, 21, 0.55)');
-      g5.addColorStop(0.6, 'rgba(249, 115, 22, 0.22)');
-      g5.addColorStop(1, 'rgba(250, 204, 21, 0)');
-      ctx.fillStyle = g5;
-      ctx.beginPath(); ctx.arc(0, -4, 54, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(254, 240, 138, 0.55)';
+      ctx.fillStyle = '#C084FC';
+      ctx.globalAlpha = 0.22;
+      ctx.beginPath(); ctx.arc(0, 0, 48, 0, Math.PI * 2); ctx.fill();
+      ctx.rotate(t * 0.50);
+      ctx.strokeStyle = '#C084FC';
+      ctx.globalAlpha = 0.44;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(0, 0, 48, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#FACC15';
+      ctx.globalAlpha = 0.40;
       ctx.lineWidth = 2.5;
-      for (var r = 0; r < 8; r++) {
-        var ra = t * 1.4 + (r * Math.PI) / 4;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(ra) * 26, -4 + Math.sin(ra) * 26);
-        ctx.lineTo(Math.cos(ra) * 46, -4 + Math.sin(ra) * 46);
-        ctx.stroke();
-      }
+      ctx.setLineDash([12, 8]);
+      ctx.beginPath(); ctx.arc(0, 0, 39, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      var breathe = 0.38 + 0.06 * Math.sin(t * 3);
+      ctx.fillStyle = '#FACC15';
+      ctx.globalAlpha = 0.24;
+      ctx.beginPath(); ctx.arc(0, 0, 52, 0, Math.PI * 2); ctx.fill();
+      ctx.rotate(t * 0.55);
+      ctx.strokeStyle = '#FACC15';
+      ctx.globalAlpha = Math.min(0.45, breathe);
+      ctx.lineWidth = 4.5;
+      ctx.beginPath(); ctx.arc(0, 0, 52, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#FEF08A';
+      ctx.globalAlpha = 0.36;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([14, 10]);
+      ctx.beginPath(); ctx.arc(0, 0, 42, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.restore();
   }
 
   function drawTierEvolutionFront(ctx, id, lv, time) {
-    if (lv < 2) return;
-    var t = time || 0;
-    var sparkCount = lv === 2 ? 2 : (lv === 3 ? 3 : (lv === 4 ? 4 : 5));
-    for (var i = 0; i < sparkCount; i++) {
-      var ang = t * (lv >= 5 ? 2.8 : 2.1) + (i * Math.PI * 2) / sparkCount;
-      var rx = 38 + (lv >= 4 ? 3 : 0);
-      var ry = 22 + Math.sin(t * 4 + i) * 4;
-      var sx = Math.cos(ang) * rx;
-      var sy = -6 + Math.sin(ang) * ry - (lv >= 5 ? ((t * 14 + i * 9) % 12) : 0);
-      var col = lv >= 5 ? '#FACC15' : (lv === 4 ? (i % 2 === 0 ? '#E879F9' : '#FEF08A') : (lv === 3 ? '#38BDF8' : '#86EFAC'));
-      drawSparkleStar(ctx, sx, sy, lv >= 5 ? 6.5 : 5, col);
-    }
-    if (lv >= 3 && id === 'food_04') {
-      [-29, 29].forEach(function (bx, bi) {
-        drawGlossyCircle(ctx, bx, -14 + Math.sin(t * 5 + bi) * 4, 7.5, '#FFFFFF', '#FDE68A', 2.2);
-      });
-    }
+    // v17: All evolution effects live on the ground pedestal underneath the unit (no orbital stars blocking face).
+    return;
   }
 
   // ==================== 18 Q-VERSION FOOD CHARACTERS ====================
@@ -12805,7 +13228,7 @@
       : { idlePhase: x * 0.02, attackAnim: animOrRecoil ? 0.20 : 0 };
     var skinId = overrideSkinId || anim.skinId || (NS.Storage && NS.Storage.getEquippedFoodSkin ? NS.Storage.getEquippedFoodSkin(id) : 'default');
     var extImg = NS.Assets && NS.Assets.getFoodImage ? NS.Assets.getFoodImage(id, lv, skinId) : (NS.Assets ? NS.Assets.getImage('foods', id) : null);
-    var tierScales = [1.00, 1.08, 1.16, 1.22, 1.30];
+    var tierScales = [1.00, 1.07, 1.14, 1.20, 1.26];
     var tierScale = tierScales[Math.max(0, Math.min(4, lv - 1))];
     var s = (scale || 1) * tierScale;
     var tf = computeUnitTransform(anim, time, id);
@@ -12814,24 +13237,58 @@
     var shadowScale = Math.max(0.55, 1 + tf.offsetY * 0.008);
     var t = time || 0;
     var footY = y + 24 * s;
+    var skinTheme = (skinId && skinId !== 'default' && Config.FOOD_SKIN_THEME_MAP) ? Config.FOOD_SKIN_THEME_MAP[skinId] : null;
+    var isCollectorFood = Boolean(Config.COLLECTOR_SKIN_IDS && Config.COLLECTOR_SKIN_IDS[id]);
 
+    // Ground contact shadow (warm-dark 0.34 for crisp figure-ground pop)
     ctx.save();
-    ctx.fillStyle = 'rgba(45, 22, 11, 0.26)';
+    ctx.fillStyle = 'rgba(45, 22, 11, 0.34)';
     ctx.beginPath();
-    ctx.ellipse(x, footY + 4 * s, 30 * s * shadowScale, 9 * s * shadowScale, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, footY + 4 * s, 38 * s * shadowScale, 14 * s * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    // Lv3/4/5 attack motion afterimages (1 ghost at Lv3, 2 at Lv4/Lv5)
+    // Ground layer: Tier pedestal & Skin aura strictly underneath feet (no lighter glare, no face overlap)
+    ctx.save();
+    ctx.translate(x, y + (footY - y));
+    ctx.scale(s, s);
+    ctx.translate(0, -24);
+    if (skinTheme) {
+      var auraImg = (skinTheme.auraKey && NS.Assets) ? NS.Assets.getImage('vfx', skinTheme.auraKey) : null;
+      if (auraImg && quality !== 'low') {
+        ctx.save();
+        ctx.translate(0, 24);
+        ctx.scale(1, 0.40);
+        ctx.globalAlpha = 0.40;
+        ctx.rotate(t * 0.45);
+        drawImageContain(ctx, auraImg, 0, 0, 114, 114);
+        ctx.restore();
+      }
+    }
+    drawTierEvolutionBack(ctx, id, lv, t, quality);
+    // Layer 1: Muzzle flash ground bounce (0.06s soft warm reflection on plate)
+    if (anim && anim.muzzleFlash > 0.01 && quality !== 'low') {
+      var mBounce = Math.min(1, anim.muzzleFlash / 0.06);
+      ctx.save();
+      ctx.translate(0, 24);
+      ctx.scale(1, 0.42);
+      ctx.globalAlpha = mBounce * 0.28;
+      ctx.fillStyle = anim.muzzleColor || '#FACC15';
+      ctx.beginPath(); ctx.arc(0, 0, 44, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Lv3/4/5 attack motion afterimages (subtle, behind unit)
     if (anim && anim.attackAnim > 0 && lv >= 3 && quality !== 'low') {
       var ghostCount = lv >= 4 ? 2 : 1;
       for (var gi = 1; gi <= ghostCount; gi++) {
         ctx.save();
-        ctx.globalAlpha = lv >= 5 ? (0.34 / gi) : (0.24 / gi);
+        ctx.globalAlpha = lv >= 5 ? (0.22 / gi) : (0.16 / gi);
         ctx.translate(x + (tf.offsetX || 0) * (1 - gi * 0.45), footY + tf.offsetY * (1 - gi * 0.45));
         ctx.scale(sx * tf.facingDir, sy);
         ctx.translate(0, -24);
-        if (extImg) drawImageContain(ctx, extImg, 0, -6, 86, 86);
+        if (extImg) drawImageContain(ctx, extImg, 0, -8, 106, 106);
         ctx.restore();
       }
     }
@@ -12843,41 +13300,22 @@
     ctx.scale(sx * tf.facingDir, sy);
     ctx.translate(0, -24);
 
-    if (lv >= 2) {
-      ctx.save();
-      ctx.strokeStyle = lv >= 5 ? '#FACC15' : (lv === 4 ? '#E879F9' : (lv === 3 ? '#38BDF8' : '#4ADE80'));
-      ctx.lineWidth = lv >= 5 ? 4.8 : (lv === 4 ? 3.8 : (lv === 3 ? 3.2 : 2.6));
-      ctx.globalAlpha = lv >= 5 ? (0.72 + 0.28 * Math.sin(t * 6)) : (lv === 4 ? 0.68 : (lv === 3 ? 0.55 : 0.48));
-      ctx.beginPath(); ctx.arc(0, -2, lv >= 5 ? 40 : (lv === 4 ? 39 : 36), 0, Math.PI * 2); ctx.stroke();
-      if (lv === 4) {
-        ctx.strokeStyle = '#FACC15';
-        ctx.lineWidth = 2.0;
-        ctx.beginPath(); ctx.arc(0, -2, 33, 0, Math.PI * 2); ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    var skinTheme = (skinId && skinId !== 'default' && Config.FOOD_SKIN_THEME_MAP) ? Config.FOOD_SKIN_THEME_MAP[skinId] : null;
-    var isCollectorFood = Boolean(Config.COLLECTOR_SKIN_IDS && Config.COLLECTOR_SKIN_IDS[id]);
-    if (skinTheme) {
-      var auraImg = (skinTheme.auraKey && NS.Assets) ? NS.Assets.getImage('vfx', skinTheme.auraKey) : null;
-      if (auraImg && quality !== 'low') {
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.42 + 0.12 * Math.sin(t * 5);
-        ctx.rotate(t * 1.4);
-        drawImageContain(ctx, auraImg, 0, -2, 86, 86);
-        ctx.restore();
-      }
-    }
-
-    drawTierEvolutionBack(ctx, id, lv, t, quality);
-
     if (extImg) {
       var foodDrawImg = (skinTheme && !isCollectorFood && skinTheme.tintColor)
         ? getTintedSkinSprite(extImg, 'food:' + id + ':' + lv, skinTheme.tintColor, 0.22)
         : extImg;
-      drawImageContain(ctx, foodDrawImg, 0, -6, 86, 86);
+      drawImageContain(ctx, foodDrawImg, 0, -8, 106, 106);
+      // Layer 1: 1-frame subtle directional warm rim light on muzzle side
+      if (anim && anim.muzzleFlash > 0.045 && quality !== 'low') {
+        ctx.save();
+        ctx.strokeStyle = anim.muzzleColor || '#FEF08A';
+        ctx.globalAlpha = 0.45;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, -8, 42, -0.75, 0.75);
+        ctx.stroke();
+        ctx.restore();
+      }
     } else {
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
@@ -13086,9 +13524,9 @@
       var bs = Math.min(1.16, scale || 1);
       var badgeColor = lv >= 5 ? '#F59E0B' : (lv === 4 ? '#C026D3' : (lv === 3 ? '#7C3AED' : (lv === 2 ? '#10B981' : '#3B82F6')));
       var badgeText = lv >= 5 ? '👑Lv5' : (lv === 4 ? '✦Lv4' : (lv === 3 ? '⚡Lv3' : 'Lv' + lv));
-      var badgeW = lv >= 3 ? 48 : 36;
-      fillRoundRect(ctx, x + 12 * bs, y + 10 * bs, badgeW, 22, 7, badgeColor, OUTLINE, 2.8);
-      drawStrokedText(ctx, badgeText, x + 12 * bs + badgeW * 0.5, y + 10 * bs + 11, 'bold 14px sans-serif', '#FFFFFF', TEXT_STROKE, 2.5);
+      var badgeW = lv >= 3 ? 64 : 50;
+      fillRoundRect(ctx, x + 8 * bs, y + 18 * bs, badgeW, 26, 9, badgeColor, OUTLINE, 2.8);
+      drawStrokedText(ctx, badgeText, x + 8 * bs + badgeW * 0.5, y + 18 * bs + 13, 'bold 19px sans-serif', '#FFFFFF', TEXT_STROKE, 3);
     }
   }
 
@@ -13101,40 +13539,42 @@
     var tilt = e.flying ? Math.sin(wp) * 0.08 : Math.sin(wp) * 0.14;
     var turnTilt = e.moveAngle !== undefined ? Math.max(-0.22, Math.min(0.22, Math.cos(e.moveAngle) * 0.18)) : 0;
     var popScale = (e.spawnPopTimer && e.spawnPopTimer > 0) ? (0.2 + 0.8 * (1 - e.spawnPopTimer / 0.25)) : 1.0;
-    var sq = e.hitSquash > 0 ? Math.sin((e.hitSquash / 0.14) * Math.PI) : 0;
+    var sq = e.hitSquash > 0 ? Math.sin((e.hitSquash / 0.08) * Math.PI) : 0;
     var flat = (e.flatTimer && e.flatTimer > 0) ? Math.min(1, e.flatTimer / 0.25) : 0;
-    var sx = (flat > 0 ? (1 + 0.45 * flat) : (1 + sq * 0.25)) * popScale;
-    var sy = (flat > 0 ? (1 - 0.68 * flat) : (1 - sq * 0.25)) * popScale;
+    var sx = (flat > 0 ? (1 + 0.45 * flat) : (1 + sq * 0.22)) * popScale;
+    var sy = (flat > 0 ? (1 - 0.68 * flat) : (1 - sq * 0.22)) * popScale;
     var r = e.radius;
     var flash = e.hitFlash > 0;
+    var joltX = e.hitJoltTimer > 0 ? (e.hitJoltX || 0) * Math.min(1, e.hitJoltTimer / 0.08) : 0;
+    var joltY = e.hitJoltTimer > 0 ? (e.hitJoltY || 0) * Math.min(1, e.hitJoltTimer / 0.08) : 0;
     var shScale = Math.max(0.55, 1 + hop * 0.018) * popScale;
     var footY = e.y + r * 0.82;
 
-    // Boss ground aura (rotating vfx_boss_aura)
+    // Boss ground aura (flat perspective underneath feet, NO lighter glare, rot <= 0.5 rad/s)
     if (e.isBoss) {
       var bossAuraImg = NS.Assets ? NS.Assets.getImage('vfx', 'vfx_boss_aura') : null;
       if (bossAuraImg) {
         ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = e.enraged ? 0.88 : 0.62;
+        ctx.globalAlpha = e.enraged ? 0.48 : 0.40;
         ctx.translate(e.x, footY);
-        ctx.rotate((time || 0) * (e.enraged ? 3.2 : 1.4));
-        drawImageContain(ctx, bossAuraImg, 0, 0, r * 3.1, r * 2.1);
+        ctx.scale(1, 0.40);
+        ctx.rotate((time || 0) * (e.enraged ? 0.50 : 0.35));
+        drawImageContain(ctx, bossAuraImg, 0, 0, r * 3.0, r * 3.0);
         ctx.restore();
       }
     }
 
     // Dynamic ground contact shadow fading with hop height
     ctx.save();
-    ctx.fillStyle = 'rgba(74, 44, 29, ' + (0.26 * shScale).toFixed(2) + ')';
-    ctx.beginPath(); ctx.ellipse(e.x, footY, r * 0.92 * shScale, r * 0.34 * shScale, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(45, 22, 11, ' + (0.30 * shScale).toFixed(2) + ')';
+    ctx.beginPath(); ctx.ellipse(e.x, footY, r * 0.94 * shScale, r * 0.36 * shScale, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
-    // Bottom-center foot anchor pivot (1.18x enlarged for crisp mobile readability)
+    // Bottom-center foot anchor pivot (1.25x enlarged for crisp mobile readability)
     ctx.save();
-    ctx.translate(e.x, footY + hop);
+    ctx.translate(e.x + joltX, footY + hop + joltY);
     ctx.rotate(tilt + turnTilt);
-    ctx.scale(sx * 1.18, sy * 1.18);
+    ctx.scale(sx * 1.25, sy * 1.25);
     ctx.translate(0, -r * 0.82);
 
     var eTheme = (skinId && skinId !== 'default' && e.id !== 'rat' && e.id !== 'elite_rat' && Config.ENEMY_SKIN_THEME_MAP)
@@ -13147,11 +13587,13 @@
         : extImg;
       drawImageContain(ctx, eDrawImg, 0, -r * 0.1, r * 2.4, r * 2.4);
       if (flash) {
-        ctx.save();
-        ctx.globalAlpha = 0.65;
-        ctx.fillStyle = '#FFFFFF';
-        ctx.beginPath(); ctx.arc(0, -r * 0.1, r * 1.0, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
+        var silImg = getWhiteSilhouetteSprite(eDrawImg, 'enemy_sil:' + e.id + ':' + (skinId || 'default'));
+        if (silImg) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(0.88, (e.hitFlash / (e.hitFlashMax || 0.06)) * 0.88);
+          drawImageContain(ctx, silImg, 0, -r * 0.1, r * 2.4, r * 2.4);
+          ctx.restore();
+        }
       }
     } else {
       ctx.lineJoin = 'round';
@@ -13248,17 +13690,17 @@
     ctx.restore();
 
     if (!e.isBoss && !e.hideHpBar) {
-      var barW = r * 2, barX = e.x - barW * 0.5, barY = e.y - r - 16;
-      var barH = e.isElite ? 11 : 9;
+      var barW = Math.max(54, r * 2), barX = e.x - barW * 0.5, barY = e.y - r - 20;
+      var barH = e.isElite ? 12 : 10;
       var hpRatio = Math.max(0, Math.min(1, e.hp / Math.max(1, e.maxHp)));
       var lagRatio = Math.max(hpRatio, Math.min(1, (e.lagHp !== undefined ? e.lagHp : e.hp) / Math.max(1, e.maxHp)));
       var shRatio = (e.shield > 0 && e.maxShield > 0) ? Math.min(1, e.shield / e.maxShield) : 0;
       ctx.fillStyle = '#2A1409';
-      ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 3);
+      ctx.fillRect(barX - 2, barY - 2, barW + 4, barH + 4);
       ctx.fillStyle = '#1F1109';
       ctx.fillRect(barX, barY, barW, barH);
       if (lagRatio > hpRatio + 0.01) {
-        ctx.fillStyle = '#FEF08A';
+        ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(barX + 1, barY + 1, Math.max(2, (barW - 2) * lagRatio), barH - 2);
       }
       if (hpRatio > 0) {
@@ -13275,61 +13717,93 @@
   }
 
   function drawFleeingEnemy(ctx, fl, time) {
-    var alpha = Math.max(0, fl.timer / fl.maxTimer);
-    var r = (fl.radius || 26) * 0.85;
+    var p = Math.max(0, Math.min(1, fl.timer / Math.max(0.01, fl.maxTimer || 0.32)));
+    var alpha = Math.min(1, p * 1.4);
+    var sc = 0.45 + 0.65 * p;
+    var r = (fl.radius || 26);
+    var eType = fl.type || fl.id || 'rat';
+    var eImg = (NS.Assets && NS.Assets.getEnemyImage) ? NS.Assets.getEnemyImage(eType, 'default') : (NS.Assets ? NS.Assets.getImage('enemies', eType) : null);
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(fl.x, fl.y);
     ctx.save();
     ctx.rotate(fl.angle || 0);
-    drawGlossyCircle(ctx, 0, 0, r, '#D1D5DB', '#6B7280', 3.5);
+    ctx.scale(sc, sc);
+    if (eImg) {
+      drawImageContain(ctx, eImg, 0, 0, r * 2.4, r * 2.4);
+    } else {
+      drawGlossyCircle(ctx, 0, 0, r * 0.9, fl.color || '#64748B', '#334155', 3.5);
+    }
     ctx.restore();
 
-    // 3 orbiting gold stars
+    // Comic impact star ticks (no muddy circle)
     for (var s = 0; s < 3; s++) {
-      var ang = time * 8 + (s * Math.PI * 2) / 3;
-      drawStrokedText(ctx, '★', Math.cos(ang) * (r + 12), -r - 10 + Math.sin(ang) * 7, 'bold 18px sans-serif', '#FACC15', TEXT_STROKE, 3);
+      var ang = (time || 0) * 10 + (s * Math.PI * 2) / 3;
+      drawSparkleStar(ctx, Math.cos(ang) * (r * sc + 10), Math.sin(ang) * (r * sc + 10) - 8, 6 * p + 2, s % 2 === 0 ? '#FACC15' : '#FB923C');
     }
     if (fl.line) drawStrokedText(ctx, fl.line, 0, -r - 36, 'bold 24px sans-serif', '#FCA5A5', TEXT_STROKE, 4);
     ctx.restore();
   }
 
   // ==================== ADDITIVE GLOWING VFX ====================
-  function drawMuzzleFlash(ctx, x, y, progress, scale) {
-    var r = 18 * (scale || 1) * (1 - progress * 0.4);
+  function drawMuzzleFlash(ctx, x, y, progress, scale, elementColor) {
+    var prog = Math.max(0, Math.min(1, progress || 0));
+    var sc = scale || 1;
+    var col = elementColor || '#F97316';
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 1 - progress;
-    ctx.fillStyle = '#FEF08A';
-    ctx.beginPath();
-    for (var i = 0; i < 8; i++) {
-      var ang = (i / 8) * Math.PI * 2;
-      var rad = i % 2 === 0 ? r : r * 0.42;
-      if (i === 0) ctx.moveTo(x + Math.cos(ang) * rad, y + Math.sin(ang) * rad);
-      else ctx.lineTo(x + Math.cos(ang) * rad, y + Math.sin(ang) * rad);
+    if (prog < 0.30) {
+      // Stage 1 (first 30%): crisp incandescent white core snap
+      var coreR = 14 * sc * (1 - prog * 0.5);
+      ctx.globalAlpha = 0.92;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      for (var i = 0; i < 8; i++) {
+        var ang = (i / 8) * Math.PI * 2;
+        var rad = i % 2 === 0 ? coreR : coreR * 0.36;
+        if (i === 0) ctx.moveTo(x + Math.cos(ang) * rad, y + Math.sin(ang) * rad);
+        else ctx.lineTo(x + Math.cos(ang) * rad, y + Math.sin(ang) * rad);
+      }
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      // Stage 2 (last 70%): element-tinted fast scatter fade
+      var sp = (prog - 0.30) / 0.70;
+      var outR = (10 + sp * 14) * sc;
+      ctx.globalAlpha = (1 - sp) * 0.72;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      for (var j = 0; j < 6; j++) {
+        var aj = (j / 6) * Math.PI * 2 + sp * 0.35;
+        var rj = j % 2 === 0 ? outR : outR * 0.45;
+        if (j === 0) ctx.moveTo(x + Math.cos(aj) * rj, y + Math.sin(aj) * rj);
+        else ctx.lineTo(x + Math.cos(aj) * rj, y + Math.sin(aj) * rj);
+      }
+      ctx.closePath();
+      ctx.fill();
     }
-    ctx.closePath();
-    ctx.fill();
     ctx.restore();
   }
 
   function drawProjectileGlow(ctx, proj, quality) {
     if (quality === 'low') return;
-    var ps = proj.projScale || 1;
+    var clean = isCleanVfxMode();
+    var rMult = clean ? 0.60 : 0.85;
+    var aCap = clean ? 0.30 : 0.45;
+    var ps = (proj.projScale || 1) * rMult;
     var glowCol = proj.skinTrailColor || (proj.projType === 'flame' ? '#EF4444' : (proj.projType === 'ice' || proj.projType === 'ice_jelly' ? '#38BDF8' : (proj.projType === 'boba' ? '#F59E0B' : (proj.projType === 'tofu' ? '#4ADE80' : '#FDE047'))));
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    if (!clean) ctx.globalCompositeOperation = 'lighter';
     if (quality !== 'medium') {
       for (var i = 0; i < proj.trail.length; i++) {
         var pt = proj.trail[i];
-        ctx.globalAlpha = ((i + 1) / proj.trail.length) * 0.55;
+        ctx.globalAlpha = Math.min(aCap, ((i + 1) / proj.trail.length) * (clean ? 0.24 : 0.36));
         ctx.fillStyle = glowCol;
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, (4 + i * 1.4) * Math.min(1.8, ps), 0, Math.PI * 2);
+        ctx.arc(pt.x, pt.y, (3.2 + i * 1.1) * Math.min(1.6, ps), 0, Math.PI * 2);
         ctx.fill();
       }
     }
-    ctx.globalAlpha = 0.65;
+    ctx.globalAlpha = aCap;
     ctx.fillStyle = glowCol;
     ctx.beginPath(); ctx.arc(proj.x, proj.y, 16 * ps, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
@@ -13337,35 +13811,38 @@
 
   function drawAdditiveEffects(ctx, effects) {
     var critBurstImg = NS.Assets ? NS.Assets.getImage('vfx', 'vfx_crit_burst') : null;
+    var clean = isCleanVfxMode();
+    var burstScale = clean ? 0.65 : 0.90;
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    if (!clean) ctx.globalCompositeOperation = 'lighter';
     for (var i = 0; i < effects.length; i++) {
       var ef = effects[i];
-      var prog = 1 - ef.timer / ef.maxTimer;
-      ctx.globalAlpha = Math.max(0, 1 - prog);
+      var prog = 1 - ef.timer / Math.max(0.01, ef.maxTimer);
+      ctx.globalAlpha = Math.max(0, (1 - prog) * (clean ? 0.72 : 0.90));
       if (ef.type === 'vfx_sprite' && ef.additive) {
         var spImg = NS.Assets ? NS.Assets.getImage('vfx', ef.imgKey) : null;
         if (spImg) {
-          var sSz = (ef.size || 56) * (0.78 + prog * 0.45);
+          var sSz = (ef.size || 48) * (0.76 + prog * 0.38) * (clean ? 0.85 : 1.0);
           drawImageContain(ctx, spImg, ef.x, ef.y, sSz, sSz);
         }
       } else if (ef.type === 'crit_burst') {
+        var bRad = (ef.radius || 52) * burstScale;
         if (critBurstImg) {
-          var bs = (ef.radius || 74) * (0.7 + prog * 0.65);
-          drawImageContain(ctx, critBurstImg, ef.x, ef.y, bs * 1.6, bs * 1.6);
+          var bs = bRad * (0.7 + prog * 0.55);
+          drawImageContain(ctx, critBurstImg, ef.x, ef.y, bs * 1.5, bs * 1.5);
         } else {
           ctx.strokeStyle = '#FACC15';
-          ctx.lineWidth = 6;
-          ctx.beginPath(); ctx.arc(ef.x, ef.y, 16 + prog * (ef.radius || 74), 0, Math.PI * 2); ctx.stroke();
+          ctx.lineWidth = 4.5;
+          ctx.beginPath(); ctx.arc(ef.x, ef.y, 12 + prog * bRad, 0, Math.PI * 2); ctx.stroke();
         }
       } else if (ef.type === 'impact_ring' || ef.type === 'merge_burst') {
         ctx.strokeStyle = ef.color || '#FACC15';
-        ctx.lineWidth = ef.type === 'merge_burst' ? 7 : 4.5;
-        ctx.beginPath(); ctx.arc(ef.x, ef.y, 12 + prog * (ef.radius || 68), 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = ef.type === 'merge_burst' ? 6 : 3.5;
+        ctx.beginPath(); ctx.arc(ef.x, ef.y, 10 + prog * (ef.radius || 56) * (clean ? 0.82 : 1.0), 0, Math.PI * 2); ctx.stroke();
       } else if (ef.type === 'durian_boom' || ef.type === 'splash') {
         ctx.fillStyle = ef.type === 'durian_boom' ? '#84CC16' : '#FB923C';
-        ctx.globalAlpha *= 0.45;
-        ctx.beginPath(); ctx.arc(ef.x, ef.y, (ef.radius || 100) * (0.4 + prog * 0.6), 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha *= (clean ? 0.30 : 0.42);
+        ctx.beginPath(); ctx.arc(ef.x, ef.y, (ef.radius || 75) * burstScale * (0.45 + prog * 0.55), 0, Math.PI * 2); ctx.fill();
       } else if (ef.type === 'magic_circle') {
         var mr = (ef.radius || 52) * (0.65 + prog * 0.35);
         ctx.strokeStyle = '#C084FC';
@@ -13853,7 +14330,7 @@
     for (var d = 0; d < 3; d++) {
       fillRoundRect(ctx, tunnel.minX + 14 + d * ((w - 28) / 3), tunnel.minY + 34, (w - 36) / 3, h - 44, 8, '#4F46E5', '#A5B4FC', 2);
     }
-    drawStrokedText(ctx, '⚡快递隧道', tunnel.cx, tunnel.cy + 10, 'bold 17px sans-serif', '#FEF08A', TEXT_STROKE, 3);
+    drawStrokedText(ctx, '⚡快递隧道', tunnel.cx, tunnel.cy + 10, 'bold 20px sans-serif', '#FEF08A', TEXT_STROKE, 3.5);
     ctx.restore();
   }
 
@@ -13886,12 +14363,12 @@
     ctx.globalAlpha = 1;
     if (roleCfg) {
       var pillText = roleCfg.name + ' · ' + roleCfg.passiveShort;
-      ctx.font = 'bold 14px sans-serif';
-      var pw = Math.min(340, Math.max(180, ctx.measureText(pillText).width + 24));
+      ctx.font = 'bold 18px sans-serif';
+      var pw = Math.min(440, Math.max(220, ctx.measureText(pillText).width + 30));
       var pxPill = Math.max(14, Math.min(736 - pw, cx - pw * 0.5));
-      var pyPill = Math.min(936, cy + 44);
-      fillRoundRect(ctx, pxPill, pyPill, pw, 28, 10, 'rgba(42, 22, 10, 0.92)', rCol, 2.5);
-      drawStrokedText(ctx, pillText, pxPill + pw * 0.5, pyPill + 14, 'bold 14px sans-serif', '#FEF08A', null, 0);
+      var pyPill = Math.min(930, cy + 46);
+      fillRoundRect(ctx, pxPill, pyPill, pw, 34, 12, 'rgba(42, 22, 10, 0.92)', rCol, 2.5);
+      drawStrokedText(ctx, pillText, pxPill + pw * 0.5, pyPill + 17, 'bold 18px sans-serif', '#FEF08A', null, 0);
     }
     ctx.restore();
   }
@@ -13949,9 +14426,13 @@
     for (var i = 0; i < particles.length; i++) {
       var p = particles[i];
       if (Boolean(p.additive) !== Boolean(isAdditivePass)) continue;
-      ctx.globalAlpha = Math.max(0, p.timer / p.maxTimer);
-      ctx.fillStyle = p.color;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = Math.max(0, p.timer / Math.max(0.01, p.maxTimer));
+      if (p.shape === 'star') {
+        drawSparkleStar(ctx, p.x, p.y, p.size * 1.15, p.color);
+      } else {
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+      }
     }
     ctx.restore();
   }
@@ -14023,8 +14504,8 @@
     var pulse = 1 + Math.sin(t * 5.5) * 0.06;
     ctx.translate(cx, cy + 32);
     ctx.scale(pulse, pulse);
-    fillRoundRect(ctx, -40, -10, 80, 20, 8, badgeBg, badgeBorder, 2);
-    drawStrokedText(ctx, badgeLabel, 0, 0, 'bold 11px sans-serif', '#FEF08A', null, 0);
+    fillRoundRect(ctx, -56, -13, 112, 26, 9, badgeBg, badgeBorder, 2.5);
+    drawStrokedText(ctx, badgeLabel, 0, 0, 'bold 18px sans-serif', '#FEF08A', OUTLINE, 2.5);
     ctx.restore();
   }
 
@@ -14230,7 +14711,7 @@
     opts = opts || {};
     var maxWidth = opts.maxWidth || 230;
     var maxLines = opts.maxLines || 3;
-    var font = opts.font || 'bold 17px sans-serif';
+    var font = opts.font || 'bold 20px sans-serif';
     var raw = String(text || '');
 
     ctx.save();
@@ -14880,13 +15361,13 @@
         var isCur = n === (opts.activeNode || 0);
         var isBossEnd = opts.bossEndNode && n === opts.nodes - 1;
         drawGlossyCircle(ctx, nx, y + h * 0.5, isCur ? 6.5 : 5, isBossEnd ? '#FCA5A5' : '#FEF08A', isBossEnd ? '#DC2626' : (n <= (opts.activeNode || 0) ? '#F59E0B' : '#475569'), 2);
-        if (isBossEnd) drawStrokedText(ctx, '💀', nx, y + h * 0.5, 'bold 10px sans-serif', '#FFFFFF', null, 0);
+        if (isBossEnd) drawStrokedText(ctx, '💀', nx, y + h * 0.5, 'bold 18px sans-serif', '#FFFFFF', null, 0);
       }
     }
 
     // Optional centered label
     if (opts.label) {
-      drawStrokedText(ctx, opts.label, x + w * 0.5, y + h * 0.5, opts.font || ('bold ' + Math.max(12, Math.round(h * 0.56)) + 'px sans-serif'), opts.labelColor || '#FFFBEB', opts.labelStroke || '#2A1205', opts.labelStrokeW || 3.5);
+      drawStrokedText(ctx, opts.label, x + w * 0.5, y + h * 0.5, opts.font || ('bold ' + Math.max(18, Math.round(h * 0.56)) + 'px sans-serif'), opts.labelColor || '#FFFBEB', opts.labelStroke || '#2A1205', opts.labelStrokeW || 3.5);
     }
 
     // Optional left break-out 2.5D circular badge
@@ -15000,7 +15481,10 @@
     drawCeramicBowl: drawCeramicBowl,
     drawGreedyCatMascot: drawGreedyCatMascot,
     drawLogoTitle: drawLogoTitle,
-    drawWoodShelfBackdrop: drawWoodShelfBackdrop
+    drawWoodShelfBackdrop: drawWoodShelfBackdrop,
+    getWhiteSilhouetteSprite: getWhiteSilhouetteSprite,
+    isCleanVfxMode: isCleanVfxMode,
+    computeUnitTransform: computeUnitTransform
   };
 });
 
@@ -15085,7 +15569,7 @@
     var hudTopY = hasCap
       ? Math.max(safeTopY + 6, capsuleBottomY + 8)
       : Math.max(Math.round(vp.viewTop) + 10, safeTopY + 8);
-    var hudHeight = 100;
+    var hudHeight = 104;
     var hudBottomY = hudTopY + hudHeight;
     var dockBtnH = 128;
     var dockBtnY = Math.round(safeBottomY - dockBtnH - 14);
@@ -15251,7 +15735,7 @@
     if (state.showPerfHud && state.perfStats) {
       var ps = state.perfStats;
       Art.fillRoundRect(ctx, 16, 134, 212, 34, 10, 'rgba(15, 23, 42, 0.82)', '#38BDF8', 2);
-      Art.drawStrokedText(ctx, 'FPS ' + Math.round(ps.fps) + ' | ' + ps.quality.toUpperCase() + ' | DPR ' + ps.dpr.toFixed(1), 122, 151, 'bold 14px sans-serif', '#38BDF8', null, 0);
+      Art.drawStrokedText(ctx, 'FPS ' + Math.round(ps.fps) + ' | ' + ps.quality.toUpperCase() + ' | DPR ' + ps.dpr.toFixed(1), 122, 151, 'bold 18px sans-serif', '#38BDF8', null, 0);
     }
   };
 
@@ -15340,9 +15824,15 @@
     }
 
     // Top bar (strictly left of capsuleLeft - 10 -> 0 capsule overlap on all devices!)
+    var isMuted = Boolean(save && save.settings && save.settings.muted);
     var barMaxR = hasCap ? Math.min(542, Math.floor(insets.capsuleLeft) - 10) : 730;
-    var resW = hasCap ? Math.min(286, barMaxR - 238) : Math.min(350, barMaxR - 224);
-    Art.fillRoundRect(ctx, 18, topY, resW, 54, 20, 'rgba(45, 22, 11, 0.86)', '#FBBF24', 3);
+    var jukeW = hasCap ? 48 : 54;
+    var quickNextW = hasCap ? 46 : 50;
+    var muteW = hasCap ? 48 : 54;
+    var setTargetW = hasCap ? 80 : 88;
+    var fixedBtnW = jukeW + quickNextW + muteW + setTargetW + 20;
+    var resW = Math.max(180, Math.min(hasCap ? 268 : 350, barMaxR - 18 - fixedBtnW));
+    Art.fillRoundRect(ctx, 18, topY, resW, 54, 20, 'rgba(45, 22, 11, 0.88)', '#FBBF24', 3);
     var icCoin = NS.Assets ? NS.Assets.getImage('ui', 'icon_top_coin') : null;
     var icStar = NS.Assets ? NS.Assets.getImage('ui', 'icon_top_star') : null;
     var icMeat = NS.Assets ? NS.Assets.getImage('ui', 'icon_top_meat') : null;
@@ -15354,28 +15844,27 @@
       { img: icMeat, emo: '🥩', val: dRes ? dRes.ing.val : save.totalIngredients, pop: dRes ? dRes.ing.pop : 0 }
     ];
     for (var ri = 0; ri < 3; ri++) {
-      var rx = 18 + ri * rStep + 10;
+      var rx = 18 + ri * rStep + 8;
       var iconPop = ri === 0 ? Math.max(state.walletPop || 0, resVals[ri].pop || 0) : resVals[ri].pop;
       var iconSc = iconPop > 0 ? (1 + 0.22 * Math.sin(Math.min(1, iconPop / 0.24) * Math.PI)) : 1;
       if (resVals[ri].img) {
         ctx.save();
-        ctx.translate(rx + 15, topY + 26);
+        ctx.translate(rx + 14, topY + 27);
         ctx.scale(iconSc, iconSc);
-        ctx.drawImage(resVals[ri].img, -15, -15, 30, 30);
+        ctx.drawImage(resVals[ri].img, -14, -14, 28, 28);
         ctx.restore();
       } else {
-        Art.drawStrokedText(ctx, resVals[ri].emo, rx + 14, topY + 27, 'bold 19px sans-serif', '#FACC15', null, 0);
+        Art.drawStrokedText(ctx, resVals[ri].emo, rx + 14, topY + 27, 'bold 20px sans-serif', '#FACC15', null, 0);
       }
       var popSc = resVals[ri].pop > 0 ? (1 + 0.18 * Math.sin((resVals[ri].pop / 0.35) * Math.PI)) : 1;
       ctx.save();
-      ctx.translate(rx + 33, topY + 27);
+      ctx.translate(rx + 30, topY + 27);
       ctx.scale(popSc, popSc);
-      Art.drawStrokedText(ctx, String(resVals[ri].val), 0, 0, 'bold 19px sans-serif', resVals[ri].pop > 0 ? '#FACC15' : '#FFFBEB', null, 0, 'left');
+      Art.drawStrokedText(ctx, String(resVals[ri].val), 0, 0, 'bold 20px sans-serif', resVals[ri].pop > 0 ? '#FACC15' : '#FFFBEB', '#2A1205', 3, 'left');
       ctx.restore();
     }
 
-    var jukeX = 18 + resW + 6;
-    var jukeW = hasCap ? 52 : 56;
+    var jukeX = 18 + resW + 5;
     var jukeImg = NS.Assets ? NS.Assets.getImage('ui', 'icon_music_jukebox') : null;
     Art.drawGuochaoButton(ctx, jukeX, topY, jukeW, 54, {
       theme: 'wood_pill', label: '', textColor: '#FFFBEB', lightStyle: true,
@@ -15385,23 +15874,28 @@
     ctx.fillStyle = 'rgba(254, 240, 138, 0.28)';
     ctx.strokeStyle = '#FACC15';
     ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(jukeX + jukeW * 0.5, topY + 27, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(jukeX + jukeW * 0.5, topY + 27, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.restore();
-    if (jukeImg) Art.drawImageContain(ctx, jukeImg, jukeX + jukeW * 0.5, topY + 27, 34, 34);
+    if (jukeImg) Art.drawImageContain(ctx, jukeImg, jukeX + jukeW * 0.5, topY + 27, 32, 32);
     else Art.drawStrokedText(ctx, '🎵', jukeX + jukeW * 0.5, topY + 27, 'bold 22px sans-serif', '#FEF08A', '#2A1205', 3);
-    Art.drawStrokedText(ctx, '♪', jukeX + jukeW - 8, topY + 12, 'bold 13px sans-serif', '#FEF08A', '#2A1205', 2.8);
     this.addHit('btn_jukebox', jukeX, topY, jukeW, 54);
 
-    var quickNextX = jukeX + jukeW + 6;
-    var quickNextW = hasCap ? 48 : 52;
+    var quickNextX = jukeX + jukeW + 5;
     Art.drawGuochaoButton(ctx, quickNextX, topY, quickNextW, 54, {
-      theme: 'gold', label: '⏭', font: 'bold 20px sans-serif',
+      theme: 'gold', label: '⏭', font: 'bold 22px sans-serif',
       pressed: this.isPressed('btn_bgm_quick_next'), bounceScale: this.getBtnScale('btn_bgm_quick_next'), flashAlpha: this.getBtnFlash('btn_bgm_quick_next'), btnKey: 'btn_bgm_quick_next'
     });
     this.addHit('btn_bgm_quick_next', quickNextX, topY, quickNextW, 54);
 
-    var setX = quickNextX + quickNextW + 6;
-    var setW = Math.min(84, barMaxR - setX);
+    var muteX = quickNextX + quickNextW + 5;
+    Art.drawGuochaoButton(ctx, muteX, topY, muteW, 54, {
+      theme: isMuted ? 'crimson' : 'jade', label: isMuted ? '🔇' : '🔊', font: 'bold 22px sans-serif',
+      pressed: this.isPressed('btn_toggle_mute'), bounceScale: this.getBtnScale('btn_toggle_mute'), flashAlpha: this.getBtnFlash('btn_toggle_mute'), btnKey: 'btn_toggle_mute'
+    });
+    this.addHit('btn_toggle_mute', muteX, topY, muteW, 54);
+
+    var setX = muteX + muteW + 5;
+    var setW = Math.min(setTargetW, Math.max(56, barMaxR - setX));
     Art.drawGuochaoButton(ctx, setX, topY, setW, 54, {
       theme: 'wood_pill', label: '设置', font: 'bold 20px sans-serif',
       textColor: '#4A2C1D', lightStyle: true, pressed: this.isPressed('btn_settings')
@@ -15498,7 +15992,7 @@
     var bossCfg = Config.ENEMIES[chCfg.bossId];
     if (bossCfg) {
       Art.fillRoundRect(ctx, 308, 264, 134, 34, 14, 'rgba(42, 22, 10, 0.90)', chCfg.themeColor || '#FACC15', 2.5);
-      Art.drawStrokedText(ctx, '👑 ' + bossCfg.name, 375, 281, 'bold 13px sans-serif', '#FEF08A', null, 0);
+      Art.drawStrokedText(ctx, '👑 ' + bossCfg.name, 375, 281, 'bold 18px sans-serif', '#FEF08A', null, 0);
     }
 
     // Center Hero Stage: Podium + Top-3 DPS Squad
@@ -15564,79 +16058,79 @@
     var dpsText = latestRun
       ? ('🔥 ' + latestRun.title + ' 输出王:' + mvpName + '(' + Art.formatCompactNum(latestRun.mvpDmg) + ') [榜单▶]')
       : (mvpTotalDmg > 0 ? ('🔥 输出王：' + mvpName + ' · ' + Art.formatCompactNum(mvpTotalDmg) + ' [榜单▶]') : ('🔥 输出王：' + mvpName + ' · 出战累计 [输出榜▶]'));
-    Art.drawStrokedText(ctx, dpsText, 375, 737, 'bold 16px sans-serif', '#FEF08A', '#2A1205', 4);
+    Art.drawStrokedText(ctx, dpsText, 375, 737, 'bold 18px sans-serif', '#FEF08A', '#2A1205', 4);
     addMidHit(this, 'btn_dps_board', 152, 712, 446, 50);
 
     // Left 4 symmetrical floating icons
     var boxLeft = NS.Ad.getLimit('AD_07') - NS.Ad.getUsedCount('AD_07');
     var extSupplyImg = NS.Assets ? NS.Assets.getImage('ui', 'supply_box') : null;
-    Art.drawGuochaoButton(ctx, 20, 338, 104, 100, {
+    Art.drawGuochaoButton(ctx, 20, 338, 106, 100, {
       theme: 'wood_sq', label: extSupplyImg ? '' : '🎁',
-      subLabel: boxLeft > 0 ? ('补给(' + boxLeft + ')') : '已领完',
-      subFont: 'bold 15px sans-serif',
+      subLabel: boxLeft > 0 ? ('补给' + boxLeft) : '已领完',
+      subFont: 'bold 20px sans-serif',
       pressed: this.isPressed('btn_supply_box'),
       bounceScale: this.getBtnScale('btn_supply_box')
     });
-    if (extSupplyImg) ctx.drawImage(extSupplyImg, 44, 344, 56, 56);
-    addMidHit(this, 'btn_supply_box', 20, 338, 104, 100);
+    if (extSupplyImg) ctx.drawImage(extSupplyImg, 45, 344, 56, 54);
+    addMidHit(this, 'btn_supply_box', 20, 338, 106, 100);
     if (dots.supplyBox) Art.drawRedDot(ctx, 114, 344, t);
 
     var extStarChest = NS.Assets ? NS.Assets.getImage('ui', 'star_chest') : null;
-    Art.drawGuochaoButton(ctx, 20, 454, 104, 100, {
+    Art.drawGuochaoButton(ctx, 20, 454, 106, 100, {
       theme: 'wood_sq', label: extStarChest ? '' : '🗺️',
-      subLabel: '关卡/宝箱', subFont: 'bold 15px sans-serif',
+      subLabel: '选关', subFont: 'bold 20px sans-serif',
       pressed: this.isPressed('btn_level_select'),
       bounceScale: this.getBtnScale('btn_level_select')
     });
-    if (extStarChest) ctx.drawImage(extStarChest, 44, 460, 56, 56);
-    addMidHit(this, 'btn_level_select', 20, 454, 104, 100);
+    if (extStarChest) ctx.drawImage(extStarChest, 45, 460, 56, 54);
+    addMidHit(this, 'btn_level_select', 20, 454, 106, 100);
     if (dots.starChest) Art.drawRedDot(ctx, 114, 460, t);
 
     var guideNavImg = NS.Assets ? NS.Assets.getImage('ui', 'icon_nav_guide') : null;
-    Art.drawGuochaoButton(ctx, 20, 570, 104, 100, {
+    Art.drawGuochaoButton(ctx, 20, 570, 106, 100, {
       theme: 'wood_sq', label: guideNavImg ? '' : '📖',
-      subLabel: '攻略', subFont: 'bold 15px sans-serif',
+      subLabel: '攻略', subFont: 'bold 20px sans-serif',
       pressed: this.isPressed('btn_home_guide'),
       bounceScale: this.getBtnScale('btn_home_guide')
     });
-    if (guideNavImg) Art.drawImageContain(ctx, guideNavImg, 72, 602, 54, 50);
-    addMidHit(this, 'btn_home_guide', 20, 570, 104, 100);
+    if (guideNavImg) Art.drawImageContain(ctx, guideNavImg, 73, 600, 54, 48);
+    addMidHit(this, 'btn_home_guide', 20, 570, 106, 100);
 
     var themeNavImg = NS.Assets ? NS.Assets.getImage('ui', 'icon_home_theme') : null;
-    Art.drawGuochaoButton(ctx, 20, 682, 104, 90, {
+    Art.drawGuochaoButton(ctx, 20, 682, 106, 92, {
       theme: 'wood_sq', label: themeNavImg ? '' : '🎨',
-      subLabel: '换景', subFont: 'bold 14px sans-serif',
+      subLabel: '换景', subFont: 'bold 20px sans-serif',
       pressed: this.isPressed('btn_home_theme'),
       bounceScale: this.getBtnScale('btn_home_theme')
     });
-    if (themeNavImg) Art.drawImageContain(ctx, themeNavImg, 72, 712, 48, 46);
-    addMidHit(this, 'btn_home_theme', 20, 682, 104, 90);
+    if (themeNavImg) Art.drawImageContain(ctx, themeNavImg, 73, 710, 46, 44);
+    addMidHit(this, 'btn_home_theme', 20, 682, 106, 92);
 
     // Right floating quick badges below Chef
-    Art.drawGuochaoButton(ctx, 622, 476, 106, 80, {
-      theme: 'wood_sq', label: '🌙 无尽', subLabel: '第' + (save.endlessBestWave || 0) + '波',
-      font: 'bold 18px sans-serif', subFont: 'bold 14px sans-serif',
+    Art.drawGuochaoButton(ctx, 622, 476, 108, 82, {
+      theme: 'wood_sq', label: '🌙无尽', subLabel: '第' + (save.endlessBestWave || 0) + '波',
+      font: 'bold 20px sans-serif', subFont: 'bold 18px sans-serif',
       pressed: this.isPressed('btn_start_endless'),
       bounceScale: this.getBtnScale('btn_start_endless')
     });
-    addMidHit(this, 'btn_start_endless', 622, 476, 106, 80);
+    addMidHit(this, 'btn_start_endless', 622, 476, 108, 82);
 
-    Art.drawGuochaoButton(ctx, 622, 578, 106, 72, {
-      theme: 'wood_sq', label: '🏆 排行', font: 'bold 18px sans-serif',
+    Art.drawGuochaoButton(ctx, 622, 578, 108, 72, {
+      theme: 'wood_sq', label: '🏆排行', font: 'bold 20px sans-serif',
       pressed: this.isPressed('btn_rank'),
       bounceScale: this.getBtnScale('btn_rank')
     });
-    addMidHit(this, 'btn_rank', 622, 578, 106, 72);
+    addMidHit(this, 'btn_rank', 622, 578, 108, 72);
 
     var gachaNavImg = NS.Assets ? NS.Assets.getImage('ui', 'icon_nav_gacha') : null;
-    Art.drawGuochaoButton(ctx, 622, 668, 106, 94, {
+    Art.drawGuochaoButton(ctx, 622, 668, 108, 96, {
       theme: 'wood_sq', label: gachaNavImg ? '' : '🎰',
-      subLabel: '扭蛋', subFont: 'bold 15px sans-serif',
+      subLabel: '扭蛋', subFont: 'bold 20px sans-serif',
       pressed: this.isPressed('btn_gacha'),
       bounceScale: this.getBtnScale('btn_gacha')
     });
-    if (gachaNavImg) Art.drawImageContain(ctx, gachaNavImg, 675, 698, 52, 50);
-    addMidHit(this, 'btn_gacha', 622, 668, 106, 94);
+    if (gachaNavImg) Art.drawImageContain(ctx, gachaNavImg, 676, 696, 52, 48);
+    addMidHit(this, 'btn_gacha', 622, 668, 108, 96);
     if (dots.gacha) Art.drawRedDot(ctx, 718, 674, t);
 
     // Chapter Ribbon (y=784..874) with 68x68 high-contrast < > arrows
@@ -15646,8 +16140,8 @@
     } else {
       Art.fillRoundRect(ctx, 156, 786, 438, 84, 22, '#FEF3C7', OUTLINE, 4);
     }
-    Art.drawStrokedText(ctx, chCfg.name + ' · 装修+' + Math.round(NS.Storage.getGlobalDecorAtkBonus() * 100) + '%攻', 375, 810, 'bold 20px sans-serif', '#FFFBEB', TEXT_STROKE, 4);
-    Art.drawProgressBar25D(ctx, { x: 225, y: 840, w: 300, h: 18, ratio: Math.min(1, NS.Storage.getTotalStars() / 30), theme: 'star', time: t, label: '★ ' + NS.Storage.getTotalStars() + ' / 30', font: 'bold 13px sans-serif' });
+    Art.drawStrokedText(ctx, chCfg.name + ' · 装修+' + Math.round(NS.Storage.getGlobalDecorAtkBonus() * 100) + '%攻', 375, 810, 'bold 21px sans-serif', '#FFFBEB', TEXT_STROKE, 4);
+    Art.drawProgressBar25D(ctx, { x: 225, y: 836, w: 300, h: 24, ratio: Math.min(1, NS.Storage.getTotalStars() / 30), theme: 'star', time: t, label: '★ ' + NS.Storage.getTotalStars() + ' / 30', font: 'bold 18px sans-serif' });
     addMidHit(this, 'btn_level_select', 156, 786, 438, 84);
 
     Art.drawGuochaoButton(ctx, 66, 794, 68, 68, { theme: 'arrow_l', pressed: this.isPressed('btn_home_ch_prev') });
@@ -15703,11 +16197,11 @@
       var navImg = NS.Assets ? NS.Assets.getImage('ui', n.imgKey) : null;
       var nDy = this.isPressed(n.id) ? 4 : 0;
       if (navImg) {
-        ctx.drawImage(navImg, nx + 14, dockY + 2 + nDy, 72, 72);
-        Art.drawStrokedText(ctx, n.label, nx + 50, dockY + 88 + nDy, 'bold 18px sans-serif', '#FFFBEB', TEXT_STROKE, 4);
+        ctx.drawImage(navImg, nx + 16, dockY + 2 + nDy, 68, 68);
+        Art.drawStrokedText(ctx, n.label, nx + 50, dockY + 89 + nDy, 'bold 22px sans-serif', '#FFFBEB', TEXT_STROKE, 4);
       } else {
         Art.drawCandyButton(ctx, nx, dockY + 4, 101, 104, {
-          label: n.icon, subLabel: n.label, font: 'bold 26px sans-serif', subFont: 'bold 16px sans-serif',
+          label: n.icon, subLabel: n.label, font: 'bold 26px sans-serif', subFont: 'bold 22px sans-serif',
           topColor: '#F59E0B', botColor: '#D97706', bevelColor: '#78350F', radius: 20, pressed: this.isPressed(n.id)
         });
       }
@@ -15715,7 +16209,7 @@
       if (n.dot) Art.drawRedDot(ctx, nx + 76, dockY + 6, t);
     }
 
-    Art.drawStrokedText(ctx, Config.APP_VERSION || 'v1.6.0', 22, dockY + 114, 'bold 13px sans-serif', 'rgba(255, 251, 235, 0.72)', TEXT_STROKE, 2.5, 'left');
+    Art.drawStrokedText(ctx, Config.APP_VERSION || 'v1.7.0', 22, dockY + 112, 'bold 16px sans-serif', 'rgba(255, 251, 235, 0.78)', TEXT_STROKE, 3, 'left');
 
     // Top-most Z-index speech bubbles (btn_chef_open_guide strictly drawn LAST)
     if (Art.drawSpeechBubble) {
@@ -15728,12 +16222,12 @@
       ctx.scale(midScale, midScale);
       ctx.translate(-midCenterX, 0);
       if (hasChefTip) {
-        Art.drawSpeechBubble(ctx, 630, 322, spText, 1, { maxWidth: 204, minTop: 240 });
-        Art.fillRoundRect(ctx, 506, 330, 112, 34, 10, '#78350F', '#FACC15', 2);
-        Art.drawStrokedText(ctx, '完整攻略 ▶', 562, 347, 'bold 13px sans-serif', '#FEF08A', null, 0);
-        addMidHit(this, 'btn_chef_open_guide', 506, 330, 112, 44);
+        Art.drawSpeechBubble(ctx, 630, 322, spText, 1, { maxWidth: 212, minTop: 240, font: 'bold 18px sans-serif' });
+        Art.fillRoundRect(ctx, 506, 330, 114, 36, 10, '#78350F', '#FACC15', 2.2);
+        Art.drawStrokedText(ctx, '完整攻略 ▶', 563, 348, 'bold 18px sans-serif', '#FEF08A', TEXT_STROKE, 2.5);
+        addMidHit(this, 'btn_chef_open_guide', 506, 330, 114, 44);
       } else {
-        Art.drawSpeechBubble(ctx, 630, 290, spText, 1, { maxWidth: 204, minTop: 240 });
+        Art.drawSpeechBubble(ctx, 630, 290, spText, 1, { maxWidth: 212, minTop: 240, font: 'bold 18px sans-serif' });
       }
       ctx.restore();
     }
@@ -15876,13 +16370,13 @@
       if (lv.hasBoss && unlocked) {
         Art.fillRoundRect(ctx, x + 22, y + 65, cardW - 44, 34, 10, 'rgba(42, 18, 6, 0.82)', null, 0);
       }
-      Art.drawWrappedText(ctx, lv.hint, x + cardW * 0.5, y + (lv.hasBoss ? 82 : 78), cardW - 46, 21, 'bold 15px sans-serif', unlocked ? (lv.hasBoss ? '#FEF08A' : '#4A2C1D') : '#FFFBEB', 'center', false, unlocked ? null : '#1C1917', unlocked ? 0 : 3.2);
+      Art.drawWrappedText(ctx, lv.hint, x + cardW * 0.5, y + (lv.hasBoss ? 82 : 78), cardW - 46, 21, 'bold 18px sans-serif', unlocked ? (lv.hasBoss ? '#FEF08A' : '#4A2C1D') : '#FFFBEB', 'center', false, unlocked ? null : '#1C1917', unlocked ? 0 : 3.2);
       var starStr = '';
       for (var s = 0; s < 3; s++) starStr += s < stars ? '★' : '☆';
       Art.drawStrokedText(ctx, unlocked ? starStr : '🔒 未解锁', x + cardW * 0.5, y + 122, 'bold 22px sans-serif', unlocked ? '#FACC15' : '#FEF3C7', '#1C1917', 3.4);
       if (unlocked && save.levelAllClear && save.levelAllClear[lv.id]) {
         Art.fillRoundRect(ctx, x + cardW - 64, y + 104, 52, 26, 8, '#78350F', '#FACC15', 2);
-        Art.drawStrokedText(ctx, '🏆全清', x + cardW - 38, y + 117, 'bold 11px sans-serif', '#FEF08A', null, 0);
+        Art.drawStrokedText(ctx, '🏆全清', x + cardW - 38, y + 117, 'bold 16px sans-serif', '#FEF08A', null, 0);
       }
       if (unlocked) this.addHit('btn_pick_level', x, y, cardW, cardH, lv.id);
     }
@@ -16048,14 +16542,14 @@
           var mLv = NS.Storage && NS.Storage.getFoodMetaLevel ? NS.Storage.getFoodMetaLevel(k) : 1;
           var eqFSk = NS.Storage && NS.Storage.getEquippedFoodSkin ? NS.Storage.getEquippedFoodSkin(k) : 'default';
           Art.drawFoodUnit(ctx, k, cxFood, y + 54, 0.92, Math.min(5, mLv), this.time, false, false, 'high', eqFSk);
-          Art.fillRoundRect(ctx, x + cellW - 44, y, 38, 20, 7, '#7C3AED', '#FEF08A', 2);
-          Art.drawStrokedText(ctx, eqFSk !== 'default' ? '3D·肤' : '3D', x + cellW - 25, y + 10, 'bold 11px sans-serif', '#FEF08A', null, 0);
+          Art.fillRoundRect(ctx, x + cellW - 56, y, 52, 24, 8, '#7C3AED', '#FEF08A', 2);
+          Art.drawStrokedText(ctx, eqFSk !== 'default' ? '3D·肤' : '3D', x + cellW - 30, y + 12, 'bold 16px sans-serif', '#FEF08A', null, 0);
           Art.fillRoundRect(ctx, x + 12, y + 104, cellW - 24, 26, 9, '#4A2C1D', isSel ? '#FACC15' : '#92400E', 2.2);
-          Art.drawStrokedText(ctx, 'Lv' + mLv + ' ' + Config.FOODS[k].shortName, cxFood, y + 117, 'bold 14px sans-serif', '#FEF3C7', null, 0);
+          Art.drawStrokedText(ctx, 'Lv' + mLv + ' ' + Config.FOODS[k].shortName, cxFood, y + 117, 'bold 18px sans-serif', '#FEF3C7', null, 0);
         } else {
           Art.drawStrokedText(ctx, '🔒', cxFood, y + 54, 'bold 28px sans-serif', '#78716C', null, 0);
           Art.fillRoundRect(ctx, x + 16, y + 104, cellW - 32, 26, 9, '#57534E', '#292524', 2);
-          Art.drawStrokedText(ctx, '未解锁', cxFood, y + 117, 'bold 14px sans-serif', '#E7E5E4', null, 0);
+          Art.drawStrokedText(ctx, '未解锁', cxFood, y + 117, 'bold 18px sans-serif', '#E7E5E4', null, 0);
         }
         this.addHit('btn_codex_pick', x, y, cellW, 138, k);
       } else {
@@ -16065,16 +16559,16 @@
           Art.fillRoundRect(ctx, x, y, cardEW, cardEH, 16, isSel ? '#FEF3C7' : '#FFF8EB', isSel ? '#F97316' : '#92400E', isSel ? 4.5 : 3);
           var eqESk = NS.Storage && NS.Storage.getEquippedEnemySkin ? NS.Storage.getEquippedEnemySkin(k) : 'default';
           Art.drawEnemy(ctx, { id: k, x: x + cardEW * 0.5, y: y + cardEH * 0.44, radius: eInfo.isBoss ? 34 : 26, walkPhase: this.time * 3, flying: eInfo.flying, isBoss: eInfo.isBoss, hideHpBar: true, hp: 100, maxHp: 100, shield: 0, carryingSnackIdx: -1, skinId: eqESk }, this.time, eqESk);
-          Art.fillRoundRect(ctx, x + cardEW - 44, y + 6, 38, 20, 7, '#0284C7', '#FEF08A', 2);
-          Art.drawStrokedText(ctx, eqESk !== 'default' ? '3D·装' : '3D', x + cardEW - 25, y + 16, 'bold 11px sans-serif', '#FEF08A', null, 0);
+          Art.fillRoundRect(ctx, x + cardEW - 56, y + 6, 52, 24, 8, '#0284C7', '#FEF08A', 2);
+          Art.drawStrokedText(ctx, eqESk !== 'default' ? '3D·装' : '3D', x + cardEW - 30, y + 18, 'bold 16px sans-serif', '#FEF08A', null, 0);
           var eDispName = eInfo.name || k;
-          Art.drawStrokedText(ctx, eDispName, x + cardEW * 0.5, y + cardEH - 22, eDispName.length >= 6 ? 'bold 13px sans-serif' : 'bold 15px sans-serif', '#4A2C1D', null, 0);
+          Art.drawStrokedText(ctx, eDispName, x + cardEW * 0.5, y + cardEH - 22, eDispName.length >= 6 ? 'bold 16px sans-serif' : 'bold 18px sans-serif', '#4A2C1D', null, 0);
         } else {
           if (wantedCardImg) ctx.drawImage(wantedCardImg, x, y, cardEW, cardEH);
           else Art.fillRoundRect(ctx, x, y, cardEW, cardEH, 16, '#57534E', '#292524', 3);
-          Art.drawStrokedText(ctx, '赏金通缉', x + cardEW * 0.5, y + 26, 'bold 13px sans-serif', '#FEF08A', '#2A1205', 3);
+          Art.drawStrokedText(ctx, '赏金通缉', x + cardEW * 0.5, y + 26, 'bold 18px sans-serif', '#FEF08A', '#2A1205', 3);
           Art.drawStrokedText(ctx, '?', x + cardEW * 0.5, y + cardEH * 0.48, 'bold 38px sans-serif', '#FDE68A', '#2A1205', 3.5);
-          Art.drawStrokedText(ctx, '未遭遇', x + cardEW * 0.5, y + cardEH - 22, 'bold 14px sans-serif', '#E7E5E4', '#2A1205', 2.5);
+          Art.drawStrokedText(ctx, '未遭遇', x + cardEW * 0.5, y + cardEH - 22, 'bold 18px sans-serif', '#E7E5E4', '#2A1205', 2.5);
         }
         this.addHit('btn_codex_pick', x, y, cardEW, cardEH, k);
       }
@@ -16282,7 +16776,7 @@
       else Art.drawStrokedText(ctx, '🎰', 96, 334, 'bold 46px sans-serif', '#FACC15', null, 0);
       Art.drawStrokedText(ctx, '深夜美食扭蛋机', 164, 300, 'bold 25px sans-serif', '#FEF08A', TEXT_STROKE, 3.5, 'left');
       Art.drawStrokedText(ctx, '免费+视频+金币 · 再扭 ' + gState.untilPity + ' 次必出完整皮肤！', 164, 338, 'bold 16px sans-serif', '#FFFBEB', null, 0, 'left');
-      Art.drawStrokedText(ctx, '今日免费:' + gState.freeRemaining + ' | 视频免费:' + gState.adRemaining, 164, 370, 'bold 15px sans-serif', '#86EFAC', null, 0, 'left');
+      Art.drawStrokedText(ctx, '今日免费:' + gState.freeRemaining + ' | 视频免费:' + gState.adRemaining, 164, 370, 'bold 18px sans-serif', '#86EFAC', null, 0, 'left');
       Art.drawGuochaoButton(ctx, 520, 294, 184, 78, { theme: 'gold', label: '去扭蛋', font: 'bold 22px sans-serif', btnKey: 'btn_open_gacha' });
       this.addHit('btn_open_gacha', 520, 294, 184, 78);
 
@@ -16386,7 +16880,7 @@
       Art.drawStrokedText(ctx, '主线：第' + item.level + '关  |  无尽：第' + item.endless + '波', SCROLL_INNER.x + 78, y + 84, 'bold 16px sans-serif', '#78350F', null, 0, 'left');
       if (item.tag) {
         Art.fillRoundRect(ctx, SCROLL_INNER.right - 108, y + 10, 98, 24, 8, item.isSelf ? '#DCFCE7' : '#FDE68A', null, 0);
-        Art.drawStrokedText(ctx, item.tag, SCROLL_INNER.right - 59, y + 22, 'bold 12px sans-serif', item.isSelf ? '#166534' : '#78350F', null, 0);
+        Art.drawStrokedText(ctx, item.tag, SCROLL_INNER.right - 59, y + 22, 'bold 16px sans-serif', item.isSelf ? '#166534' : '#78350F', null, 0);
       }
     }
 
@@ -16417,8 +16911,16 @@
       ctx.translate(-eng.koFocus.x, -eng.koFocus.y);
     }
     if (eng.shakeTimer > 0) {
-      var mag = (eng.shakeIntensity || 6) * Math.min(1, eng.shakeTimer / 0.25);
-      ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+      var shDur = eng.shakeMaxDur || 0.25;
+      var shDecay = Math.min(1, eng.shakeTimer / shDur);
+      var shPulse = Math.cos((1 - shDecay) * Math.PI * 5);
+      var shMag = (eng.shakeIntensity || 6) * shDecay;
+      var sdx = eng.shakeDirX || 0;
+      var sdy = eng.shakeDirY || 1;
+      var perpX = -sdy;
+      var perpY = sdx;
+      var cross = Math.sin((1 - shDecay) * Math.PI * 9) * shMag * 0.14;
+      ctx.translate(sdx * shMag * shPulse + perpX * cross, sdy * shMag * shPulse + perpY * cross);
     }
 
     var battleVp = getViewport();
@@ -16525,7 +17027,7 @@
               ctx.lineWidth = 3.5;
               ctx.fillStyle = 'rgba(244, 114, 182, 0.24)';
               ctx.beginPath(); ctx.ellipse(nRect.x + nRect.w * 0.5, nRect.y + nRect.h * 0.58, 34, 24, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-              Art.drawStrokedText(ctx, '✨+15%', nRect.x + nRect.w * 0.5, nRect.y + 14, 'bold 12px sans-serif', '#FCE7F3', TEXT_STROKE, 2.5);
+              Art.drawStrokedText(ctx, '✨+15%', nRect.x + nRect.w * 0.5, nRect.y + 16, 'bold 18px sans-serif', '#FCE7F3', TEXT_STROKE, 3);
               ctx.restore();
             }
           }
@@ -16534,23 +17036,24 @@
       }
     }
 
-    // Synergy dashed lines + glowing vfx_synergy_link node
+    // Synergy thin ground-layer links (strictly underneath foods; 0.6s pulse only on activation, NO constant 42px lighter star!)
     var synLinkImg = NS.Assets ? NS.Assets.getImage('vfx', 'vfx_synergy_link') : null;
+    var synPulse = eng.synergyPulseTimer > 0 ? Math.min(1, eng.synergyPulseTimer / 0.60) : 0;
     for (var s = 0; s < eng.synergyLinks.length; s++) {
       var link = eng.synergyLinks[s];
       var pA = EngineMod.getCellCenter(eng.cells[link.from].row, eng.cells[link.from].col);
       var pB = EngineMod.getCellCenter(eng.cells[link.to].row, eng.cells[link.to].col);
       ctx.save();
       ctx.strokeStyle = link.color || '#F59E0B';
-      ctx.lineWidth = 6;
+      ctx.globalAlpha = synPulse > 0 ? (0.55 + 0.35 * synPulse) : 0.55;
+      ctx.lineWidth = synPulse > 0 ? (3.5 + 3.0 * synPulse) : 3.5;
       ctx.setLineDash([10, 8]);
-      ctx.lineDashOffset = -this.time * 28;
-      ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y); ctx.stroke();
-      if (synLinkImg && quality !== 'low') {
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.translate((pA.x + pB.x) * 0.5, (pA.y + pB.y) * 0.5);
-        ctx.rotate(this.time * 2.2);
-        var sSz = 42 + Math.sin(this.time * 6 + s) * 6;
+      ctx.lineDashOffset = -this.time * 22;
+      ctx.beginPath(); ctx.moveTo(pA.x, pA.y + 16); ctx.lineTo(pB.x, pB.y + 16); ctx.stroke();
+      if (synPulse > 0 && synLinkImg && quality !== 'low') {
+        ctx.globalAlpha = synPulse * 0.85;
+        ctx.translate((pA.x + pB.x) * 0.5, (pA.y + pB.y) * 0.5 + 16);
+        var sSz = 30 + (1 - synPulse) * 26;
         ctx.drawImage(synLinkImg, -sSz * 0.5, -sSz * 0.5, sSz, sSz);
       }
       ctx.restore();
@@ -16559,6 +17062,7 @@
     // Layer 2: Wooden Platter + 5 Mini Snack Icons + Foods + Enemies
     Art.drawSnackPlatter(ctx, eng.snacks, this.time, eng.chapter, bLayout.dockTopWorldY, battleVp);
 
+    var wokAuraImg = (eng.wokHeiTimer > 0 && quality !== 'low' && NS.Assets) ? NS.Assets.getImage('vfx', 'vfx_wokhei_aura') : null;
     for (var uIdx = 0; uIdx < eng.cells.length; uIdx++) {
       var uCell = eng.cells[uIdx];
       var unit = uCell.unit;
@@ -16569,10 +17073,21 @@
       if (eng.isCellMergeable(uIdx)) {
         ctx.save();
         ctx.strokeStyle = '#FACC15';
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 3.5;
         ctx.setLineDash([9, 5]);
-        ctx.lineDashOffset = -this.time * 30;
-        ctx.beginPath(); ctx.ellipse(center.x, center.y + 4, 58, 36, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineDashOffset = -this.time * 26;
+        ctx.beginPath(); ctx.ellipse(center.x, center.y + 12, 56, 30, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
+      // v17: WokHei frenzy aura rendered strictly UNDERNEATH unit feet (flat perspective, NO lighter glare over face!)
+      if (wokAuraImg) {
+        ctx.save();
+        ctx.globalAlpha = 0.38;
+        ctx.translate(center.x, center.y + 24);
+        ctx.scale(1, 0.45);
+        ctx.rotate(this.time * 0.8 + uIdx);
+        ctx.drawImage(wokAuraImg, -52, -52, 104, 104);
         ctx.restore();
       }
 
@@ -16581,7 +17096,7 @@
         var gx = unit.mergeFrom.x + (center.x - unit.mergeFrom.x) * gp;
         var gy = unit.mergeFrom.y + (center.y - unit.mergeFrom.y) * gp;
         ctx.save();
-        ctx.globalAlpha = 0.75 * (1 - gp * 0.4);
+        ctx.globalAlpha = 0.72 * (1 - gp * 0.4);
         Art.drawFoodUnit(ctx, unit.id, gx, gy - 6, 1.04, Math.max(1, unit.level - 1), this.time, false, false);
         ctx.restore();
       }
@@ -16590,41 +17105,43 @@
         ? (-Math.abs(Math.sin(this.time * 9 + uIdx * 0.8)) * 18)
         : 0;
       unit.expr = eng.phase === 'WIN' ? 'victory' : (eng.wokHeiTimer > 0 ? 'frenzy' : (unit.attackAnim > 0 ? 'attack' : 'idle'));
-      Art.drawFoodUnit(ctx, unit.id, center.x, center.y - 6 + winHop, 1.02, unit.level, this.time, unit, true, quality);
+      Art.drawFoodUnit(ctx, unit.id, center.x, center.y - 6 + winHop, 1.08, unit.level, this.time, unit, true, quality);
       if (unit.muzzleFlash > 0 && quality !== 'low') {
         var mAng = unit.aimAngle !== undefined ? unit.aimAngle : -Math.PI * 0.5;
-        Art.drawMuzzleFlash(ctx, center.x + Math.cos(mAng) * 28, center.y - 6 + Math.sin(mAng) * 28, 1 - unit.muzzleFlash / 0.12, unit.muzzleScale || 1);
+        var mDur = unit.muzzleMaxDur || 0.07;
+        Art.drawMuzzleFlash(ctx, center.x + Math.cos(mAng) * 36, center.y - 6 + Math.sin(mAng) * 36, 1 - unit.muzzleFlash / mDur, unit.muzzleScale || 1, unit.muzzleColor);
       }
 
       if (unit.stunTimer > 0) {
         var uDizzy = NS.Assets ? NS.Assets.getImage('vfx', 'vfx_status_dizzy') : null;
         if (uDizzy) {
           ctx.save();
-          ctx.translate(center.x, center.y - 44);
+          ctx.translate(center.x, center.y - 50);
           ctx.rotate(this.time * 5);
           ctx.drawImage(uDizzy, -20, -13, 40, 26);
           ctx.restore();
         } else {
-          Art.drawStrokedText(ctx, '💫晕', center.x, center.y - 40, 'bold 18px sans-serif', '#F43F5E', TEXT_STROKE, 3);
+          Art.drawStrokedText(ctx, '💫晕', center.x, center.y - 46, 'bold 20px sans-serif', '#F43F5E', TEXT_STROKE, 3.5);
         }
       }
       if (unit.webTimer > 0) {
         var uWeb = NS.Assets ? NS.Assets.getImage('vfx', 'vfx_enemy_web') : null;
         if (uWeb) ctx.drawImage(uWeb, center.x - 32, center.y - 34, 64, 64);
-        else Art.drawStrokedText(ctx, '🕸️', center.x + 26, center.y - 34, 'bold 18px sans-serif', '#E2E8F0', null, 0);
+        else Art.drawStrokedText(ctx, '🕸️', center.x + 28, center.y - 36, 'bold 20px sans-serif', '#E2E8F0', null, 0);
       }
       if (eng.wokHeiTimer > 0 && quality !== 'low') {
-        var wokAuraImg = NS.Assets ? NS.Assets.getImage('vfx', 'vfx_wokhei_aura') : null;
-        if (wokAuraImg) {
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = 0.72;
-          ctx.translate(center.x, center.y + 8);
-          ctx.rotate(this.time * 2.6 + uIdx);
-          ctx.drawImage(wokAuraImg, -46, -46, 92, 92);
-          ctx.restore();
+        // 2~3 tiny rising edge embers outside character face silhouette
+        ctx.save();
+        for (var we = 0; we < 2; we++) {
+          var side = we === 0 ? -38 : 38;
+          var ePhase = (this.time * 2.1 + uIdx * 0.7 + we * 0.5) % 1;
+          ctx.globalAlpha = (1 - ePhase) * 0.85;
+          ctx.fillStyle = we === 0 ? '#FB923C' : '#FACC15';
+          ctx.beginPath();
+          ctx.arc(center.x + side + Math.sin(this.time * 6 + we) * 3, center.y + 8 - ePhase * 42, 3.2 * (1 - ePhase * 0.4), 0, Math.PI * 2);
+          ctx.fill();
         }
-        Art.drawStrokedText(ctx, '♨️', center.x - 28, center.y - 36 - (this.time * 24) % 14, 'bold 20px sans-serif', '#FB923C', null, 0);
+        ctx.restore();
       }
     }
 
@@ -16728,7 +17245,7 @@
         var bx = Math.max(82, Math.min(668, gPt.x));
         var by = Math.max(176, gPt.y - 34 + wbBob);
         Art.fillRoundRect(ctx, bx - 78, by - 18, 156, 34, 12, 'rgba(30, 14, 6, 0.94)', wwb.color || '#FACC15', 2.8);
-        Art.drawStrokedText(ctx, wwb.label || '⚠️ 来袭预警', bx, by - 1, 'bold 14px sans-serif', '#FEF08A', '#2A1205', 2.5);
+        Art.drawStrokedText(ctx, wwb.label || '⚠️ 来袭预警', bx, by - 1, 'bold 18px sans-serif', '#FEF08A', '#2A1205', 2.5);
       }
       ctx.restore();
     }
@@ -16841,23 +17358,24 @@
     ctx.restore();
     if (eng.wokHeiTimer > 0) {
       var wokSideAura = NS.Assets ? NS.Assets.getImage('vfx', 'vfx_wokhei_aura') : null;
+      var isCleanVfx = Art.isCleanVfxMode ? Art.isCleanVfxMode() : true;
       ctx.save();
-      var pulseW = 0.35 + 0.22 * Math.sin(this.time * 8);
-      if (wokSideAura && quality !== 'low') {
+      var pulseW = (isCleanVfx ? 0.24 : 0.35) + (isCleanVfx ? 0.10 : 0.22) * Math.sin(this.time * 8);
+      if (wokSideAura && quality !== 'low' && !isCleanVfx) {
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.34 + 0.14 * Math.sin(this.time * 6);
+        ctx.globalAlpha = 0.28 + 0.10 * Math.sin(this.time * 6);
         ctx.drawImage(wokSideAura, battleVp.viewLeft - 70, 380, 180, 360);
         ctx.drawImage(wokSideAura, battleVp.viewRight - 110, 380, 180, 360);
       }
       ctx.globalCompositeOperation = 'source-over';
       if (quality === 'low') {
         ctx.strokeStyle = 'rgba(239, 68, 68, ' + pulseW.toFixed(2) + ')';
-        ctx.lineWidth = 18;
-        ctx.strokeRect(battleVp.viewLeft + 9, battleVp.viewTop + 9, battleVp.viewW - 18, battleVp.viewH - 18);
+        ctx.lineWidth = 14;
+        ctx.strokeRect(battleVp.viewLeft + 7, battleVp.viewTop + 7, battleVp.viewW - 14, battleVp.viewH - 14);
       } else {
-        var vigW = ctx.createRadialGradient(W * 0.5, (battleVp.viewTop + battleVp.viewBottom) * 0.5, 220, W * 0.5, (battleVp.viewTop + battleVp.viewBottom) * 0.5, Math.max(battleVp.viewW, battleVp.viewH) * 0.62);
+        var vigW = ctx.createRadialGradient(W * 0.5, (battleVp.viewTop + battleVp.viewBottom) * 0.5, 250, W * 0.5, (battleVp.viewTop + battleVp.viewBottom) * 0.5, Math.max(battleVp.viewW, battleVp.viewH) * 0.62);
         vigW.addColorStop(0, 'rgba(249, 115, 22, 0)');
-        vigW.addColorStop(0.7, 'rgba(249, 115, 22, ' + (pulseW * 0.45) + ')');
+        vigW.addColorStop(0.75, 'rgba(249, 115, 22, ' + (pulseW * 0.36) + ')');
         vigW.addColorStop(1, 'rgba(220, 38, 38, ' + pulseW + ')');
         ctx.fillStyle = vigW;
         ctx.fillRect(battleVp.viewLeft, battleVp.viewTop, battleVp.viewW, battleVp.viewH);
@@ -16898,40 +17416,50 @@
     ctx.fillStyle = topFade;
     ctx.fillRect(vp.viewLeft, vp.viewTop, vp.viewW, fadeBottom - vp.viewTop);
 
-    // Row 1 (strictly below WeChat capsule & wide service bar)
+    // Row 1 (strictly below WeChat capsule & wide service bar, h=48, 22~24px bold 4px stroke)
     var row1Y = hudTopY + 2;
-    Art.fillRoundRect(ctx, 18, row1Y, 234, 44, 15, 'rgba(58, 30, 14, 0.88)', '#F59E0B', 2.5);
-    Art.drawStrokedText(ctx, eng.levelCfg.name, 135, row1Y + 22, 'bold 20px sans-serif', '#FEF3C7', '#2A1205', 3);
+    var isMuted = Boolean(state.save && state.save.settings && state.save.settings.muted);
+    Art.fillRoundRect(ctx, 16, row1Y, 216, 48, 15, 'rgba(58, 30, 14, 0.90)', '#F59E0B', 2.8);
+    var lvNameFont = (eng.levelCfg.name && eng.levelCfg.name.length > 7) ? 'bold 20px sans-serif' : 'bold 22px sans-serif';
+    Art.drawStrokedText(ctx, eng.levelCfg.name, 124, row1Y + 24, lvNameFont, '#FEF3C7', '#2A1205', 4);
 
-    Art.fillRoundRect(ctx, 264, row1Y, 178, 44, 15, 'rgba(120, 53, 15, 0.90)', '#FACC15', 2.5);
-    Art.drawStrokedText(ctx, '🪙 ' + eng.gold, 353, row1Y + 22, 'bold 22px sans-serif', '#FEF08A', '#2A1205', 3);
+    Art.fillRoundRect(ctx, 238, row1Y, 168, 48, 15, 'rgba(120, 53, 15, 0.92)', '#FACC15', 2.8);
+    Art.drawStrokedText(ctx, '🪙 ' + eng.gold, 322, row1Y + 24, 'bold 24px sans-serif', '#FEF08A', '#2A1205', 4);
+
+    Art.drawGuochaoButton(ctx, 412, row1Y, 54, 48, {
+      theme: isMuted ? 'crimson' : 'jade',
+      label: isMuted ? '🔇' : '🔊',
+      font: 'bold 24px sans-serif',
+      pressed: this.isPressed('btn_toggle_mute')
+    });
+    this.addHit('btn_toggle_mute', 412, row1Y, 54, 48);
 
     var speedUnlocked = state.save && state.save.speed2xUnlocked;
-    Art.drawGuochaoButton(ctx, 454, row1Y, 132, 44, {
+    Art.drawGuochaoButton(ctx, 472, row1Y, 128, 48, {
       theme: state.speed === 2 ? 'gold' : (speedUnlocked ? 'azure' : 'wood_pill'),
       label: speedUnlocked ? (state.speed + 'x 倍速') : '🔒 2x',
-      font: 'bold 18px sans-serif',
+      font: 'bold 22px sans-serif',
       textColor: state.speed === 2 || speedUnlocked ? '#FFFBEB' : '#4A2C1D',
       lightStyle: !speedUnlocked && state.speed !== 2,
       disabled: !speedUnlocked,
       pressed: this.isPressed('btn_speed')
     });
-    this.addHit('btn_speed', 454, row1Y, 132, 44);
+    this.addHit('btn_speed', 472, row1Y, 128, 48);
 
-    Art.drawGuochaoButton(ctx, 596, row1Y, 136, 44, {
+    Art.drawGuochaoButton(ctx, 606, row1Y, 128, 48, {
       theme: 'wood_pill',
       label: '⏸ 暂停',
-      font: 'bold 18px sans-serif',
+      font: 'bold 22px sans-serif',
       textColor: '#4A2C1D',
       lightStyle: true,
       pressed: this.isPressed('btn_pause')
     });
-    this.addHit('btn_pause', 596, row1Y, 136, 44);
+    this.addHit('btn_pause', 606, row1Y, 128, 48);
 
-    // Row 2: Dual-track Wave Progress (left) + WokHei Energy Bar (right)
-    var row2Y = hudTopY + 52;
+    // Row 2: Dual-track Wave Progress (left) + WokHei Energy Bar (right), h=40
+    var row2Y = hudTopY + 56;
     var track = eng.getWaveTrackState ? eng.getWaveTrackState() : { waveIndex: eng.waveIndex, totalWaves: 5, overallProgress: 0.2, maxPathRatio: 0, isDanger: false, hasBoss: false };
-    var wbX = 18, wbY = row2Y, wbW = 346, wbH = 36;
+    var wbX = 16, wbY = row2Y, wbW = 350, wbH = 40;
     var wbFrame = NS.Assets ? NS.Assets.getImage('ui', 'wave_bar_frame') : null;
     var flagImg = NS.Assets ? NS.Assets.getImage('ui', 'icon_wave_flag') : null;
     var crownImg = NS.Assets ? NS.Assets.getImage('ui', 'icon_boss_crown') : null;
@@ -16943,22 +17471,22 @@
       Art.fillRoundRect(ctx, wbX, wbY, wbW, wbH, 14, '#2A1409', '#F59E0B', 2.5);
     }
     var fillW = Math.max(8, Math.round((wbW - 18) * track.overallProgress));
-    Art.fillRoundRect(ctx, wbX + 9, wbY + 6, fillW, wbH - 16, 8, '#FACC15', null, 0);
+    Art.fillRoundRect(ctx, wbX + 9, wbY + 6, fillW, wbH - 17, 8, '#FACC15', null, 0);
     var proxW = Math.round((wbW - 18) * Math.max(0, Math.min(1, track.maxPathRatio)));
     if (proxW > 2) {
-      Art.fillRoundRect(ctx, wbX + 9, wbY + wbH - 8, proxW, 4, 2, track.isDanger ? '#EF4444' : '#FB923C', null, 0);
+      Art.fillRoundRect(ctx, wbX + 9, wbY + wbH - 8, proxW, 5, 2, track.isDanger ? '#EF4444' : '#FB923C', null, 0);
     }
     for (var wf = 1; wf < track.totalWaves; wf++) {
       var fx = wbX + 9 + (wf / track.totalWaves) * (wbW - 18);
       if (flagImg) ctx.drawImage(flagImg, fx - 9, wbY - 2, 18, 20);
-      else Art.drawStrokedText(ctx, '🚩', fx, wbY + 8, 'bold 11px sans-serif', '#FEF08A', null, 0);
+      else Art.drawStrokedText(ctx, '🚩', fx, wbY + 8, 'bold 18px sans-serif', '#FEF08A', null, 0);
     }
     var crScale = 1 + Math.sin(this.time * 4) * 0.1;
     ctx.save();
     ctx.translate(wbX + wbW - 14, wbY + wbH * 0.5);
     ctx.scale(crScale, crScale);
     if (crownImg) ctx.drawImage(crownImg, -13, -13, 26, 26);
-    else Art.drawStrokedText(ctx, track.hasBoss ? '👑' : '🏁', 0, 0, 'bold 16px sans-serif', '#FACC15', null, 0);
+    else Art.drawStrokedText(ctx, track.hasBoss ? '👑' : '🏁', 0, 0, 'bold 18px sans-serif', '#FACC15', null, 0);
     ctx.restore();
     var headRatio = Math.max(track.overallProgress, track.maxPathRatio);
     var hx = wbX + 14 + (wbW - 44) * headRatio + (track.isDanger ? Math.sin(this.time * 36) * 2 : 0);
@@ -16967,39 +17495,39 @@
       ctx.save();
       ctx.strokeStyle = 'rgba(239, 68, 68, ' + (0.6 + 0.4 * Math.sin(this.time * 16)) + ')';
       ctx.lineWidth = 3.5;
-      ctx.beginPath(); ctx.arc(hx, hy, 15, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(hx, hy, 16, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
     if (headImg) ctx.drawImage(headImg, hx - 13, hy - 13, 26, 26);
-    else Art.drawStrokedText(ctx, '🐭', hx, hy, 'bold 16px sans-serif', '#FFFFFF', null, 0);
-    Art.drawStrokedText(ctx, (eng.mode === 'endless' ? '第' + (eng.waveIndex + 1) + '波' : ('波 ' + (eng.waveIndex + 1) + '/' + track.totalWaves)), wbX + 52, wbY + wbH * 0.5, 'bold 14px sans-serif', '#FFFBEB', '#2A1205', 3.5);
+    else Art.drawStrokedText(ctx, '🐭', hx, hy, 'bold 18px sans-serif', '#FFFFFF', null, 0);
+    Art.drawStrokedText(ctx, (eng.mode === 'endless' ? '第' + (eng.waveIndex + 1) + '波' : ('波 ' + (eng.waveIndex + 1) + '/' + track.totalWaves)), wbX + 66, wbY + wbH * 0.5, 'bold 20px sans-serif', '#FFFBEB', '#2A1205', 4);
     if (track.isDanger) {
       // Inline inside the right side of the wave bar (never overflows upwards!)
-      Art.fillRoundRect(ctx, wbX + wbW - 108, wbY + 7, 80, 22, 8, '#DC2626', '#FEF08A', 2);
-      Art.drawStrokedText(ctx, '⚠️ 逼近', wbX + wbW - 68, wbY + 18, 'bold 12px sans-serif', '#FEF08A', null, 0);
+      Art.fillRoundRect(ctx, wbX + wbW - 122, wbY + 6, 98, 28, 10, '#DC2626', '#FEF08A', 2.2);
+      Art.drawStrokedText(ctx, '⚠ 逼近', wbX + wbW - 73, wbY + 20, 'bold 18px sans-serif', '#FEF08A', '#2A1205', 2.5);
     }
 
     var whPct = eng.wokHeiTimer > 0 ? (eng.wokHeiTimer / 10) : (eng.wokHei / 100);
     var extWokIcon = NS.Assets ? NS.Assets.getImage('ui', 'icon_wokhei') : null;
     Art.drawProgressBar25D(ctx, {
-      x: 376, y: row2Y + 3, w: 356, h: 30,
+      x: 376, y: row2Y + 2, w: 358, h: 36,
       ratio: whPct, theme: 'wok', frenzy: eng.wokHeiTimer > 0, time: this.time,
       badgeIcon: '🔥', badgeImg: extWokIcon,
-      label: eng.wokHeiTimer > 0 ? ('🔥 暴走 ' + eng.wokHeiTimer.toFixed(1) + 's') : ('锅气暴走 ' + Math.round(eng.wokHei) + '/100'),
-      font: 'bold 15px sans-serif'
+      label: eng.wokHeiTimer > 0 ? ('暴走 ' + eng.wokHeiTimer.toFixed(1) + 's') : ('锅气 ' + Math.round(eng.wokHei) + '/100'),
+      font: 'bold 20px sans-serif'
     });
 
     var boss = eng.getBossEnemy();
     if (boss) {
       var bossBarY = hudH + 4;
       Art.drawProgressBar25D(ctx, {
-        x: 34, y: bossBarY, w: 510, h: 30,
+        x: 34, y: bossBarY, w: 510, h: 34,
         ratio: Math.max(0, boss.hp / Math.max(1, boss.maxHp)),
         lagRatio: Math.max(0, (boss.lagHp !== undefined ? boss.lagHp : boss.hp) / Math.max(1, boss.maxHp)),
         shieldRatio: boss.maxShield > 0 ? Math.max(0, boss.shield / boss.maxShield) : 0,
         theme: 'boss', time: this.time, alertMarker: 0.5, badgeIcon: '👑',
         label: boss.name + '  ' + Math.max(0, Math.ceil(boss.hp)) + '/' + boss.maxHp,
-        font: 'bold 16px sans-serif'
+        font: 'bold 20px sans-serif'
       });
     }
 
@@ -17017,16 +17545,16 @@
         }
         var synText = this._synCacheText;
         var synY = boss ? (dockTopY - 46) : (hudH + 6);
-        var synW = boss ? 460 : 560;
-        Art.fillRoundRect(ctx, 20, synY, synW, 30, 12, 'rgba(74, 44, 29, 0.92)', '#FACC15', 2.2);
-        Art.drawStrokedText(ctx, synText, 20 + synW * 0.5, synY + 15, 'bold 14px sans-serif', '#FEF08A', null, 0);
-        this.addHit('btn_battle_synergy_guide', 20, synY - 7, synW, 44);
+        var synW = boss ? 520 : 640;
+        Art.fillRoundRect(ctx, 20, synY, synW, 34, 12, 'rgba(74, 44, 29, 0.92)', '#FACC15', 2.2);
+        Art.drawStrokedText(ctx, synText, 20 + synW * 0.5, synY + 17, 'bold 18px sans-serif', '#FEF08A', '#2A1205', 2.5);
+        this.addHit('btn_battle_synergy_guide', 20, synY - 5, synW, 44);
       }
     } else if (nearHint && !boss && !hasTopBanner && !isTutV14Active) {
       var nhY = hudH + 6;
-      Art.fillRoundRect(ctx, 20, nhY, 340, 28, 12, 'rgba(42, 22, 10, 0.84)', '#FDE047', 2);
-      Art.drawStrokedText(ctx, '💡 ' + nearHint.text + ' [攻略]', 190, nhY + 14, 'bold 14px sans-serif', '#FEF08A', null, 0);
-      this.addHit('btn_battle_synergy_guide', 20, nhY - 8, 340, 44);
+      Art.fillRoundRect(ctx, 20, nhY, 410, 32, 12, 'rgba(42, 22, 10, 0.88)', '#FDE047', 2);
+      Art.drawStrokedText(ctx, '💡 ' + nearHint.text + ' [攻略]', 225, nhY + 16, 'bold 18px sans-serif', '#FEF08A', '#2A1205', 2.5);
+      this.addHit('btn_battle_synergy_guide', 20, nhY - 6, 410, 44);
     }
 
     if (eng.combo >= 2 && eng.phase === 'PLAYING') {
@@ -17081,10 +17609,10 @@
       var dy = tPressed ? 4 : 0;
       Art.drawFoodUnit(ctx, 'food_12', tx + 39, ty + 32 + dy, 0.56, 3, this.time, false, false);
       Art.fillRoundRect(ctx, tx + 10, ty + 54 + dy, tw - 20, 19, 7, '#365314', null, 0);
-      Art.drawStrokedText(ctx, '试用', tx + 39, ty + 64 + dy, 'bold 14px sans-serif', '#FEF08A', null, 0);
+      Art.drawStrokedText(ctx, '试用', tx + 39, ty + 64 + dy, 'bold 18px sans-serif', '#FEF08A', null, 0);
       ctx.fillStyle = '#FACC15'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.arc(tx + 66, ty + 12 + dy, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      Art.drawStrokedText(ctx, '▶', tx + 67, ty + 12 + dy, 'bold 10px sans-serif', '#4A2C1D', null, 0);
+      Art.drawStrokedText(ctx, '▶', tx + 67, ty + 12 + dy, 'bold 16px sans-serif', '#4A2C1D', null, 0);
       this.addHit('btn_trial_durian', tx, ty, tw, th);
     }
 
@@ -17137,6 +17665,7 @@
     Art.drawGuochaoButton(ctx, 26 + this.getBtnOffsetX('btn_summon'), dockBtnY, 224, dockBtnH, {
       theme: canSum ? 'jade' : 'wood_pill',
       label: '召唤美食', subLabel: sumSubLabel,
+      font: 'bold 29px sans-serif', subFont: 'bold 20px sans-serif',
       disabled: !canSum, lightStyle: !canSum,
       textColor: canSum ? '#FFFBEB' : '#E7E5E4',
       pressed: this.isPressed('btn_summon')
@@ -17146,7 +17675,8 @@
     var pairs = eng.getMergeablePairs();
     Art.drawGuochaoButton(ctx, 264, dockBtnY, 222, dockBtnH, {
       theme: pairs.length > 0 ? 'gold' : 'wood_pill',
-      label: '一键合成', subLabel: pairs.length > 0 ? ('可合成 ' + pairs.length + ' 对!') : '暂无可合成',
+      label: '一键合成', subLabel: pairs.length > 0 ? ('可合 ' + pairs.length + ' 对!') : '暂无可合',
+      font: 'bold 29px sans-serif', subFont: 'bold 20px sans-serif',
       disabled: pairs.length <= 0, lightStyle: pairs.length <= 0,
       textColor: pairs.length > 0 ? '#FFFBEB' : '#E7E5E4',
       pressed: this.isPressed('btn_merge_all')
@@ -17156,7 +17686,8 @@
     var cdReady = eng.spatulaCd <= 0;
     Art.drawGuochaoButton(ctx, 500, dockBtnY, 224, dockBtnH, {
       theme: cdReady ? 'crimson' : 'wood_pill',
-      label: '大厨锅铲', subLabel: cdReady ? '全屏拍退眩晕' : ('冷却 ' + Math.ceil(eng.spatulaCd) + 's'),
+      label: '大厨锅铲', subLabel: cdReady ? '全屏拍晕' : ('冷却 ' + Math.ceil(eng.spatulaCd) + 's'),
+      font: 'bold 29px sans-serif', subFont: 'bold 20px sans-serif',
       disabled: !cdReady, lightStyle: !cdReady,
       textColor: cdReady ? '#FFFBEB' : '#E7E5E4',
       pressed: this.isPressed('btn_spatula')
@@ -17169,27 +17700,27 @@
       var tutUnit = dragFromCell ? dragFromCell.unit : null;
       var tutUnitName = (tutUnit && Config.FOODS[tutUnit.id]) ? (Config.FOODS[tutUnit.id].shortName || Config.FOODS[tutUnit.id].name) : '美食';
       var tutMsgs = {
-        drag_to_buff: '步骤1/5：把中间【' + tutUnitName + '】拖到右侧 🔥攻击增益格！',
-        summon_food: '步骤2/5：点击左下角【召唤美食】添新伙伴！',
-        merge_drag: '步骤3/5：把同款同级美食拖到一起合成升星！',
-        synergy_hint: '步骤4/5：汉堡+薯条放一起触发肥宅套餐攻速+20%！',
-        spatula_clear: '步骤5/5：危机时刻点右下角【大厨锅铲】全屏拍晕！'
+        drag_to_buff: '步骤1/5：拖中间【' + tutUnitName + '】到右侧🔥增益格！',
+        summon_food: '步骤2/5：点左下【召唤美食】添新伙伴！',
+        merge_drag: '步骤3/5：同款同级美食拖一起合成升星！',
+        synergy_hint: '步骤4/5：汉堡+薯条相邻触发攻速+20%！',
+        spatula_clear: '步骤5/5：危机时点右下【大厨锅铲】拍晕！'
       };
       var msg = tutMsgs[tv.step] || '';
       if (msg) {
-        Art.fillRoundRect(ctx, 20, tutY, 574, 44, 14, 'rgba(42, 18, 6, 0.92)', '#FACC15', 2.8);
-        Art.drawStrokedText(ctx, msg, 307, tutY + 22, 'bold 15.5px sans-serif', '#FEF08A', TEXT_STROKE, 3);
+        Art.fillRoundRect(ctx, 16, tutY, 580, 46, 14, 'rgba(42, 18, 6, 0.94)', '#FACC15', 2.8);
+        Art.drawStrokedText(ctx, msg, 306, tutY + 23, 'bold 20px sans-serif', '#FEF08A', TEXT_STROKE, 3.5);
       }
-      Art.drawGuochaoButton(ctx, 606, tutY, 126, 44, {
-        theme: 'wood_pill', label: '跳过教学', font: 'bold 15px sans-serif', textColor: '#4A2C1D', lightStyle: true
+      Art.drawGuochaoButton(ctx, 604, tutY, 130, 46, {
+        theme: 'wood_pill', label: '跳过教学', font: 'bold 18px sans-serif', textColor: '#4A2C1D', lightStyle: true
       });
-      this.addHit('btn_tut_skip', 606, tutY, 126, 44);
+      this.addHit('btn_tut_skip', 604, tutY, 130, 46);
 
       if (tv.step === 'synergy_hint') {
-        Art.drawGuochaoButton(ctx, 285, tutY + 50, 180, 46, {
-          theme: 'jade', label: '明白了 ✓', font: 'bold 18px sans-serif'
+        Art.drawGuochaoButton(ctx, 285, tutY + 52, 180, 48, {
+          theme: 'jade', label: '明白了 ✓', font: 'bold 20px sans-serif'
         });
-        this.addHit('btn_tut_synergy_ok', 285, tutY + 50, 180, 46);
+        this.addHit('btn_tut_synergy_ok', 285, tutY + 52, 180, 48);
       } else if (tv.step === 'summon_food' || tv.step === 'spatula_clear') {
         var tutHandImg = NS.Assets ? NS.Assets.getImage('ui', 'ui_tutorial_hand') : null;
         var tgtX = tv.step === 'summon_food' ? 138 : 612;
@@ -17278,7 +17809,7 @@
       }
       if (card.rarity === 'prismatic') {
         Art.fillRoundRect(ctx, x + 18, y - 20, cardW - 36, 30, 12, '#A21CAF', '#FEF08A', 2.5);
-        Art.drawStrokedText(ctx, '🌈 暴走进化彩卡', x + cardW * 0.5, y - 5, 'bold 14px sans-serif', '#FEF08A', '#4A044E', 2.5);
+        Art.drawStrokedText(ctx, '🌈 暴走进化彩卡', x + cardW * 0.5, y - 5, 'bold 18px sans-serif', '#FEF08A', '#4A044E', 2.5);
       }
       if (quality !== 'low') {
         ctx.save();
@@ -17442,7 +17973,7 @@
       var mvpHop = -Math.abs(Math.sin(t * 6.5 + 1.2)) * 12;
       Art.drawFoodUnit(ctx, sum.mvpFoodId || 'food_01', 618, 252 + mvpHop, 1.15, sum.mvpFoodLevel || 1, t, { expr: 'victory' }, false);
       Art.fillRoundRect(ctx, 574, 286, 88, 24, 10, '#78350F', '#FACC15', 2);
-      Art.drawStrokedText(ctx, '👑 MVP', 618, 298, 'bold 13px sans-serif', '#FEF08A', null, 0);
+      Art.drawStrokedText(ctx, '👑 MVP', 618, 298, 'bold 16px sans-serif', '#FEF08A', null, 0);
 
       // 3 Stars popping sequentially every 180ms
       var starsShown = seq ? seq.starsShown : sum.stars;
@@ -17463,7 +17994,7 @@
         var ribImg = NS.Assets ? NS.Assets.getImage('ui', 'ui_praise_ribbon') : null;
         if (ribImg) Art.drawNineSlice(ctx, ribImg, SCROLL_INNER.x, 294, SCROLL_INNER.w, 32, 12);
         else Art.fillRoundRect(ctx, SCROLL_INNER.x, 294, SCROLL_INNER.w, 32, 10, '#78350F', praiseObj.accentColor || '#FACC15', 2);
-        Art.drawStrokedText(ctx, praiseObj.text, 375, 310, 'bold 13px sans-serif', '#FEF08A', '#2A1205', 2.6);
+        Art.drawStrokedText(ctx, praiseObj.text, 375, 310, 'bold 18px sans-serif', '#FEF08A', '#2A1205', 2.6);
         // Distinct 10-theme ambient celebration particles inside scroll frame
         if (isInteractive) {
           ctx.save();
@@ -17478,7 +18009,7 @@
           ctx.restore();
         }
       } else if (sum.badges && sum.badges.length > 0 && isInteractive) {
-        Art.drawStrokedText(ctx, sum.badges.slice(0, 2).join(' · '), 375, 312, 'bold 13.5px sans-serif', '#047857', null, 0);
+        Art.drawStrokedText(ctx, sum.badges.slice(0, 2).join(' · '), 375, 312, 'bold 18px sans-serif', '#047857', null, 0);
       }
     } else {
       if (stampImg) {
@@ -17512,7 +18043,7 @@
     ctx.scale(coinAnimScale, coinAnimScale);
     Art.drawStrokedText(ctx, isDoubled ? ('已触发 ×' + mult + ' 奖励！') : '战利品奖励', 0, 0, 'bold 16px sans-serif', isDoubled ? '#16A34A' : '#B45309', null, 0);
     ctx.restore();
-    Art.drawWrappedText(ctx, sum.message, 282, 422, 224, 19, 'bold 14px sans-serif', '#78350F');
+    Art.drawWrappedText(ctx, sum.message, 282, 422, 224, 22, 'bold 18px sans-serif', '#78350F');
     Art.drawRewardSlot(ctx, 412, 338, 84, 100, { iconGroup: 'ui', iconKey: dispCoins >= 200 ? 'icon_reward_coins_l' : 'icon_reward_coins_s', valueLabel: '+' + dispCoins });
     Art.drawRewardSlot(ctx, 502, 338, 84, 100, { iconGroup: 'ui', iconKey: 'icon_reward_ingredients', valueLabel: '+' + dispIng });
 
@@ -17520,8 +18051,8 @@
     var zGoal = (sum.win && NS.Storage && NS.Storage.getNextZeigarnikGoal) ? NS.Storage.getNextZeigarnikGoal(state && state.save) : null;
     if (zGoal) {
       Art.fillRoundRect(ctx, SCROLL_INNER.x, 456, SCROLL_INNER.w, 76, 16, zGoal.isHot ? '#FEF9C3' : '#FFF8EB', zGoal.isHot ? '#F97316' : '#D97706', zGoal.isHot ? 3.5 : 2.5);
-      Art.drawStrokedText(ctx, '🎯 下一目标：' + zGoal.label, 170, 478, 'bold 14.5px sans-serif', zGoal.isHot ? '#C2410C' : '#92400E', null, 0, 'left');
-      Art.drawProgressBar25D(ctx, { x: 170, y: 498, w: 410, h: 22, ratio: zGoal.ratio, theme: zGoal.theme || 'star', time: t, label: zGoal.cur + ' / ' + zGoal.target, font: 'bold 13px sans-serif', labelColor: '#FFFBEB', labelStroke: '#2A1205', labelStrokeW: 3.8 });
+      Art.drawStrokedText(ctx, '🎯 下一目标：' + zGoal.label, 170, 478, 'bold 18px sans-serif', zGoal.isHot ? '#C2410C' : '#92400E', null, 0, 'left');
+      Art.drawProgressBar25D(ctx, { x: 170, y: 498, w: 410, h: 22, ratio: zGoal.ratio, theme: zGoal.theme || 'star', time: t, label: zGoal.cur + ' / ' + zGoal.target, font: 'bold 18px sans-serif', labelColor: '#FFFBEB', labelStroke: '#2A1205', labelStrokeW: 3.8 });
       if (zGoal.isHot) {
         var tipX = 170 + Math.round(410 * Math.min(1, zGoal.ratio));
         ctx.save();
@@ -17537,15 +18068,15 @@
     var dpsRows = sum.dpsBreakdown || [];
     var dpsTopY = zGoal ? 540 : 464;
     Art.fillRoundRect(ctx, SCROLL_INNER.x, dpsTopY, SCROLL_INNER.w, 114, 16, 'rgba(74, 44, 29, 0.08)', '#D97706', 2.5);
-    Art.drawStrokedText(ctx, '🔥 本局美食输出占比', 170, dpsTopY + 18, 'bold 15.5px sans-serif', '#92400E', null, 0, 'left');
+    Art.drawStrokedText(ctx, '🔥 本局美食输出占比', 170, dpsTopY + 18, 'bold 18px sans-serif', '#92400E', null, 0, 'left');
     var barColors = ['#F59E0B', '#38BDF8', '#22C55E', '#A855F7'];
     for (var di = 0; di < Math.min(4, dpsRows.length); di++) {
       var dr = dpsRows[di];
       var ry = dpsTopY + 34 + di * 19;
-      Art.drawStrokedText(ctx, dr.shortName, 196, ry + 7, 'bold 13.5px sans-serif', '#4A2C1D', null, 0);
+      Art.drawStrokedText(ctx, dr.shortName, 196, ry + 7, 'bold 17px sans-serif', '#4A2C1D', null, 0);
       Art.fillRoundRect(ctx, 240, ry, 230, 13, 6, 'rgba(74, 44, 29, 0.16)', null, 0);
       Art.fillRoundRect(ctx, 240, ry, Math.max(12, Math.round(230 * (dr.ratio || 0))), 13, 6, barColors[di % barColors.length], null, 0);
-      Art.drawStrokedText(ctx, Art.formatCompactNum(dr.dmg), 580, ry + 7, 'bold 13.5px sans-serif', '#B45309', null, 0, 'right');
+      Art.drawStrokedText(ctx, Art.formatCompactNum(dr.dmg), 580, ry + 7, 'bold 17px sans-serif', '#B45309', null, 0, 'right');
     }
     if (dpsRows.length === 0) {
       Art.drawStrokedText(ctx, '暂无输出记录', 375, dpsTopY + 64, 'bold 17px sans-serif', '#78716C', null, 0);
@@ -17642,20 +18173,20 @@
     var _mvp = getViewport(); ctx.fillStyle = 'rgba(16, 8, 4, 0.86)'; ctx.fillRect(_mvp.viewLeft, _mvp.viewTop, _mvp.viewW, _mvp.viewH);
     this._drawScrollPanel(ctx, 48, 96, 654, 1146, '#FFFBEB');
     this._drawScrollHeader(ctx, '🎵 深夜留声机 · ' + Math.max(1, allTracks.length - 1) + '首', 124, 'bold 22px sans-serif');
-    Art.fillRoundRect(ctx, SCROLL_INNER.x, 186, SCROLL_INNER.w, 32, 10, '#FEF3C7', '#B45309', 2);
-    Art.drawStrokedText(ctx, '当前：' + playingName + (curSetting === 'auto' ? '（自动）' : '（固定）'), 375, 202, 'bold 14.5px sans-serif', '#4A2C1D', null, 0);
+    Art.fillRoundRect(ctx, SCROLL_INNER.x, 184, SCROLL_INNER.w, 34, 10, '#FEF3C7', '#B45309', 2);
+    Art.drawStrokedText(ctx, '当前：' + playingName + (curSetting === 'auto' ? '（自动）' : '（固定）'), 375, 201, 'bold 18px sans-serif', '#4A2C1D', null, 0);
 
     var jTabs = [
       { k: 'all', l: '全部' },
-      { k: 'hype', l: '🔥 燃向' },
-      { k: 'fun', l: '🎉 娱乐' },
-      { k: 'chill', l: '🌙 深夜' }
+      { k: 'hype', l: '🔥燃向' },
+      { k: 'fun', l: '🎉娱乐' },
+      { k: 'chill', l: '🌙深夜' }
     ];
     for (var ti = 0; ti < jTabs.length; ti++) {
       var jx = SCROLL_INNER.x + ti * 111;
       var jAct = jTab === jTabs[ti].k;
       Art.drawGuochaoButton(ctx, jx, 224, 105, 44, {
-        theme: jAct ? 'gold' : 'wood_pill', label: jTabs[ti].l, font: 'bold 14.5px sans-serif',
+        theme: jAct ? 'gold' : 'wood_pill', label: jTabs[ti].l, font: 'bold 18px sans-serif',
         textColor: jAct ? '#FFFBEB' : '#4A2C1D', lightStyle: !jAct
       });
       this.addHit('btn_jukebox_tab', jx, 224, 105, 44, jTabs[ti].k);
@@ -17666,7 +18197,7 @@
       if (allTracks[fi].id === 'auto') continue;
       if (jTab === 'all' || allTracks[fi].category === jTab) filtered.push(allTracks[fi]);
     }
-    var pageSize = 12;
+    var pageSize = 8;
     var totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
     jPage = Math.max(0, Math.min(totalPages - 1, jPage));
     var pageTracks = filtered.slice(jPage * pageSize, jPage * pageSize + pageSize);
@@ -17676,7 +18207,7 @@
     if (barImg) Art.drawNineSlice(ctx, barImg, SCROLL_INNER.x, 274, SCROLL_INNER.w, 46, 14);
     else Art.fillRoundRect(ctx, SCROLL_INNER.x, 274, SCROLL_INNER.w, 46, 12, autoSel ? '#FEF3C7' : '#FFF8EB', autoSel ? '#16A34A' : '#92400E', 3);
     if (autoSel) Art.fillRoundRect(ctx, SCROLL_INNER.x + 3, 277, SCROLL_INNER.w - 6, 40, 10, 'rgba(34, 197, 94, 0.18)', '#16A34A', 2.5);
-    Art.drawStrokedText(ctx, (autoSel ? '🎵 ' : '') + '随章节自动切歌 · 智能推荐', 375, 297, 'bold 15px sans-serif', '#FFFBEB', TEXT_STROKE, 3);
+    Art.drawStrokedText(ctx, (autoSel ? '🎵 ' : '') + '随章节自动切歌 · 智能推荐', 375, 297, 'bold 20px sans-serif', '#FFFBEB', TEXT_STROKE, 3.2);
     this.addHit('btn_jukebox_pick', SCROLL_INNER.x, 274, SCROLL_INNER.w, 46, 'auto');
 
     for (var i = 0; i < pageTracks.length; i++) {
@@ -17684,24 +18215,26 @@
       var col = i % 2;
       var row = Math.floor(i / 2);
       var bx = SCROLL_INNER.x + col * 225;
-      var by = 328 + row * 72;
+      var by = 328 + row * 102;
       var bw = 213;
-      var bh = 68;
+      var bh = 94;
       var isSel = curSetting === tr.id;
       if (barImg) Art.drawNineSlice(ctx, barImg, bx, by, bw, bh, 16);
       else Art.fillRoundRect(ctx, bx, by, bw, bh, 14, isSel ? '#FEF3C7' : '#FFF8EB', isSel ? '#16A34A' : '#92400E', 3.5);
       if (isSel) Art.fillRoundRect(ctx, bx + 4, by + 4, bw - 8, bh - 8, 12, 'rgba(34, 197, 94, 0.18)', '#16A34A', 3);
-      Art.drawStrokedText(ctx, (isSel ? '🎵 ' : '') + tr.name, bx + 12, by + 26, 'bold 13.5px sans-serif', '#FFFBEB', TEXT_STROKE, 3, 'left');
-      Art.drawStrokedText(ctx, tr.tag, bx + 12, by + 48, 'bold 11.5px sans-serif', isSel ? '#86EFAC' : '#FEF08A', TEXT_STROKE, 2.5, 'left');
+      var titleStr = (isSel ? '🎵 ' : '') + tr.name;
+      var tFont = titleStr.length > 8 ? 'bold 18px sans-serif' : 'bold 20px sans-serif';
+      Art.drawStrokedText(ctx, titleStr, bx + 12, by + 26, tFont, '#FFFBEB', TEXT_STROKE, 3.2, 'left');
+      Art.drawStrokedText(ctx, tr.tag, bx + 12, by + 64, 'bold 16px sans-serif', isSel ? '#86EFAC' : '#FEF08A', TEXT_STROKE, 2.8, 'left');
       this.addHit('btn_jukebox_pick', bx, by, bw, bh, tr.id);
     }
 
     if (totalPages > 1) {
-      Art.drawGuochaoButton(ctx, SCROLL_INNER.x, 764, 120, 44, { theme: 'wood_pill', label: '◀ 上页', font: 'bold 15px sans-serif', textColor: '#4A2C1D', lightStyle: true, disabled: jPage <= 0 });
-      if (jPage > 0) this.addHit('btn_jukebox_page', SCROLL_INNER.x, 764, 120, 44, jPage - 1);
-      Art.drawStrokedText(ctx, (jPage + 1) + ' / ' + totalPages, 375, 786, 'bold 16px sans-serif', '#78350F', null, 0);
-      Art.drawGuochaoButton(ctx, SCROLL_INNER.right - 120, 764, 120, 44, { theme: 'wood_pill', label: '下页 ▶', font: 'bold 15px sans-serif', textColor: '#4A2C1D', lightStyle: true, disabled: jPage >= totalPages - 1 });
-      if (jPage < totalPages - 1) this.addHit('btn_jukebox_page', SCROLL_INNER.right - 120, 764, 120, 44, jPage + 1);
+      Art.drawGuochaoButton(ctx, SCROLL_INNER.x, 754, 128, 46, { theme: 'wood_pill', label: '◀ 上页', font: 'bold 18px sans-serif', textColor: '#4A2C1D', lightStyle: true, disabled: jPage <= 0 });
+      if (jPage > 0) this.addHit('btn_jukebox_page', SCROLL_INNER.x, 754, 128, 46, jPage - 1);
+      Art.drawStrokedText(ctx, (jPage + 1) + ' / ' + totalPages, 375, 777, 'bold 20px sans-serif', '#78350F', null, 0);
+      Art.drawGuochaoButton(ctx, SCROLL_INNER.right - 128, 754, 128, 46, { theme: 'wood_pill', label: '下页 ▶', font: 'bold 18px sans-serif', textColor: '#4A2C1D', lightStyle: true, disabled: jPage >= totalPages - 1 });
+      if (jPage < totalPages - 1) this.addHit('btn_jukebox_page', SCROLL_INNER.right - 128, 754, 128, 46, jPage + 1);
     }
 
     Art.drawGuochaoButton(ctx, 235, 818, 280, 58, { theme: 'wood_pill', label: '关闭', font: 'bold 23px sans-serif', textColor: '#4A2C1D', lightStyle: true, pressed: this.isPressed('btn_jukebox_close') });
@@ -17756,7 +18289,7 @@
       else Art.drawStrokedText(ctx, ps.rank, ps.x, ps.y - 54, 'bold 18px sans-serif', '#FACC15', TEXT_STROKE, 2.5);
       this.addHit('btn_dps_inspect_3d', ps.x - 46, ps.y - 58, 92, 108, ps.id);
     }
-    Art.drawStrokedText(ctx, '点击领奖台美食开启 3D 赏析', 375, 454, 'bold 13px sans-serif', '#FDE68A', null, 0);
+    Art.drawStrokedText(ctx, '点击领奖台美食开启 3D 赏析', 375, 454, 'bold 18px sans-serif', '#FDE68A', null, 0);
 
     var tagImg = NS.Assets ? NS.Assets.getImage('ui', 'ui_dps_level_tag') : null;
     function drawFlameBar(bx, by, bw, bh, ratio) {
@@ -17771,7 +18304,7 @@
 
     if (tab === 'levels') {
       if (lvHistory.length === 0) {
-        Art.drawStrokedText(ctx, '暂无战斗记录，以下为出战美食基础秒伤：', 375, 490, 'bold 15px sans-serif', '#78350F', null, 0);
+        Art.drawStrokedText(ctx, '暂无战斗记录，以下为出战美食基础秒伤：', 375, 490, 'bold 18px sans-serif', '#78350F', null, 0);
         var unlockedIds = (state.save && state.save.unlockedFoods) || ['food_01', 'food_02', 'food_03', 'food_04'];
         for (var bi = 0; bi < Math.min(4, unlockedIds.length); bi++) {
           var fid = unlockedIds[bi];
@@ -17782,7 +18315,7 @@
           var fImg0 = NS.Assets ? NS.Assets.getFoodImage(fid, 1) : null;
           if (fImg0) Art.drawImageContain(ctx, fImg0, SCROLL_INNER.x + 42, by + 44, 54, 54);
           Art.drawStrokedText(ctx, fCfg.name + ' · ' + fCfg.role, SCROLL_INNER.x + 80, by + 30, 'bold 17px sans-serif', '#FEF08A', null, 0, 'left');
-          Art.drawStrokedText(ctx, '基础秒伤 ≈ ' + baseDps + '/秒  |  ' + fCfg.skillDesc, SCROLL_INNER.x + 80, by + 60, 'bold 13px sans-serif', '#FDE68A', null, 0, 'left');
+          Art.drawStrokedText(ctx, '基础秒伤 ≈ ' + baseDps + '/秒  |  ' + fCfg.skillDesc, SCROLL_INNER.x + 80, by + 60, 'bold 17px sans-serif', '#FDE68A', null, 0, 'left');
         }
       } else {
         for (var li = 0; li < Math.min(4, lvHistory.length); li++) {
@@ -17791,16 +18324,16 @@
           Art.fillRoundRect(ctx, SCROLL_INNER.x, ly, SCROLL_INNER.w, 108, 16, '#2D180C', rec.win ? '#FBBF24' : '#94A3B8', 2.8);
           if (tagImg) Art.drawNineSlice(ctx, tagImg, SCROLL_INNER.x + 10, ly + 8, 126, 32, 10);
           else Art.fillRoundRect(ctx, SCROLL_INNER.x + 10, ly + 8, 126, 32, 8, '#92400E', '#FBBF24', 2);
-          Art.drawStrokedText(ctx, rec.title + (rec.win ? ' 胜' : ' 败'), SCROLL_INNER.x + 73, ly + 24, 'bold 14px sans-serif', '#FEF08A', TEXT_STROKE, 2.2);
-          Art.drawStrokedText(ctx, '总伤 ' + Art.formatCompactNum(rec.totalDmg) + ' · MVP:' + rec.mvpName, SCROLL_INNER.x + 144, ly + 24, 'bold 14px sans-serif', '#FFFBEB', null, 0, 'left');
+          Art.drawStrokedText(ctx, rec.title + (rec.win ? ' 胜' : ' 败'), SCROLL_INNER.x + 73, ly + 24, 'bold 18px sans-serif', '#FEF08A', TEXT_STROKE, 2.2);
+          Art.drawStrokedText(ctx, '总伤 ' + Art.formatCompactNum(rec.totalDmg) + ' · MVP:' + rec.mvpName, SCROLL_INNER.x + 144, ly + 24, 'bold 18px sans-serif', '#FFFBEB', null, 0, 'left');
 
           var bds = rec.breakdown || [];
           for (var bi2 = 0; bi2 < Math.min(3, bds.length); bi2++) {
             var bItem = bds[bi2];
             var ry2 = ly + 46 + bi2 * 19;
-            Art.drawStrokedText(ctx, bItem.shortName, SCROLL_INNER.x + 36, ry2 + 7, 'bold 13px sans-serif', '#FDE68A', null, 0);
+            Art.drawStrokedText(ctx, bItem.shortName, SCROLL_INNER.x + 36, ry2 + 7, 'bold 16px sans-serif', '#FDE68A', null, 0);
             drawFlameBar(SCROLL_INNER.x + 74, ry2, 268, 12, bItem.ratio || 0);
-            Art.drawStrokedText(ctx, Art.formatCompactNum(bItem.dmg), SCROLL_INNER.right - 14, ry2 + 7, 'bold 13px sans-serif', '#FEF08A', null, 0, 'right');
+            Art.drawStrokedText(ctx, Art.formatCompactNum(bItem.dmg), SCROLL_INNER.right - 14, ry2 + 7, 'bold 16px sans-serif', '#FEF08A', null, 0, 'right');
           }
         }
       }
@@ -17817,7 +18350,7 @@
         Art.drawStrokedText(ctx, it.name + ' (' + it.highestLv + '★)', SCROLL_INNER.x + 102, ry + 26, 'bold 16px sans-serif', '#FFFBEB', null, 0, 'left');
         drawFlameBar(SCROLL_INNER.x + 102, ry + 44, 210, 15, it.ratio || 0);
         Art.drawStrokedText(ctx, Art.formatCompactNum(it.dmg) + ' 伤', SCROLL_INNER.right - 14, ry + 28, 'bold 17px sans-serif', '#FEF08A', null, 0, 'right');
-        Art.drawStrokedText(ctx, '击退 ' + it.kills + ' | 最高 ' + Art.formatCompactNum(it.bestBattleDmg), SCROLL_INNER.right - 14, ry + 58, 'bold 12px sans-serif', '#FDE68A', null, 0, 'right');
+        Art.drawStrokedText(ctx, '击退 ' + it.kills + ' | 最高 ' + Art.formatCompactNum(it.bestBattleDmg), SCROLL_INNER.right - 14, ry + 58, 'bold 16px sans-serif', '#FDE68A', null, 0, 'right');
       }
     }
 
@@ -17885,13 +18418,13 @@
 
     // Resource + Hard Pity Gauge strictly inside SCROLL_INNER (x=156, w=438)
     Art.fillRoundRect(ctx, SCROLL_INNER.x, 182, SCROLL_INNER.w, 60, 14, '#2D180C', '#D97706', 2.8);
-    Art.drawStrokedText(ctx, '🪙 ' + (save.totalCoins || 0) + '   🧩 ' + (save.skinShards || 0) + '碎   🎫 ' + ((save.privilege && save.privilege.adFreeTickets) || 0) + '免广', 375, 198, 'bold 15px sans-serif', '#FEF08A', null, 0);
+    Art.drawStrokedText(ctx, '🪙 ' + (save.totalCoins || 0) + '   🧩 ' + (save.skinShards || 0) + '碎   🎫 ' + ((save.privilege && save.privilege.adFreeTickets) || 0) + '免广', 375, 198, 'bold 18px sans-serif', '#FEF08A', null, 0);
     Art.drawProgressBar25D(ctx, {
       x: SCROLL_INNER.x + 16, y: 212, w: SCROLL_INNER.w - 32, h: 22,
       ratio: Math.min(1, (gSt.pityCounter || 0) / Math.max(1, gSt.pityLimit || 5)),
       theme: 'star', time: t,
       label: '再扭 ' + gSt.untilPity + ' 次必出完整皮肤！（保底5次）',
-      font: 'bold 13px sans-serif', labelColor: '#FFFBEB', labelStroke: '#2A1205', labelStrokeW: 3
+      font: 'bold 18px sans-serif', labelColor: '#FFFBEB', labelStroke: '#2A1205', labelStrokeW: 3
     });
 
     // Main Gacha Machine Stage with warm golden radial spotlight & drifting starlight motes
@@ -17971,16 +18504,16 @@
           Art.fillRoundRect(ctx, rx, 590, 79, 144, 12, isG ? '#FEF3C7' : '#FFFDF7', isG ? '#F59E0B' : '#A855F7', isG ? 3 : 2);
           var cImg = isG ? capGold : capPurp;
           if (cImg) Art.drawImageContain(ctx, cImg, rx + 39, 632, 50, 50);
-          Art.drawWrappedText(ctx, it.title, rx + 39, 694, 70, 16, 'bold 11.5px sans-serif', isG ? '#B45309' : '#4A2C1D');
+          Art.drawWrappedText(ctx, it.title, rx + 39, 690, 74, 19, 'bold 16px sans-serif', isG ? '#B45309' : '#4A2C1D');
         }
       }
     } else {
       Art.drawStrokedText(ctx, '公开概率 · 皮肤获取闭环', 375, 598, 'bold 18px sans-serif', '#92400E', null, 0);
       if (capGold) Art.drawImageContain(ctx, capGold, SCROLL_INNER.x + 34, 640, 34, 34);
-      Art.drawStrokedText(ctx, '金胶囊 16%：完整未拥有皮肤（每5次必出！）', SCROLL_INNER.x + 58, 640, 'bold 14.5px sans-serif', '#B45309', null, 0, 'left');
+      Art.drawStrokedText(ctx, '金胶囊16%：未拥有完整皮(5次必出)', SCROLL_INNER.x + 56, 640, 'bold 19px sans-serif', '#B45309', null, 0, 'left');
       if (capPurp) Art.drawImageContain(ctx, capPurp, SCROLL_INNER.x + 34, 680, 34, 34);
-      Art.drawStrokedText(ctx, '紫胶囊 44%：碎片×3~6 | 25%：食材+币 | 15%：券', SCROLL_INNER.x + 58, 680, 'bold 14px sans-serif', '#6B21A8', null, 0, 'left');
-      Art.drawStrokedText(ctx, '重复皮肤自动转10碎片 · 集齐5~20碎可直兑', 375, 722, 'bold 13.5px sans-serif', '#4A2C1D', null, 0);
+      Art.drawStrokedText(ctx, '紫胶囊44%碎片 · 25%食材币 · 15%券', SCROLL_INNER.x + 56, 680, 'bold 19px sans-serif', '#6B21A8', null, 0, 'left');
+      Art.drawStrokedText(ctx, '重复皮转10碎 · 5~20碎直兑整皮', 375, 722, 'bold 18px sans-serif', '#4A2C1D', null, 0);
     }
 
     // 4 Action Buttons strictly inside SCROLL_INNER
@@ -18018,7 +18551,7 @@
     });
     this.addHit('btn_gacha_coin5', SCROLL_INNER.x + 226, 848, 212, 72);
 
-    Art.drawStrokedText(ctx, '每5次必出未拥有完整皮肤 · 重复自动转10碎片', 375, 942, 'bold 14px sans-serif', '#78350F', null, 0);
+    Art.drawStrokedText(ctx, '每5次必出未拥有皮 · 重复转10碎', 375, 942, 'bold 18px sans-serif', '#78350F', null, 0);
   };
 
   Renderer.prototype._renderAchieveModal = function (ctx, state) {
@@ -18037,10 +18570,10 @@
       var done = cur >= a.target;
       var claimed = Boolean(achState.claimed[a.id]);
       Art.fillRoundRect(ctx, SCROLL_INNER.x, y, SCROLL_INNER.w, 112, 16, claimed ? '#FDE68A' : '#FFF6E3', '#92400E', 3);
-      Art.drawRewardSlot(ctx, 166, y + 14, 72, 84, { iconGroup: 'ui', iconKey: 'icon_reward_title_badge', valueLabel: '+' + a.rewardCoins, valFont: 'bold 12px sans-serif', claimed: claimed });
+      Art.drawRewardSlot(ctx, 166, y + 14, 72, 84, { iconGroup: 'ui', iconKey: 'icon_reward_title_badge', valueLabel: '+' + a.rewardCoins, valFont: 'bold 16px sans-serif', claimed: claimed });
       Art.drawStrokedText(ctx, a.name + ' [' + a.title + ']', 248, y + 28, 'bold 16px sans-serif', '#4A2C1D', null, 0, 'left');
-      Art.drawStrokedText(ctx, a.desc, 248, y + 54, 'bold 13.5px sans-serif', '#78350F', null, 0, 'left');
-      Art.drawProgressBar25D(ctx, { x: 248, y: y + 72, w: 212, h: 20, ratio: Math.min(1, cur / Math.max(1, a.target)), theme: done ? 'exp' : 'star', time: this.time, label: Math.min(cur, a.target) + '/' + a.target, font: 'bold 12px sans-serif', labelColor: '#FFFBEB', labelStroke: '#2A1205', labelStrokeW: 3 });
+      Art.drawStrokedText(ctx, a.desc, 248, y + 54, 'bold 17px sans-serif', '#78350F', null, 0, 'left');
+      Art.drawProgressBar25D(ctx, { x: 248, y: y + 72, w: 212, h: 20, ratio: Math.min(1, cur / Math.max(1, a.target)), theme: done ? 'exp' : 'star', time: this.time, label: Math.min(cur, a.target) + '/' + a.target, font: 'bold 16px sans-serif', labelColor: '#FFFBEB', labelStroke: '#2A1205', labelStrokeW: 3 });
       Art.drawGuochaoButton(ctx, 470, y + 24, 116, 62, {
         theme: claimed ? 'azure' : (done ? 'jade' : 'wood_pill'),
         label: claimed ? '佩戴' : (done ? ('领' + a.rewardCoins) : '未达成'),
@@ -18163,31 +18696,33 @@
     this.addHit('modal_backdrop', 0, 0, W, H);
     var st = state.save.settings;
     var _mvp = getViewport(); ctx.fillStyle = 'rgba(16, 8, 4, 0.86)'; ctx.fillRect(_mvp.viewLeft, _mvp.viewTop, _mvp.viewW, _mvp.viewH);
-    this._drawScrollPanel(ctx, 48, 200, 654, 880, '#FFFBEB');
-    this._drawScrollHeader(ctx, '厨房设置', 240, 'bold 28px sans-serif');
+    this._drawScrollPanel(ctx, 48, 176, 654, 940, '#FFFBEB');
+    this._drawScrollHeader(ctx, '厨房设置', 210, 'bold 28px sans-serif');
+    var cleanOn = st.cleanVfx !== false;
     var items = [
-      { id: 'btn_set_music', label: '背景音乐: ' + (st.music ? '开启' : '关闭'), y: 320, active: st.music },
-      { id: 'btn_set_sfx', label: '战斗音效: ' + (st.sfx ? '开启' : '关闭'), y: 400, active: st.sfx },
-      { id: 'btn_set_vib', label: '震动反馈: ' + (st.vibration ? '开启' : '关闭'), y: 480, active: st.vibration },
-      { id: 'btn_set_qual', label: '画面品质: ' + (st.quality === 'high' ? '高' : (st.quality === 'medium' ? '中' : '低')), y: 560, active: true }
+      { id: 'btn_set_music', label: '背景音乐: ' + (st.music ? '开启' : '关闭'), y: 288, active: st.music },
+      { id: 'btn_set_sfx', label: '战斗音效: ' + (st.sfx ? '开启' : '关闭'), y: 360, active: st.sfx },
+      { id: 'btn_set_vib', label: '震动反馈: ' + (st.vibration ? '开启' : '关闭'), y: 432, active: st.vibration },
+      { id: 'btn_set_qual', label: '画面品质: ' + (st.quality === 'high' ? '高' : (st.quality === 'medium' ? '中' : '低')), y: 504, active: true },
+      { id: 'btn_set_clean_vfx', label: '特效模式: ' + (cleanOn ? '清爽(推荐)' : '华丽'), y: 576, active: cleanOn }
     ];
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
-      Art.drawGuochaoButton(ctx, 182, it.y, 386, 66, { theme: it.active ? 'jade' : 'wood_pill', label: it.label, font: 'bold 22px sans-serif', textColor: it.active ? '#FFFBEB' : '#4A2C1D', lightStyle: !it.active, pressed: this.isPressed(it.id) });
-      this.addHit(it.id, 182, it.y, 386, 66);
+      Art.drawGuochaoButton(ctx, 182, it.y, 386, 62, { theme: it.active ? 'jade' : 'wood_pill', label: it.label, font: 'bold 22px sans-serif', textColor: it.active ? '#FFFBEB' : '#4A2C1D', lightStyle: !it.active, pressed: this.isPressed(it.id) });
+      this.addHit(it.id, 182, it.y, 386, 62);
     }
 
-    Art.drawGuochaoButton(ctx, 182, 652, 186, 58, { theme: 'azure', label: '用户协议', font: 'bold 20px sans-serif' });
-    this.addHit('btn_set_terms', 182, 652, 186, 58);
-    Art.drawGuochaoButton(ctx, 382, 652, 186, 58, { theme: 'azure', label: '隐私政策', font: 'bold 20px sans-serif' });
-    this.addHit('btn_set_privacy', 382, 652, 186, 58);
+    Art.drawGuochaoButton(ctx, 182, 656, 186, 56, { theme: 'azure', label: '用户协议', font: 'bold 20px sans-serif' });
+    this.addHit('btn_set_terms', 182, 656, 186, 56);
+    Art.drawGuochaoButton(ctx, 382, 656, 186, 56, { theme: 'azure', label: '隐私政策', font: 'bold 20px sans-serif' });
+    this.addHit('btn_set_privacy', 382, 656, 186, 56);
 
-    Art.drawGuochaoButton(ctx, 215, 730, 320, 64, { theme: 'gold', label: '完成', font: 'bold 24px sans-serif' });
-    this.addHit('btn_set_close', 215, 730, 320, 64);
+    Art.drawGuochaoButton(ctx, 215, 728, 320, 62, { theme: 'gold', label: '完成', font: 'bold 24px sans-serif' });
+    this.addHit('btn_set_close', 215, 728, 320, 62);
 
-    Art.drawGuochaoButton(ctx, 200, 812, 350, 52, { theme: 'azure', label: state.save.miniProgramAdded ? '已收藏我的小程序' : '添加到我的小程序 (+50币)', font: 'bold 17px sans-serif' });
-    this.addHit('btn_add_my_miniprogram', 200, 812, 350, 52);
-    Art.drawStrokedText(ctx, '当前版本：' + (Config.APP_VERSION || 'v1.3.0'), 375, 888, 'bold 15px sans-serif', '#78350F', null, 0);
+    Art.drawGuochaoButton(ctx, 182, 806, 386, 54, { theme: 'azure', label: state.save.miniProgramAdded ? '已收藏我的小程序' : '添加到我的小程序 (+50币)', font: 'bold 20px sans-serif' });
+    this.addHit('btn_add_my_miniprogram', 182, 806, 386, 54);
+    Art.drawStrokedText(ctx, '当前版本：' + (Config.APP_VERSION || 'v1.7.0'), 375, 888, 'bold 20px sans-serif', '#78350F', null, 0);
   };
 
   Renderer.prototype._renderLegalModal = function (ctx, legalType) {
@@ -18264,9 +18799,9 @@
     }
     var tierInfo = Config.getSkinTierInfo ? Config.getSkinTierInfo(wSt.kind, wSt.id) : { badge: '🎩 多部件装扮', color: '#38BDF8' };
     Art.fillRoundRect(ctx, 166, 198, 178, 30, 10, 'rgba(30, 15, 8, 0.88)', tierInfo.color, 2);
-    Art.drawStrokedText(ctx, tierInfo.badge, 255, 213, 'bold 13px sans-serif', '#FFFBEB', null, 0);
+    Art.drawStrokedText(ctx, tierInfo.badge, 255, 213, 'bold 16px sans-serif', '#FFFBEB', null, 0);
     Art.fillRoundRect(ctx, 434, 198, 150, 30, 10, 'rgba(30, 15, 8, 0.88)', '#FACC15', 2);
-    Art.drawStrokedText(ctx, '↔ 拖动3D旋转', 509, 213, 'bold 13px sans-serif', '#FEF08A', null, 0);
+    Art.drawStrokedText(ctx, '↔ 拖动3D旋转', 509, 213, 'bold 16px sans-serif', '#FEF08A', null, 0);
     this.addHit('btn_wardrobe_preview', SCROLL_INNER.x, 188, SCROLL_INNER.w, 308);
 
     // 3D Viewer Controls: Zoom (1x/1.5x/2x), Anim (idle/attack), Lv (1~5)
@@ -18282,7 +18817,7 @@
       this.addHit('btn_mv_lv', SCROLL_INNER.x + 288, 504, 150, 44);
     } else {
       Art.fillRoundRect(ctx, SCROLL_INNER.x + 288, 504, 150, 44, 12, '#4A2C1D', '#D97706', 2);
-      Art.drawStrokedText(ctx, '赏金 ' + (info.gold || 10) + '币', SCROLL_INNER.x + 363, 526, 'bold 15px sans-serif', '#FEF08A', null, 0);
+      Art.drawStrokedText(ctx, '赏金 ' + (info.gold || 10) + '币', SCROLL_INNER.x + 363, 526, 'bold 18px sans-serif', '#FEF08A', null, 0);
     }
 
     // 5 Skin Cards strictly inside SCROLL_INNER (82*5 + 7*4 = 438)
@@ -18299,19 +18834,19 @@
       var isPicked = selSkin === th.id;
       Art.fillRoundRect(ctx, cx, cy, 82, 146, 14, isPicked ? '#FEF3C7' : '#FFF6E3', isPicked ? '#F97316' : '#92400E', isPicked ? 4 : 2.2);
       Art.fillRoundRect(ctx, cx + 6, cy + 8, 70, 24, 7, th.color || '#F59E0B', null, 0);
-      Art.drawStrokedText(ctx, th.name, cx + 41, cy + 20, 'bold 12px sans-serif', '#FFFFFF', null, 0);
+      Art.drawStrokedText(ctx, th.name, cx + 41, cy + 20, 'bold 16px sans-serif', '#FFFFFF', null, 0);
       var shortLines = (th.shortDesc || th.desc || '').split('\n');
       for (var sl = 0; sl < shortLines.length; sl++) {
-        Art.drawStrokedText(ctx, shortLines[sl], cx + 41, cy + 62 + sl * 20, 'bold 11.5px sans-serif', '#4A2C1D', null, 0);
+        Art.drawStrokedText(ctx, shortLines[sl], cx + 41, cy + 62 + sl * 20, 'bold 16px sans-serif', '#4A2C1D', null, 0);
       }
-      Art.drawStrokedText(ctx, unlocked ? (equipped ? '✅穿戴' : '已解锁') : (th.adCost + '广/' + th.shardCost + '碎'), cx + 41, cy + 126, 'bold 11px sans-serif', unlocked ? '#15803D' : '#B45309', null, 0);
+      Art.drawStrokedText(ctx, unlocked ? (equipped ? '✅穿戴' : '已解锁') : (th.adCost + '广/' + th.shardCost + '碎'), cx + 41, cy + 126, 'bold 16px sans-serif', unlocked ? '#15803D' : '#B45309', null, 0);
       this.addHit('btn_wardrobe_pick_skin', cx, cy, 82, 146, th.id);
     }
 
     Art.fillRoundRect(ctx, SCROLL_INNER.x, 716, SCROLL_INNER.w, 134, 18, '#FFF6E3', '#B45309', 3);
     Art.drawStrokedText(ctx, '【' + theme.name + '】专属效果与视听', 375, 744, 'bold 19px sans-serif', '#EA580C', null, 0);
-    Art.drawWrappedText(ctx, theme.desc + ' | ' + theme.fxDesc, 375, 784, SCROLL_INNER.w - 12, 22, 'bold 14.5px sans-serif', '#4A2C1D');
-    Art.drawStrokedText(ctx, '拥有皮肤碎片：🧩 ' + (save.skinShards || 0) + ' · 扭蛋可获整皮/碎片', 375, 828, 'bold 15px sans-serif', '#7C3AED', null, 0);
+    Art.drawWrappedText(ctx, theme.desc + ' | ' + theme.fxDesc, 375, 784, SCROLL_INNER.w - 12, 23, 'bold 18px sans-serif', '#4A2C1D');
+    Art.drawStrokedText(ctx, '皮肤碎片：🧩 ' + (save.skinShards || 0) + ' · 扭蛋可获整皮/碎', 375, 828, 'bold 18px sans-serif', '#7C3AED', null, 0);
 
     var curUnlocked = isEnemy
       ? (NS.Storage && NS.Storage.isEnemySkinUnlocked ? NS.Storage.isEnemySkinUnlocked(wSt.id, selSkin) : selSkin === 'default')
@@ -18398,9 +18933,9 @@
           }
         }
         Art.drawStrokedText(ctx, '= ' + syn.name, SCROLL_INNER.x + 178, sy + 26, 'bold 17px sans-serif', '#EA580C', null, 0, 'left');
-        Art.drawWrappedText(ctx, syn.desc, SCROLL_INNER.x + 178, sy + 52, 248, 17, 'bold 12.5px sans-serif', '#4A2C1D', 'left', true);
+        Art.drawWrappedText(ctx, syn.desc, SCROLL_INNER.x + 178, sy + 50, 250, 20, 'bold 16px sans-serif', '#4A2C1D', 'left', true);
         var stText = missingNames.length === 0 ? '✅ 已解锁' : ('🔒 缺' + missingNames[0]);
-        Art.drawStrokedText(ctx, stText, SCROLL_INNER.right - 10, sy + 24, 'bold 12px sans-serif', missingNames.length === 0 ? '#15803D' : '#92400E', null, 0, 'right');
+        Art.drawStrokedText(ctx, stText, SCROLL_INNER.right - 10, sy + 24, 'bold 16px sans-serif', missingNames.length === 0 ? '#15803D' : '#92400E', null, 0, 'right');
       }
     } else if (tab === 'roles') {
       var roles = Config.CULINARY_ROLES || [];
@@ -18411,8 +18946,8 @@
         var bImg = NS.Assets ? NS.Assets.getImage('ui', rl.badgeKey) : null;
         if (bImg) Art.drawImageContain(ctx, bImg, SCROLL_INNER.x + 42, ry + 56, 68, 68);
         Art.drawStrokedText(ctx, rl.name + ' · ' + rl.tag, SCROLL_INNER.x + 84, ry + 24, 'bold 19px sans-serif', rl.color || '#EA580C', null, 0, 'left');
-        Art.drawWrappedText(ctx, rl.rangeText + ' | 站位:' + rl.positionTip, SCROLL_INNER.x + 84, ry + 48, 344, 17, 'bold 13px sans-serif', '#78350F', 'left', true);
-        Art.drawWrappedText(ctx, '【' + rl.passiveName + '】' + rl.passiveDesc, SCROLL_INNER.x + 84, ry + 78, 344, 17, 'bold 13px sans-serif', '#0369A1', 'left', true);
+        Art.drawWrappedText(ctx, rl.rangeText + ' | 站位:' + rl.positionTip, SCROLL_INNER.x + 84, ry + 48, 344, 20, 'bold 16px sans-serif', '#78350F', 'left', true);
+        Art.drawWrappedText(ctx, '【' + rl.passiveName + '】' + rl.passiveDesc, SCROLL_INNER.x + 84, ry + 78, 344, 20, 'bold 16px sans-serif', '#0369A1', 'left', true);
         for (var mi = 0; mi < rl.members.length && mi < 8; mi++) {
           var mfId = rl.members[mi];
           var mfx = SCROLL_INNER.x + 28 + mi * 54;
@@ -18427,7 +18962,7 @@
         var ly = 244 + li * 116;
         Art.fillRoundRect(ctx, SCROLL_INNER.x, ly, SCROLL_INNER.w, 108, 14, '#FFF6E3', lu.color || '#D97706', 2.8);
         Art.drawStrokedText(ctx, lu.name + ' [' + lu.tag + ']', SCROLL_INNER.x + 14, ly + 22, 'bold 16px sans-serif', lu.color || '#EA580C', null, 0, 'left');
-        Art.drawWrappedText(ctx, lu.desc, SCROLL_INNER.x + 14, ly + 44, SCROLL_INNER.w - 28, 16, 'bold 12.5px sans-serif', '#4A2C1D', 'left', true);
+        Art.drawWrappedText(ctx, lu.desc, SCROLL_INNER.x + 14, ly + 42, SCROLL_INNER.w - 28, 19, 'bold 16px sans-serif', '#4A2C1D', 'left', true);
         for (var lfi = 0; lfi < lu.foods.length; lfi++) {
           var lfid = lu.foods[lfi];
           Art.drawFoodUnit(ctx, lfid, SCROLL_INNER.x + 36 + lfi * 62, ly + 84, 0.36, 1, this.time, false, false);
@@ -18439,8 +18974,8 @@
         var tp = tips[tpi];
         var tpy = 740 + tpi * 76;
         Art.fillRoundRect(ctx, SCROLL_INNER.x, tpy, SCROLL_INNER.w, 68, 12, '#FEF3C7', '#D97706', 2.2);
-        Art.drawStrokedText(ctx, tp.icon + ' ' + tp.title, SCROLL_INNER.x + 12, tpy + 16, 'bold 14.5px sans-serif', '#78350F', null, 0, 'left');
-        Art.drawWrappedText(ctx, tp.desc, SCROLL_INNER.x + 12, tpy + 34, SCROLL_INNER.w - 24, 15, 'bold 12px sans-serif', '#4A2C1D', 'left', true);
+        Art.drawStrokedText(ctx, tp.icon + ' ' + tp.title, SCROLL_INNER.x + 12, tpy + 16, 'bold 18px sans-serif', '#78350F', null, 0, 'left');
+        Art.drawWrappedText(ctx, tp.desc, SCROLL_INNER.x + 12, tpy + 35, SCROLL_INNER.w - 24, 19, 'bold 16px sans-serif', '#4A2C1D', 'left', true);
       }
     }
     Art.drawGuochaoButton(ctx, 205, 1064, 340, 52, { theme: 'azure', label: '🎓 重温小白教程', font: 'bold 19px sans-serif' });
@@ -19072,39 +19607,65 @@
           Platform.vibrateShort('light');
           if (NS.Analytics) NS.Analytics.track('merge_milestone', { foodId: d.foodId, toLevel: d.level });
         },
-        shoot: function (fid) { Audio.playShoot(fid); },
-        crit: function () { Audio.playCrit(); },
-        coin: function () { if (Audio.playCoin) Audio.playCoin(); },
+        shoot: function (fid, meta) { Audio.playShoot(fid, meta); },
+        crit: function (meta) { Audio.playCrit(meta); },
+        coin: function (meta) { if (Audio.playCoin) Audio.playCoin(meta); },
         freeze: function () { Audio.playFreeze(); },
-        enemyWalk: function (kind) { if (Audio.playEnemyWalk) Audio.playEnemyWalk(kind); },
+        enemyWalk: function (kind, meta) { if (Audio.playEnemyWalk) Audio.playEnemyWalk(kind, meta); },
         enemyAttack: function (kind) {
           if (Audio.playEnemyAttack) Audio.playEnemyAttack(kind);
-          if (kind === 'boss_roar') Platform.vibrateShort('heavy');
+          if (kind === 'boss_roar') {
+            if (Audio.duckBgm) Audio.duckBgm(0.9, 6);
+            Platform.vibrateShort('heavy');
+          }
         },
-        hitKind: function (kind) { if (Audio.playHitKind) Audio.playHitKind(kind); },
+        hitKind: function (kind, meta) { if (Audio.playHitKind) Audio.playHitKind(kind, meta); },
+        killPop: function (meta) {
+          if (Audio.playKillPop) Audio.playKillPop(Boolean(meta && meta.isEliteOrBoss), meta);
+          if (meta && meta.isBoss && Audio.duckBgm) Audio.duckBgm(0.8, 6);
+        },
         enemyFlee: function () { if (Audio.playEnemyFlee) Audio.playEnemyFlee(); },
-        spatula: function () { Audio.playSpatula(); Platform.vibrateShort('heavy'); },
+        spatula: function () {
+          if (Audio.duckBgm) Audio.duckBgm(0.65, 6);
+          Audio.playSpatula();
+          Platform.vibrateShort('heavy');
+        },
         wokHei: function () {
+          if (Audio.duckBgm) Audio.duckBgm(0.55, 6);
           Audio.playWokHei();
           Audio.setBgmMode('wokhei');
           Platform.vibrateShort('heavy');
           if (NS.Analytics) NS.Analytics.track('wokhei_trigger', { levelId: levelId });
         },
-        lv5Merge: function () { Audio.playLv5Celebration(); Platform.vibrateShort('heavy'); },
+        lv5Merge: function () {
+          if (Audio.duckBgm) Audio.duckBgm(0.85, 6);
+          Audio.playLv5Celebration();
+          Platform.vibrateShort('heavy');
+        },
         steal: function () { Audio.playSteal(); },
         recover: function () { Audio.playRecover(); },
         bossWarn: function () {
+          if (Audio.duckBgm) Audio.duckBgm(1.0, 6);
           Audio.playBossAlarm();
           Audio.setBgmMode('boss', self.engine ? self.engine.chapter : 1);
           Platform.vibrateShort('heavy');
           if (NS.Analytics) NS.Analytics.track('boss_warn', { levelId: levelId });
         },
         bossActive: function () { Audio.setBgmMode('boss', self.engine ? self.engine.chapter : 1); },
-        propBreak: function () { if (Audio.playPropBreak) Audio.playPropBreak(); Platform.vibrateShort('medium'); },
+        propBreak: function (meta) { if (Audio.playPropBreak) Audio.playPropBreak(meta); Platform.vibrateShort('medium'); },
+        propAllClear: function () {
+          if (Audio.duckBgm) Audio.duckBgm(0.8, 6);
+          if (Audio.playVictoryFanfare) Audio.playVictoryFanfare();
+          else if (Audio.playPraiseFanfare) Audio.playPraiseFanfare();
+          Platform.vibrateShort('heavy');
+        },
         debrisShatter: function () { if (Audio.playDebrisShatter) Audio.playDebrisShatter(); },
         slowmoKo: function () { if (Audio.playSlowmoKo) Audio.playSlowmoKo(); Platform.vibrateShort('heavy'); },
         enemySkinSfx: function (skinId) { if (Audio.playEnemySkinSfx) Audio.playEnemySkinSfx(skinId); },
-        synergyBoom: function () { if (Audio.playSynergyBoom) Audio.playSynergyBoom(); },
+        synergyBoom: function () {
+          if (Audio.duckBgm) Audio.duckBgm(0.45, 6);
+          if (Audio.playSynergyBoom) Audio.playSynergyBoom();
+        },
         comboTier: function () { if (Audio.playComboTier) Audio.playComboTier(); },
         oilSplash: function () { if (Audio.playOilSplash) Audio.playOilSplash(); },
         portalWarp: function () { if (Audio.playPortalWarp) Audio.playPortalWarp(); },
@@ -19134,6 +19695,8 @@
           if (Storage.setTutorialV14State) Storage.setTutorialV14State({ skipped: true });
         },
         win: function (sum) {
+          if (Audio.duckBgm) Audio.duckBgm(0.75, 6);
+          if (Audio.setAdaptiveIntensity) Audio.setAdaptiveIntensity(0);
           self.resultStampTimer = 0;
           var preSave = Storage.get();
           var prevCoins = (preSave && preSave.totalCoins) || 0;
@@ -19282,6 +19845,7 @@
         this.gachaAnim.phase = 'reveal';
         this.gachaAnim.timer = 0;
         if (this.gachaAnim.hasJackpot) {
+          if (Audio.duckBgm) Audio.duckBgm(0.75, 6);
           if (Audio.playGachaJackpot) Audio.playGachaJackpot();
           Platform.vibrateShort('heavy');
           this.spawnShopBurst('vfx_chest_open_glow', 375, 420, 210);
@@ -19312,6 +19876,17 @@
       this.engine.update(dt * this.speed);
       if (prevWok > 0 && this.engine.wokHeiTimer <= 0 && this.engine.phase === 'PLAYING') {
         Audio.setBgmMode(this.engine.mode === 'endless' ? 'endless' : (this.engine.levelCfg.hasBoss ? 'boss' : 'battle'), this.engine.chapter);
+      }
+      if (Audio.setAdaptiveIntensity && this.engine.phase === 'PLAYING') {
+        this._adaptiveTimer = (this._adaptiveTimer || 0) - dt;
+        if (this._adaptiveTimer <= 0) {
+          this._adaptiveTimer = 0.25;
+          var trk = this.engine.getWaveTrackState ? this.engine.getWaveTrackState() : {};
+          var bossNow = this.engine.getBossEnemy ? this.engine.getBossEnemy() : null;
+          var isFinalWave = trk.totalWaves && (this.engine.waveIndex + 1 >= trk.totalWaves);
+          var intensity = (this.engine.wokHeiTimer > 0 || (bossNow && bossNow.enraged) || (trk.isDanger && isFinalWave)) ? 1.0 : (trk.isDanger || bossNow || isFinalWave ? 0.6 : 0);
+          Audio.setAdaptiveIntensity(intensity);
+        }
       }
       var curQual = (Storage.get().settings && Storage.get().settings.quality) || 'high';
       if (curQual !== 'low' && this.engine.phase === 'PLAYING' && (this.engine.chapter === 2 || this.engine.chapter === 5 || this.engine.chapter === 8 || this.engine.wokHeiTimer > 0)) {
@@ -20216,10 +20791,21 @@
           }
         });
         break;
+      case 'btn_toggle_mute':
+        if (Audio.toggleMute) {
+          var mutedNow = Audio.toggleMute();
+          this.showToast(mutedNow ? '🔇 已全部静音' : '🔊 已恢复声音', mutedNow ? '#F87171' : '#4ADE80', 1.6);
+        }
+        break;
       case 'btn_settings': this.settingsOpen = true; break;
       case 'btn_set_music': save.settings.music = !save.settings.music; Storage.save(); break;
       case 'btn_set_sfx': save.settings.sfx = !save.settings.sfx; Storage.save(); break;
       case 'btn_set_vib': save.settings.vibration = !save.settings.vibration; Storage.save(); break;
+      case 'btn_set_clean_vfx':
+        save.settings.cleanVfx = !(save.settings.cleanVfx !== false);
+        Storage.save();
+        this.showToast(save.settings.cleanVfx ? '✨ 已开启清爽特效模式（推荐）' : '🎆 已切换华丽特效模式', '#38BDF8', 1.8);
+        break;
       case 'btn_set_qual':
         var order = ['high', 'medium', 'low'];
         save.settings.quality = order[(order.indexOf(save.settings.quality) + 1) % order.length];
@@ -20249,7 +20835,7 @@
       case 'btn_pause_resume': this.pauseOpen = false; break;
       case 'btn_pause_retry': this.startLevel(this.engine.levelId, this.engine.mode); break;
       case 'btn_pause_settings': this.settingsOpen = true; break;
-      case 'btn_pause_home': this.pauseOpen = false; this.resultSeq = null; this.screen = 'HOME'; Audio.setBgmMode('home', this.selectedChapter); break;
+      case 'btn_pause_home': this.pauseOpen = false; this.resultSeq = null; this.screen = 'HOME'; if (Audio.setAdaptiveIntensity) Audio.setAdaptiveIntensity(0); Audio.setBgmMode('home', this.selectedChapter); break;
       case 'btn_speed':
         if (save.speed2xUnlocked) this.speed = this.speed === 1 ? 2 : 1;
         else {
