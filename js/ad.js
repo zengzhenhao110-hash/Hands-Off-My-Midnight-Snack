@@ -13,11 +13,13 @@
 
   var _sessionCounts = {};
   var _cooldownUntil = {};
+  var _lastSlotShowAt = {};
   var _mockAd = null;
   var _adInstanceCache = {};
+  var SHOW_THROTTLE_MS = 500;
   var MAX_DAILY_FALLBACK = 2;
   var DAILY_SLOTS = { AD_06: true, AD_07: true, AD_08: true, AD_10: true, AD_11: true };
-  var SESSION_ONCE_SLOTS = { AD_01: true, AD_02: true, AD_04: true, AD_05: true, AD_09: true };
+  var SESSION_ONCE_SLOTS = { AD_01: true, AD_02: true, AD_03: true, AD_04: true, AD_05: true, AD_09: true };
   var STATES = {
     READY: 'READY',
     PLAYING: 'PLAYING',
@@ -29,6 +31,7 @@
   function resetSession() {
     _sessionCounts = {};
     _cooldownUntil = {};
+    _lastSlotShowAt = {};
     _mockAd = null;
   }
 
@@ -185,10 +188,18 @@
     var onCancel = callbacks.onCancel || function () {};
     var onFallback = callbacks.onFallback || function () {};
 
+    if (_mockAd && _mockAd.active) {
+      return false;
+    }
+    var nowMs = Date.now();
+    if (_lastSlotShowAt[slotId] && (nowMs - _lastSlotShowAt[slotId]) < SHOW_THROTTLE_MS) {
+      return false;
+    }
     if (!canWatch(slotId)) {
       onCancel('已达次数上限');
       return false;
     }
+    _lastSlotShowAt[slotId] = nowMs;
 
     if (NS.Analytics) {
       NS.Analytics.track('ad_click', { slotId: slotId });
@@ -323,16 +334,20 @@
     if (!_mockAd || !_mockAd.active) return;
     _mockAd.remaining -= dt;
     if (_mockAd.remaining <= 0) {
+      var doneSlot = _mockAd.slotId;
       var cb = _mockAd.onReward;
       _mockAd = null;
+      if (doneSlot) _lastSlotShowAt[doneSlot] = 0;
       if (cb) cb({ mock: true });
     }
   }
 
   function cancelMockAd() {
     if (!_mockAd) return;
+    var cancelSlot = _mockAd.slotId;
     var cb = _mockAd.onCancel;
     _mockAd = null;
+    if (cancelSlot) _lastSlotShowAt[cancelSlot] = 0;
     if (cb) cb();
   }
 

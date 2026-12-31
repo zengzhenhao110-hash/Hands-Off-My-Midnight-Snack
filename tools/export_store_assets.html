@@ -75,7 +75,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function () {
   'use strict';
 
-  var APP_VERSION = 'v1.12.0';
+  var APP_VERSION = 'v1.12.1';
 
   var CANVAS = {
     WIDTH: 750,
@@ -141,7 +141,7 @@
     AD_LIMITS: {
       AD_01: 1,
       AD_02: 1,
-      AD_03: 2,
+      AD_03: 1,
       AD_04: 1,
       AD_05: 1,
       AD_06: 1,
@@ -2337,14 +2337,20 @@
 
   var SUMMON_ECONOMY = {
     FIRST_COST: 50,
-    STEP: 20,
-    MAX_COST: 280,
-    LV1_CURVE: [50, 70, 90, 110, 130, 155, 180, 205, 230, 255, 280],
-    CURVE: [50, 70, 90, 110, 130, 155, 180, 205, 230, 255, 280]
+    STEP: 15,
+    MAX_COST: 160,
+    ENDLESS_MAX_COST: 180,
+    LV1_CURVE: [50, 70, 85, 100, 115, 130, 145, 160],
+    CURVE: [50, 65, 80, 100, 115, 130, 145, 160],
+    ENDLESS_CURVE: [50, 65, 80, 100, 120, 140, 160, 180]
   };
 
-  function getSummonCostByCount(summonCount, levelId) {
+  function getSummonCostByCount(summonCount, levelId, mode) {
     var k = Math.max(0, summonCount || 0);
+    if (mode === 'endless') {
+      var eTable = SUMMON_ECONOMY.ENDLESS_CURVE;
+      return k < eTable.length ? eTable[k] : SUMMON_ECONOMY.ENDLESS_MAX_COST;
+    }
     var table = (!levelId || levelId <= 1) ? SUMMON_ECONOMY.LV1_CURVE : SUMMON_ECONOMY.CURVE;
     if (k < table.length) return table[k];
     return SUMMON_ECONOMY.MAX_COST;
@@ -2405,16 +2411,16 @@
   ];
 
   var CHAPTER1_LEVELS = [
-    { id: 1, name: '第1关 冰箱初夜', hint: '守住5份夜宵=★★★，全丢光判负可复活', openSlots: 8, hpScale: 1.08, startGold: 60, tutorialMode: 'summon', roguelikeThreshold: 999, presetBoard: [{ slotIdx: 0, id: 'food_01', level: 1 }, { slotIdx: 3, id: 'food_02', level: 1 }], winText: '冰箱安全，夜宵完好！', failAdvice: '首召只需50金币！记得多召唤并合出2级美食哦', waves: [{ delay: 1.3, spawns: [{ type: 'rat', count: 5, interval: 1.05 }] }, { delay: 1.9, spawns: [{ type: 'rat', count: 6, interval: 0.72 }, { type: 'ant', count: 5, interval: 0.50 }] }, { delay: 2.0, spawns: [{ type: 'elite_rat', count: 2, interval: 1.35, cols: [0] }, { type: 'rat', count: 12, interval: 0.42 }, { type: 'ant', count: 8, interval: 0.42 }] }] },
-    { id: 2, name: '第2关 合成之夜', hint: '合出2级火力翻倍，通关永久解锁2倍速', openSlots: 8, hpScale: 1.22, startGold: 60, tutorialMode: 'merge', roguelikeThreshold: 999, presetBoard: [{ slotIdx: 0, id: 'food_02', level: 1 }, { slotIdx: 1, id: 'food_02', level: 1 }], winText: '合成变大，火力全开！', failAdvice: '看到金圈提示时，点“一键合成”或拖拽合并！', waves: [{ delay: 1.2, spawns: [{ type: 'rat', count: 5, interval: 0.85 }] }, { delay: 1.9, spawns: [{ type: 'rat', count: 5, interval: 0.74 }, { type: 'ant', count: 6, interval: 0.46 }] }, { delay: 2.0, spawns: [{ type: 'ant', count: 8, interval: 0.44 }, { type: 'rat', count: 6, interval: 0.65 }] }, { delay: 2.1, spawns: [{ type: 'elite_rat', count: 2, interval: 1.25, cols: [0] }, { type: 'rat', count: 7, interval: 0.56 }] }, { delay: 2.2, spawns: [{ type: 'elite_rat', count: 3, interval: 1.15 }, { type: 'rat', count: 8, interval: 0.50 }] }] },
-    { id: 3, name: '第3关 流派之夜', hint: '第2/4波后三选一强化，注意合成守住夜宵', openSlots: 8, hpScale: 1.48, startGold: 90, tutorialMode: 'roguelike', roguelikeThreshold: 999, winText: '流派成型，夜宵稳稳守住！', failAdvice: '第3关起敌人变猛，多召唤合成并用锅铲救场！', waves: [{ delay: 1.2, spawns: [{ type: 'rat', count: 5, interval: 0.72 }] }, { delay: 1.9, spawns: [{ type: 'ant', count: 8, interval: 0.44 }, { type: 'rat', count: 4, interval: 0.68 }] }, { delay: 2.0, spawns: [{ type: 'rat', count: 7, interval: 0.54 }, { type: 'ant', count: 7, interval: 0.42 }] }, { delay: 2.1, spawns: [{ type: 'elite_rat', count: 2, interval: 1.10 }, { type: 'rat', count: 7, interval: 0.52 }] }, { delay: 2.2, spawns: [{ type: 'elite_rat', count: 3, interval: 1.05 }, { type: 'ant', count: 9, interval: 0.42 }] }] },
-    { id: 4, name: '第4关 蚂蚁排队', hint: '蚂蚁数量翻倍，快攻清群', openSlots: 8, hpScale: 1.70, startGold: 90, roguelikeThreshold: 25, winText: '蚂蚁大军全数退散！', failAdvice: '蚂蚁跑得快，优先合成薯条射手清理！', waves: [{ delay: 1.2, spawns: [{ type: 'ant', count: 7, interval: 0.44 }] }, { delay: 1.9, spawns: [{ type: 'ant', count: 8, interval: 0.42 }, { type: 'rat', count: 4, interval: 0.72 }] }, { delay: 2.0, spawns: [{ type: 'ant', count: 10, interval: 0.42 }] }, { delay: 2.1, spawns: [{ type: 'rat', count: 6, interval: 0.60 }, { type: 'ant', count: 7, interval: 0.42 }] }, { delay: 2.3, spawns: [{ type: 'elite_rat', count: 2, interval: 0.95 }, { type: 'ant', count: 10, interval: 0.42 }] }] },
-    { id: 5, name: '第5关 奶酪争夺', hint: '精英老鼠带护盾，集中合成', openSlots: 8, hpScale: 1.95, startGold: 90, roguelikeThreshold: 25, winText: '护盾碎了一地，奶酪保住了！', failAdvice: '精英奶酪鼠护盾较厚，多合成高星汉堡队长！', waves: [{ delay: 1.2, spawns: [{ type: 'rat', count: 5, interval: 0.70 }] }, { delay: 1.9, spawns: [{ type: 'elite_rat', count: 1, interval: 0.9 }, { type: 'rat', count: 5, interval: 0.66 }] }, { delay: 2.0, spawns: [{ type: 'ant', count: 8, interval: 0.42 }, { type: 'rat', count: 5, interval: 0.66 }] }, { delay: 2.1, spawns: [{ type: 'elite_rat', count: 2, interval: 1.55 }, { type: 'rat', count: 6, interval: 0.62 }] }, { delay: 2.3, spawns: [{ type: 'elite_rat', count: 3, interval: 1.35 }, { type: 'ant', count: 8, interval: 0.42 }] }] },
-    { id: 6, name: '第6关 鸡蛋托防线', hint: '双列集中进攻，注意补位', openSlots: 8, hpScale: 2.45, startGold: 90, roguelikeThreshold: 25, winText: '鸡蛋托完好无损！', failAdvice: '利用手动拖拽把主力移到敌军密集的列！', waves: [{ delay: 1.2, spawns: [{ type: 'rat', count: 6, interval: 0.56, cols: [0, 1] }] }, { delay: 1.8, spawns: [{ type: 'ant', count: 10, interval: 0.42, cols: [2, 3] }, { type: 'fly', count: 4, interval: 0.52 }] }, { delay: 1.9, spawns: [{ type: 'rat', count: 6, interval: 0.54, cols: [0, 3] }, { type: 'cockroach', count: 2, interval: 1.15, cols: [1, 2] }, { type: 'fly', count: 5, interval: 0.52 }] }, { delay: 2.0, spawns: [{ type: 'elite_rat', count: 3, interval: 1.00, cols: [0, 3] }, { type: 'fly', count: 8, interval: 0.42 }, { type: 'ant', count: 12, interval: 0.42 }] }, { delay: 2.1, spawns: [{ type: 'elite_rat', count: 4, interval: 0.85, cols: [1, 2] }, { type: 'fly', count: 8, interval: 0.42 }, { type: 'ant', count: 12, interval: 0.42 }] }] },
-    { id: 7, name: '第7关 牛奶盒掩体', hint: '护盾蟑螂首次登场，注意破盾', openSlots: 8, hpScale: 2.58, startGold: 90, roguelikeThreshold: 25, winText: '牛奶盒防线稳如泰山！', failAdvice: '蟑螂兄弟护盾厚，凑齐“肥宅快乐餐”羁绊加攻速！', waves: [{ delay: 1.2, spawns: [{ type: 'rat', count: 6, interval: 0.64 }] }, { delay: 1.9, spawns: [{ type: 'cockroach', count: 2, interval: 1.35 }, { type: 'rat', count: 4, interval: 0.66 }] }, { delay: 2.0, spawns: [{ type: 'ant', count: 9, interval: 0.42 }, { type: 'cockroach', count: 2, interval: 1.35 }] }, { delay: 2.1, spawns: [{ type: 'cockroach', count: 3, interval: 1.15 }, { type: 'rat', count: 6, interval: 0.56 }] }, { delay: 2.3, spawns: [{ type: 'cockroach', count: 3, interval: 1.05 }, { type: 'elite_rat', count: 2, interval: 1.20 }] }] },
-    { id: 8, name: '第8关 冷藏室夜战', hint: '苍蝇侦察兵飞跃包子，靠薯条对空', openSlots: 8, hpScale: 2.80, startGold: 90, roguelikeThreshold: 25, winText: '空中威胁全部清零！', failAdvice: '苍蝇会越过前排包子，保留高星薯条射手优先对空！', waves: [{ delay: 1.2, spawns: [{ type: 'fly', count: 4, interval: 0.66 }, { type: 'rat', count: 4, interval: 0.66 }] }, { delay: 1.9, spawns: [{ type: 'fly', count: 6, interval: 0.56 }, { type: 'ant', count: 6, interval: 0.42 }] }, { delay: 2.0, spawns: [{ type: 'cockroach', count: 2, interval: 1.20 }, { type: 'fly', count: 5, interval: 0.56 }] }, { delay: 2.1, spawns: [{ type: 'fly', count: 7, interval: 0.48 }, { type: 'rat', count: 6, interval: 0.56 }] }, { delay: 2.3, spawns: [{ type: 'elite_rat', count: 2, interval: 1.12 }, { type: 'fly', count: 7, interval: 0.46 }] }] },
-    { id: 9, name: '第9关 冰箱门前', hint: '全军混合波次，首领即将抵达', openSlots: 8, hpScale: 3.12, startGold: 90, roguelikeThreshold: 25, winText: '门前清场完毕，迎战大老鼠！', failAdvice: '合理使用“大厨锅铲”拍晕敌群，留足高星单位！', waves: [{ delay: 1.2, spawns: [{ type: 'rat', count: 6, interval: 0.60 }, { type: 'fly', count: 4, interval: 0.66 }] }, { delay: 1.9, spawns: [{ type: 'cockroach', count: 3, interval: 1.05 }, { type: 'ant', count: 8, interval: 0.42 }] }, { delay: 2.0, spawns: [{ type: 'elite_rat', count: 2, interval: 1.12 }, { type: 'fly', count: 6, interval: 0.48 }] }, { delay: 2.1, spawns: [{ type: 'cockroach', count: 3, interval: 0.96 }, { type: 'rat', count: 8, interval: 0.48 }] }, { delay: 2.3, spawns: [{ type: 'elite_rat', count: 3, interval: 1.05 }, { type: 'fly', count: 6, interval: 0.45 }] }] },
-    { id: 10, name: '第10关 偷吃大老鼠', hint: '首领战：击退偷吃大老鼠守住冰箱', openSlots: 8, hpScale: 3.50, startGold: 90, hasBoss: true, roguelikeThreshold: 25, winText: '第一章制霸！解锁辣椒/冰淇淋/披萨/寿司！', failAdvice: '首领蓄力冲刺时快用“大厨锅铲”打断！', waves: [{ delay: 1.3, spawns: [{ type: 'rat', count: 4, interval: 1.05 }, { type: 'ant', count: 2, interval: 1.10 }] }, { delay: 2.0, spawns: [{ type: 'cockroach', count: 2, interval: 1.35 }, { type: 'fly', count: 4, interval: 0.72 }] }, { delay: 2.1, spawns: [{ type: 'elite_rat', count: 2, interval: 1.25 }, { type: 'rat', count: 5, interval: 0.68 }] }, { delay: 2.2, spawns: [{ type: 'cockroach', count: 3, interval: 1.10 }, { type: 'fly', count: 5, interval: 0.56 }] }, { delay: 2.4, isBossWave: true, spawns: [{ type: 'boss_rat', count: 1, cols: [1] }, { type: 'rat', count: 6, interval: 0.80 }] }] }
+    { id: 1, name: '第1关 冰箱初夜', hint: '守住5份夜宵=★★★，全丢光判负可复活', openSlots: 8, hpScale: 1.56, startGold: 60, tutorialMode: 'summon', roguelikeThreshold: 999, presetBoard: [{ slotIdx: 0, id: 'food_01', level: 1 }, { slotIdx: 3, id: 'food_02', level: 1 }], winText: '冰箱安全，夜宵完好！', failAdvice: '首召只需50金币！记得多召唤并合出2级美食哦', waves: [{ delay: 1.2, spawns: [{ type: 'rat', count: 5, interval: 0.88 }] }, { delay: 1.7, spawns: [{ type: 'rat', count: 7, interval: 0.62 }, { type: 'ant', count: 6, interval: 0.42 }] }, { delay: 1.8, spawns: [{ type: 'elite_rat', count: 3, interval: 0.95, cols: [0] }, { type: 'rat', count: 16, interval: 0.34 }, { type: 'ant', count: 13, interval: 0.32 }] }] },
+    { id: 2, name: '第2关 合成之夜', hint: '合出2级火力翻倍，通关永久解锁2倍速', openSlots: 8, hpScale: 1.72, startGold: 60, tutorialMode: 'merge', roguelikeThreshold: 999, presetBoard: [{ slotIdx: 0, id: 'food_02', level: 1 }, { slotIdx: 1, id: 'food_02', level: 1 }], winText: '合成变大，火力全开！', failAdvice: '看到金圈提示时，点“一键合成”或拖拽合并！', waves: [{ delay: 1.1, spawns: [{ type: 'rat', count: 5, interval: 0.72 }] }, { delay: 1.6, spawns: [{ type: 'rat', count: 6, interval: 0.60 }, { type: 'ant', count: 7, interval: 0.38 }] }, { delay: 1.7, spawns: [{ type: 'cockroach', count: 2, interval: 1.05 }, { type: 'ant', count: 9, interval: 0.38 }, { type: 'rat', count: 6, interval: 0.52 }] }, { delay: 1.8, spawns: [{ type: 'elite_rat', count: 3, interval: 1.00, cols: [0] }, { type: 'rat', count: 8, interval: 0.48 }] }, { delay: 1.9, spawns: [{ type: 'elite_rat', count: 3, interval: 0.95 }, { type: 'cockroach', count: 2, interval: 1.00 }, { type: 'rat', count: 9, interval: 0.42 }] }] },
+    { id: 3, name: '第3关 流派之夜', hint: '第2/4波后三选一强化，注意合成守住夜宵', openSlots: 8, hpScale: 1.92, startGold: 120, tutorialMode: 'roguelike', roguelikeThreshold: 999, winText: '流派成型，夜宵稳稳守住！', failAdvice: '第3关起敌人带甲变猛，合出2级以上破甲并用锅铲救场！', waves: [{ delay: 1.1, spawns: [{ type: 'rat', count: 5, interval: 0.64 }] }, { delay: 1.6, spawns: [{ type: 'ant', count: 9, interval: 0.38 }, { type: 'rat', count: 5, interval: 0.58 }] }, { delay: 1.7, spawns: [{ type: 'cockroach', count: 2, interval: 1.05 }, { type: 'rat', count: 7, interval: 0.48 }, { type: 'ant', count: 7, interval: 0.38 }] }, { delay: 1.8, spawns: [{ type: 'elite_rat', count: 2, interval: 0.95 }, { type: 'rat', count: 8, interval: 0.45 }] }, { delay: 1.9, spawns: [{ type: 'elite_rat', count: 3, interval: 0.90 }, { type: 'cockroach', count: 2, interval: 1.00 }, { type: 'ant', count: 10, interval: 0.36 }] }] },
+    { id: 4, name: '第4关 蚂蚁排队', hint: '蚂蚁数量翻倍，快攻清群', openSlots: 8, hpScale: 2.15, startGold: 120, roguelikeThreshold: 25, winText: '蚂蚁大军全数退散！', failAdvice: '蚂蚁跑得快，优先合成高星薯条射手清理！', waves: [{ delay: 1.1, spawns: [{ type: 'ant', count: 9, interval: 0.36 }] }, { delay: 1.6, spawns: [{ type: 'ant', count: 10, interval: 0.35 }, { type: 'cockroach', count: 2, interval: 1.05 }] }, { delay: 1.7, spawns: [{ type: 'cockroach', count: 3, interval: 0.95 }, { type: 'ant', count: 12, interval: 0.35 }] }, { delay: 1.8, spawns: [{ type: 'elite_rat', count: 3, interval: 0.92 }, { type: 'rat', count: 6, interval: 0.50 }, { type: 'ant', count: 10, interval: 0.35 }] }, { delay: 1.9, spawns: [{ type: 'elite_rat', count: 4, interval: 0.85 }, { type: 'cockroach', count: 2, interval: 0.95 }, { type: 'ant', count: 13, interval: 0.34 }] }] },
+    { id: 5, name: '第5关 奶酪争夺', hint: '精英老鼠带护盾，集中合成', openSlots: 8, hpScale: 2.30, startGold: 120, roguelikeThreshold: 25, winText: '护盾碎了一地，奶酪保住了！', failAdvice: '精英奶酪鼠护盾较厚，多合成高星汉堡队长破盾！', waves: [{ delay: 1.1, spawns: [{ type: 'rat', count: 5, interval: 0.62 }] }, { delay: 1.6, spawns: [{ type: 'elite_rat', count: 2, interval: 0.95 }, { type: 'rat', count: 5, interval: 0.56 }] }, { delay: 1.7, spawns: [{ type: 'ant', count: 9, interval: 0.36 }, { type: 'cockroach', count: 2, interval: 0.98 }, { type: 'rat', count: 5, interval: 0.54 }] }, { delay: 1.8, spawns: [{ type: 'elite_rat', count: 3, interval: 1.05 }, { type: 'rat', count: 6, interval: 0.52 }] }, { delay: 1.9, spawns: [{ type: 'elite_rat', count: 4, interval: 0.95 }, { type: 'ant', count: 9, interval: 0.36 }] }] },
+    { id: 6, name: '第6关 鸡蛋托防线', hint: '双列集中进攻，注意补位', openSlots: 8, hpScale: 2.45, startGold: 120, roguelikeThreshold: 25, winText: '鸡蛋托完好无损！', failAdvice: '利用手动拖拽把主力移到敌军密集的列！', waves: [{ delay: 1.2, spawns: [{ type: 'rat', count: 6, interval: 0.56, cols: [0, 1] }] }, { delay: 1.8, spawns: [{ type: 'ant', count: 10, interval: 0.42, cols: [2, 3] }, { type: 'fly', count: 4, interval: 0.52 }] }, { delay: 1.9, spawns: [{ type: 'rat', count: 6, interval: 0.54, cols: [0, 3] }, { type: 'cockroach', count: 2, interval: 1.15, cols: [1, 2] }, { type: 'fly', count: 5, interval: 0.52 }] }, { delay: 2.0, spawns: [{ type: 'elite_rat', count: 3, interval: 1.00, cols: [0, 3] }, { type: 'fly', count: 8, interval: 0.42 }, { type: 'ant', count: 12, interval: 0.42 }] }, { delay: 2.1, spawns: [{ type: 'elite_rat', count: 4, interval: 0.85, cols: [1, 2] }, { type: 'fly', count: 8, interval: 0.42 }, { type: 'ant', count: 12, interval: 0.42 }] }] },
+    { id: 7, name: '第7关 牛奶盒掩体', hint: '护盾蟑螂首次登场，注意破盾', openSlots: 8, hpScale: 2.62, startGold: 120, roguelikeThreshold: 25, winText: '牛奶盒防线稳如泰山！', failAdvice: '蟑螂兄弟护盾厚，凑齐“肥宅快乐餐”羁绊加攻速！', waves: [{ delay: 1.2, spawns: [{ type: 'rat', count: 6, interval: 0.64 }] }, { delay: 1.9, spawns: [{ type: 'cockroach', count: 2, interval: 1.35 }, { type: 'rat', count: 4, interval: 0.66 }] }, { delay: 2.0, spawns: [{ type: 'ant', count: 9, interval: 0.42 }, { type: 'cockroach', count: 2, interval: 1.35 }] }, { delay: 2.1, spawns: [{ type: 'cockroach', count: 3, interval: 1.15 }, { type: 'rat', count: 6, interval: 0.56 }] }, { delay: 2.3, spawns: [{ type: 'cockroach', count: 3, interval: 1.05 }, { type: 'elite_rat', count: 2, interval: 1.20 }] }] },
+    { id: 8, name: '第8关 冷藏室夜战', hint: '苍蝇侦察兵飞跃包子，靠薯条对空', openSlots: 8, hpScale: 2.80, startGold: 120, roguelikeThreshold: 25, winText: '空中威胁全部清零！', failAdvice: '苍蝇会越过前排包子，保留高星薯条射手优先对空！', waves: [{ delay: 1.2, spawns: [{ type: 'fly', count: 4, interval: 0.66 }, { type: 'rat', count: 4, interval: 0.66 }] }, { delay: 1.9, spawns: [{ type: 'fly', count: 6, interval: 0.56 }, { type: 'ant', count: 6, interval: 0.42 }] }, { delay: 2.0, spawns: [{ type: 'cockroach', count: 2, interval: 1.20 }, { type: 'fly', count: 5, interval: 0.56 }] }, { delay: 2.1, spawns: [{ type: 'fly', count: 7, interval: 0.48 }, { type: 'rat', count: 6, interval: 0.56 }] }, { delay: 2.3, spawns: [{ type: 'elite_rat', count: 2, interval: 1.12 }, { type: 'fly', count: 7, interval: 0.46 }] }] },
+    { id: 9, name: '第9关 冰箱门前', hint: '全军混合波次，首领即将抵达', openSlots: 8, hpScale: 2.94, startGold: 120, roguelikeThreshold: 25, winText: '门前清场完毕，迎战大老鼠！', failAdvice: '合理使用“大厨锅铲”拍晕敌群，留足高星单位！', waves: [{ delay: 1.2, spawns: [{ type: 'rat', count: 6, interval: 0.60 }, { type: 'fly', count: 4, interval: 0.66 }] }, { delay: 1.9, spawns: [{ type: 'cockroach', count: 3, interval: 1.05 }, { type: 'ant', count: 8, interval: 0.42 }] }, { delay: 2.0, spawns: [{ type: 'elite_rat', count: 2, interval: 1.12 }, { type: 'fly', count: 6, interval: 0.48 }] }, { delay: 2.1, spawns: [{ type: 'cockroach', count: 3, interval: 0.96 }, { type: 'rat', count: 8, interval: 0.48 }] }, { delay: 2.3, spawns: [{ type: 'elite_rat', count: 3, interval: 1.05 }, { type: 'fly', count: 6, interval: 0.45 }] }] },
+    { id: 10, name: '第10关 偷吃大老鼠', hint: '首领战：击退偷吃大老鼠守住冰箱', openSlots: 8, hpScale: 3.05, startGold: 120, hasBoss: true, roguelikeThreshold: 25, winText: '第一章制霸！解锁辣椒/冰淇淋/披萨/寿司！', failAdvice: '首领蓄力冲刺时快用“大厨锅铲”打断！', waves: [{ delay: 1.3, spawns: [{ type: 'rat', count: 4, interval: 1.05 }, { type: 'ant', count: 2, interval: 1.10 }] }, { delay: 2.0, spawns: [{ type: 'cockroach', count: 2, interval: 1.35 }, { type: 'fly', count: 4, interval: 0.72 }] }, { delay: 2.1, spawns: [{ type: 'elite_rat', count: 2, interval: 1.25 }, { type: 'rat', count: 5, interval: 0.68 }] }, { delay: 2.2, spawns: [{ type: 'cockroach', count: 3, interval: 1.10 }, { type: 'fly', count: 5, interval: 0.56 }] }, { delay: 2.4, isBossWave: true, spawns: [{ type: 'boss_rat', count: 1, cols: [1] }, { type: 'rat', count: 6, interval: 0.80 }] }] }
   ];
 
   var STAGE2_TITLES = {
@@ -2781,8 +2787,9 @@
 
   var CloudConfig = {
     MODE: 'LOCAL_ONLY',        // 'LOCAL_ONLY' | 'WX_CLOUD' | 'HTTP_API'
-    WX_CLOUD_ENV: '',          // 微信云开发环境 ID（启用 WX_CLOUD 时填写）
+    WX_CLOUD_ENV: 'midnight-snack', // 微信云开发环境 ID（启用 WX_CLOUD 时生效）
     WX_COLLECTION: 'player_saves',
+    RANK_COLLECTION: 'night_snack_rank',
     API_BASE_URL: '',          // 通用后端接口根地址（启用 HTTP_API 时填写）
     SYNC_DEBOUNCE_MS: 15000,   // 本地存档变更后 15 秒合并防抖上传，省云写额度
     REQUEST_TIMEOUT_MS: 6000
@@ -4765,7 +4772,13 @@
         ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.ellipse(sn.x, sn.y + 2, 30, 20, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
-        drawStrokedText(ctx, sn.state === 'carried' ? '被叼走' : '空盘', sn.x, sn.y + 2, 'bold 18px sans-serif', '#78350F', null, 0);
+        if (sn.state === 'carried') {
+          fillRoundRect(ctx, sn.x - 36, sn.y - 12, 72, 26, 10, 'rgba(42, 16, 10, 0.90)', '#FB7185', 2);
+          drawStrokedText(ctx, '被叼走', sn.x, sn.y + 1, 'bold 17px sans-serif', '#FFE4E6', '#4C0519', 3.2);
+        } else {
+          fillRoundRect(ctx, sn.x - 30, sn.y - 11, 60, 24, 10, 'rgba(30, 14, 6, 0.72)', '#94A3B8', 1.6);
+          drawStrokedText(ctx, '空盘', sn.x, sn.y + 1, 'bold 16px sans-serif', '#E2E8F0', '#1E293B', 2.4);
+        }
       }
     }
   }

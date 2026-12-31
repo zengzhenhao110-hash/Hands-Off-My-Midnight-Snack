@@ -778,6 +778,9 @@
           if (sum.mode === 'campaign' && sum.levelId === 2 && !curSave.shortcutPrompted && !curSave.shortcutClaimed && !curSave.miniProgramAdded) {
             self.pendingShortcutPrompt = true;
           }
+          if (NS.CloudSync && NS.CloudSync.submitRankScore) {
+            NS.CloudSync.submitRankScore({ level: curSave.unlockedLevel, endless: curSave.endlessBestWave });
+          }
           if (NS.CloudSync && NS.CloudSync.flushNow) NS.CloudSync.flushNow('level_win');
           if (NS.Analytics) {
             NS.Analytics.track('level_win_stars', { levelId: sum.levelId, mode: sum.mode, stars: sum.stars, durationSec: sum.elapsed });
@@ -982,6 +985,8 @@
       codexSelected: this.codexSelected,
       codexFoodPage: this.codexFoodPage,
       codexEnemyPage: this.codexEnemyPage,
+      cloudRankList: this.cloudRankList || null,
+      cloudRankSource: this.cloudRankSource || 'local_mock',
       wardrobe: this.wardrobe,
       decorTab: this.decorTab,
       jukeboxOpen: this.jukeboxOpen,
@@ -1321,6 +1326,7 @@
       if (!hit || hit.id === 'modal_backdrop' || !this._isHitInTopModalLayer(hit)) {
         if (!this._isMandatoryModal() && this._closeTopDismissibleModal()) {
           Audio.playButton();
+          if (this.canvasHelper && this.canvasHelper.ctx) this._render();
         }
         return;
       }
@@ -1447,10 +1453,32 @@
     if (Audio.setBgmMode) Audio.setBgmMode(this.wardrobe.prevBgmMode || 'home', this.selectedChapter);
   };
 
+  NightSnackApp.prototype._uiStateKey = function () {
+    return [
+      this.screen,
+      this.pauseOpen ? 1 : 0,
+      this.settingsOpen ? 1 : 0,
+      this.signinOpen ? 1 : 0,
+      this.gachaOpen ? 1 : 0,
+      this.achieveOpen ? 1 : 0,
+      this.offlineOpen ? 1 : 0,
+      this.jukeboxOpen ? 1 : 0,
+      this.dpsBoardOpen ? 1 : 0,
+      this.homeMoreOpen ? 1 : 0,
+      this.shortcutModalOpen ? 1 : 0,
+      this.shareCardOpen ? 1 : 0,
+      this.legalType || '',
+      (this.wardrobe && this.wardrobe.open) ? 1 : 0,
+      (this.nameModal && this.nameModal.open) ? 1 : 0,
+      (this.engine && this.engine.phase) || ''
+    ].join('|');
+  };
+
   NightSnackApp.prototype._handleButton = function (id, data) {
     var self = this;
     var save = Storage.get();
     var tapPos = this._lastTapPos || { x: 375, y: 667 };
+    var preUiKey = this._uiStateKey();
     this.triggerButtonBounce(id + (data !== undefined && data !== null ? (':' + data) : ''));
     Audio.playButton();
 
@@ -1920,6 +1948,14 @@
         this.homeMoreOpen = false;
         if (NS.Assets && NS.Assets.loadSubpackage) NS.Assets.loadSubpackage('chapter_expand');
         this.screen = 'RANK';
+        if (NS.CloudSync && NS.CloudSync.fetchLeaderboard) {
+          NS.CloudSync.fetchLeaderboard(10, function (res) {
+            if (res && Array.isArray(res.list)) {
+              self.cloudRankList = res.list;
+              self.cloudRankSource = res.source || 'local_mock';
+            }
+          });
+        }
         break;
       case 'btn_rank_share':
         if (Audio.playShareSnap) Audio.playShareSnap();
@@ -2135,7 +2171,6 @@
         else {
           this.triggerButtonShake('btn_speed');
           this.showToast('通关第 2 关即可永久免费解锁 2 倍速！', '#38BDF8', 2.2);
-          if (this.engine) this.engine.pushBanner('通关第 2 关即可永久免费解锁 2 倍速！', '#38BDF8', 2.2);
         }
         break;
       case 'btn_summon':
@@ -2171,6 +2206,19 @@
             this.showToast('金币不足（需 ' + upRes.cost + ' 金强化本位）', '#F59E0B', 1.8);
           } else if (upRes.ok) {
             this.selectedCellIdx = upIdx;
+          }
+        }
+        break;
+      case 'btn_unit_reroll':
+        if (this.engine && this.engine.rerollUnit) {
+          var rrIdx = (typeof data === 'number') ? data : this.selectedCellIdx;
+          var rrRes = this.engine.rerollUnit(rrIdx);
+          if (!rrRes.ok && rrRes.reason === 'NO_GOLD') {
+            if (Audio.playErrorBuzz) Audio.playErrorBuzz();
+            this.showToast('金币不足（需 ' + rrRes.cost + ' 金重随美食）', '#F59E0B', 1.8);
+          } else if (rrRes.ok) {
+            this.selectedCellIdx = rrIdx;
+            if (Audio.playCardFlip) Audio.playCardFlip();
           }
         }
         break;
@@ -2222,6 +2270,7 @@
       case 'btn_res_double':
         if (this.engine && !this.doubleClaimed && !Storage.isRunDoubled(this.engine.runId)) {
           var sum = this.engine.getSummary();
+          var baseRewardCoins = (this.resultSeq && typeof this.resultSeq.rewardCoins === 'number') ? this.resultSeq.rewardCoins : sum.rewardCoins;
           Ad.showRewardedAd('AD_02', {
             onReward: function () {
               var isCrit3x = Math.random() < 0.30;
@@ -2231,7 +2280,7 @@
               self.doubleAnim = 0.85;
               Storage.markRunDoubled(self.engine.runId);
               var s = Storage.get();
-              s.totalCoins += sum.rewardCoins * (mult - 1);
+              s.totalCoins += baseRewardCoins * (mult - 1);
               s.totalIngredients += sum.rewardIngredients * (mult - 1);
               Storage.save();
               if (self.resultSeq) {
@@ -2243,10 +2292,10 @@
                   delayStep: 0.022,
                   dur: 0.44,
                   isResultWallet: true,
-                  coinChunk: (sum.rewardCoins * (mult - 1)) / 22
+                  coinChunk: (baseRewardCoins * (mult - 1)) / 22
                 });
               }
-              self.showToast(isCrit3x ? ('💥 3倍暴击！+' + sum.rewardCoins * 3 + '金币 +' + sum.rewardIngredients * 3 + '食材！') : ('+' + sum.rewardCoins * 2 + '金币 +' + sum.rewardIngredients * 2 + '食材 已翻倍到账！'), '#FACC15', 2.5);
+              self.showToast(isCrit3x ? ('💥 3倍暴击！+' + baseRewardCoins * 3 + '金币 +' + sum.rewardIngredients * 3 + '食材！') : ('+' + baseRewardCoins * 2 + '金币 +' + sum.rewardIngredients * 2 + '食材 已翻倍到账！'), '#FACC15', 2.5);
             },
             onCancel: function () {
               self.showToast('未完整观看广告，暂未发放奖励', '#F59E0B', 2.0);
@@ -2329,6 +2378,9 @@
           }
         }
         break;
+    }
+    if (this._uiStateKey() !== preUiKey && this.canvasHelper && this.canvasHelper.ctx) {
+      this._render();
     }
   };
 

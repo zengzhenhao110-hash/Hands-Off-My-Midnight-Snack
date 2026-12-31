@@ -638,11 +638,11 @@
 
   BattleEngine.prototype.getSummonCost = function () {
     var base = Config.getSummonCostByCount
-      ? Config.getSummonCostByCount(this.summonCount, this.levelId)
-      : Math.min(200, 50 + (this.summonCount || 0) * 20);
+      ? Config.getSummonCostByCount(this.summonCount, this.levelId, this.mode)
+      : Math.min(160, 50 + (this.summonCount || 0) * 15);
     var disc = Math.min(0.35, this.buffs.summonDiscount || 0);
     var finalCost = Math.round(base * (1 - disc));
-    if (this.summonCount > 0) return Math.max(60, finalCost);
+    if (this.summonCount > 0) return Math.max(55, finalCost);
     return Math.max(10, finalCost);
   };
 
@@ -666,16 +666,22 @@
     if (!chosenId) {
       var boardUnits = this.getBoardUnits();
       var lv1Ids = [];
+      var buffLv1Ids = [];
       var mergeableIds = [];
       for (var i = 0; i < boardUnits.length; i++) {
         var u = boardUnits[i].unit;
         if (u.level < 5) {
           if (mergeableIds.indexOf(u.id) === -1) mergeableIds.push(u.id);
           if (u.level === 1 && lv1Ids.indexOf(u.id) === -1) lv1Ids.push(u.id);
+          if (u.level === 1 && boardUnits[i].cell && boardUnits[i].cell.buffType && buffLv1Ids.indexOf(u.id) === -1) {
+            buffLv1Ids.push(u.id);
+          }
         }
       }
-      if (this.tutorialV14 && this.tutorialV14.active && this.tutorialV14.step === 'merge_drag' && this.getMergeablePairs().length === 0 && lv1Ids.length > 0) {
-        chosenId = lv1Ids[0];
+      if (this.tutorialV14 && this.tutorialV14.active && this.tutorialV14.step === 'summon_food' && lv1Ids.length > 0) {
+        chosenId = buffLv1Ids.length > 0 ? buffLv1Ids[0] : lv1Ids[0];
+      } else if (this.tutorialV14 && this.tutorialV14.active && this.tutorialV14.step === 'merge_drag' && this.getMergeablePairs().length === 0 && lv1Ids.length > 0) {
+        chosenId = buffLv1Ids.length > 0 ? buffLv1Ids[0] : lv1Ids[0];
       } else if (this.noMatchStreak >= 3 && (lv1Ids.length > 0 || mergeableIds.length > 0)) {
         var pityPool = lv1Ids.length > 0 ? lv1Ids : mergeableIds;
         chosenId = pityPool[Math.floor(this.rng() * pityPool.length)];
@@ -1202,6 +1208,7 @@
       this.tutorialV14.completed = true;
       this.tutorialV14.stepIndex = 5;
       this.tutorialV14.step = null;
+      if (this.tutorial) { this.tutorial.active = false; this.tutorial.done = true; this.tutorial.step = null; }
       this.pushBanner('🎓 新手厨神出师啦！', '#4ADE80', 2.4);
       this.emit('tutorialV14Complete', { completed: true });
     }
@@ -1228,6 +1235,7 @@
     this.tutorialV14.active = false;
     this.tutorialV14.skipped = true;
     this.tutorialV14.step = null;
+    if (this.tutorial) { this.tutorial.active = false; this.tutorial.done = true; this.tutorial.step = null; }
     this.emit('tutorialV14Skip', { skipped: true });
     return true;
   };
@@ -1974,7 +1982,7 @@
   BattleEngine.prototype.getPlateUpgradeCost = function (cellIdx) {
     var cell = this.cells && this.cells[cellIdx];
     if (!cell || !cell.unlocked) return null;
-    var costs = [120, 220, 360];
+    var costs = [90, 180, 300];
     var lv = cell.plateLevel || 0;
     return lv < costs.length ? costs[lv] : null;
   };
@@ -1994,6 +2002,44 @@
     this.addFloatingText(pos.x, pos.y - 42, '⬆️ 强化' + cell.plateLevel + '阶 · 攻+' + (cell.plateLevel * 22) + '%', '#FEF08A', 22, true);
     this.emit('plateUpgrade', { cellIdx: cellIdx, plateLevel: cell.plateLevel, cost: cost });
     return { ok: true, plateLevel: cell.plateLevel, cost: cost };
+  };
+
+  BattleEngine.prototype.getRerollCost = function (cellIdx) {
+    var cell = this.cells && this.cells[cellIdx];
+    if (!cell || !cell.unit) return null;
+    return 60;
+  };
+
+  BattleEngine.prototype.rerollUnit = function (cellIdx) {
+    if (this.phase !== 'PLAYING') return { ok: false, reason: 'PHASE' };
+    var cell = this.cells && this.cells[cellIdx];
+    if (!cell || !cell.unit) return { ok: false, reason: 'NO_UNIT' };
+    var cost = this.getRerollCost(cellIdx);
+    if (this.gold < cost) return { ok: false, reason: 'NO_GOLD', cost: cost };
+    var curId = cell.unit.id;
+    var curLv = cell.unit.level || 1;
+    var pool = (this.summonPool || Config.STARTER_POOL).filter(function (fid) { return fid !== curId; });
+    if (pool.length === 0) return { ok: false, reason: 'NO_ALT' };
+    var sameLvPartnerIds = [];
+    for (var bi = 0; bi < this.cells.length; bi++) {
+      var bc = this.cells[bi];
+      if (bi !== cellIdx && bc.unit && bc.unit.level === curLv && bc.unit.id !== curId && pool.indexOf(bc.unit.id) !== -1) {
+        if (sameLvPartnerIds.indexOf(bc.unit.id) === -1) sameLvPartnerIds.push(bc.unit.id);
+      }
+    }
+    var nextId = (sameLvPartnerIds.length > 0 && this.rng() < 0.65)
+      ? sameLvPartnerIds[Math.floor(this.rng() * sameLvPartnerIds.length)]
+      : pool[Math.floor(this.rng() * pool.length)];
+    this.gold -= cost;
+    cell.unit = null;
+    var newUnit = this._placeUnit(cell.index, nextId, curLv, true);
+    cell.summonBounce = 0.24;
+    var pos = getCellCenter(cell.row, cell.col);
+    this._spawnParticles(pos.x, pos.y, '#38BDF8', 10, 135, { additive: true, life: 0.28 });
+    this.addFloatingText(pos.x, pos.y - 38, '↻ ' + ((Config.FOODS[nextId] && Config.FOODS[nextId].shortName) || '重随') + ' Lv.' + curLv, '#7DD3FC', 22, true);
+    this.recomputeSynergies(true);
+    this.emit('unitReroll', { cellIdx: cellIdx, fromId: curId, toId: nextId, level: curLv, cost: cost });
+    return { ok: true, unit: newUnit, fromId: curId, toId: nextId, level: curLv, cost: cost };
   };
 
   BattleEngine.prototype.getRecycleRefund = function (cellIdx) {
@@ -2079,6 +2125,14 @@
     }
 
     var dmg = rawDmg;
+    var shotLv = opts.unitLevel;
+    if (shotLv === 1 && !opts.isBurn && this.waveIndex >= 1 && this.levelId >= 2 && this.levelId <= 10) {
+      if (enemy.shield > 0 || enemy.isElite || enemy.isBoss || enemy.id === 'cockroach' || enemy.id === 'beetle') {
+        dmg *= 0.60;
+      } else if (this.levelId >= 3) {
+        dmg *= 0.72;
+      }
+    }
     if (enemy.id === 'beetle' && !opts.isBurn && !opts.isSplash) dmg *= 0.6;
     if (enemy.id === 'boss_cockroach' && opts.isBurn) dmg *= 1.5;
     if ((enemy.id === 'cat' || enemy.id === 'boss_cat') && enemy.freezeTimer > 0) dmg *= 1.4;
@@ -2128,7 +2182,7 @@
     var prevShield = enemy.shield || 0;
     var totalDealt = finalDmg;
     if (enemy.shield > 0) {
-      var shMult = opts.shieldMult || 1.0;
+      var shMult = (opts.shieldMult || 1.0) * (shotLv >= 2 ? 1.25 : (shotLv === 1 ? 0.85 : 1.0));
       var absorbed = Math.min(enemy.shield, Math.round(finalDmg * shMult));
       enemy.shield -= absorbed;
       finalDmg = Math.max(0, finalDmg - Math.round(absorbed / shMult));
@@ -2259,7 +2313,8 @@
     goldGain = Math.round(goldGain * (1 + this.buffs.goldGainBonus + affixGold));
     if (this.wokHeiTimer > 0) goldGain = Math.round(goldGain * 1.35);
     if (!enemy.isBoss) {
-      if (this.mode === 'endless' && this.waveIndex >= 8) goldGain = Math.max(3, Math.round(goldGain * 0.72));
+      if (this.mode === 'endless' && this.waveIndex >= 8) goldGain = Math.max(3, Math.round(goldGain * 0.68));
+      else if (this.mode === 'campaign' && this.levelId <= 5) goldGain = Math.max(3, Math.round(goldGain * 0.82));
       else if (this.waveIndex >= 4) goldGain = Math.max(3, Math.round(goldGain * 0.82));
     }
     if (this.focusedEnemyUid && enemy.uid === this.focusedEnemyUid) {
@@ -2387,6 +2442,18 @@
     }
 
     if (this.focusedPropUid && this.breakableProps && this.breakableProps.length > 0) {
+      var emergencyEnemy = null;
+      var emergencyScore = -1e9;
+      var dangerLineY = Config.LAYOUT.SNACK_LINE_Y - 210;
+      for (var emi = 0; emi < this.enemies.length; emi++) {
+        var em = this.enemies[emi];
+        if (em._dead || em.hp <= 0 || em.inTunnel) continue;
+        if (em.carryingSnackIdx < 0 && em.y < dangerLineY) continue;
+        if (distSq(em.x, em.y, pos.x, pos.y) > rangeSq) continue;
+        var emScore = (em.carryingSnackIdx >= 0 ? 5000 : 0) + (em.pathProgress || em.y);
+        if (emScore > emergencyScore) { emergencyScore = emScore; emergencyEnemy = em; }
+      }
+      if (emergencyEnemy) return emergencyEnemy;
       var fRangeSq = (range * 1.2) * (range * 1.2);
       for (var fpi = 0; fpi < this.breakableProps.length; fpi++) {
         var fp = this.breakableProps[fpi];
@@ -2478,7 +2545,9 @@
     }
 
     var plateAtkBonus = (cell.plateLevel || 0) * 0.22;
-    var baseAtk = Config.getFoodAtk(unit.id, lv) * (1 + this.buffs.teamAtkBonus + this.decorAtkBonus + (this.talentAtkBonus || 0) + unit.cakeAtkBonus + slotAtkBonus + plateAtkBonus + (fSkinTheme.atkBonus || 0)) * roleRangeMult;
+    var lv1Mult = (this.mode === 'endless' || (this.mode === 'campaign' && this.levelId >= 2 && this.levelId <= 5)) ? 0.85 : 1.0;
+    var lvCombatMult = ([lv1Mult, 1.18, 1.28, 1.38, 1.48])[clamp(lv - 1, 0, 4)];
+    var baseAtk = Config.getFoodAtk(unit.id, lv) * lvCombatMult * (1 + this.buffs.teamAtkBonus + this.decorAtkBonus + (this.talentAtkBonus || 0) + unit.cakeAtkBonus + slotAtkBonus + plateAtkBonus + (fSkinTheme.atkBonus || 0)) * roleRangeMult;
     var critChance = (unit.id === 'food_08' ? 0.2 : 0.05) + this.buffs.critChanceBonus + unit.synergyCritChance + slotCritBonus + affixCritBonus + (fSkinTheme.critBonus || 0) + roleCritBonus + (this.wokHeiTimer > 0 ? 0.2 : 0);
     var isCrit = (unit.id === 'food_08' && lv >= 5) ? true : (this.rng() < critChance);
     var skinCritDmgBonus = fSkinTheme.critDmgBonus || 0;
@@ -3435,12 +3504,13 @@
         enemy.conveyorTimer = Math.max(0, enemy.conveyorTimer - dt);
         moveSpeed *= 1.35;
       }
-      if (enemy.slowTimer > 0) moveSpeed *= (1 - clamp(enemy.slowPct, 0, 0.7));
+      if (enemy.slowTimer > 0) moveSpeed = Math.max(24, moveSpeed * (1 - clamp(enemy.slowPct, 0, 0.7)));
       if (enemy.dashTimer > 0) moveSpeed *= 2.1;
 
       var terrainMove = this.terrain || (Config.CHAPTER_TERRAIN && Config.CHAPTER_TERRAIN[this.chapter]);
       if (enemy.carryingSnackIdx >= 0) {
-        var retSpeed = moveSpeed * 0.65;
+        var useRescuePace = enemy.isBoss || (this.mode === 'campaign' && this.levelId >= 11);
+        var retSpeed = useRescuePace ? Math.max(48, moveSpeed * 0.65) : Math.max(68, moveSpeed * 0.85);
         if (enemy.waypoints && enemy.waypoints.length > 0 && enemy.wpIndex >= 0) {
           var retIdx = Math.min(enemy.waypoints.length - 1, enemy.wpIndex);
           var retWp = enemy.waypoints[retIdx];
@@ -3926,6 +3996,16 @@
       if (this.maxLevelReached >= 4) badges.push('🌟 高星厨师');
       if (this.allPropsCleared) badges.push('🏆 道具全清');
     }
+    var winMsg = this.levelCfg.winText;
+    if (this.phase === 'WIN') {
+      if (intact === 5 && this.reviveCount === 0) {
+        winMsg = this.levelCfg.winText;
+      } else if (intact >= 3) {
+        winMsg = '守住 ' + intact + '/5 份夜宵！合出高星就能拿满三星！';
+      } else {
+        winMsg = '险胜守住 ' + intact + '/5 份夜宵！升级阵容冲刺三星！';
+      }
+    }
     return {
       mode: this.mode,
       levelId: this.levelId,
@@ -3954,7 +4034,7 @@
       rewardIngredients: rewardIngredients,
       rewardShards: this.mode === 'daily' && this.phase === 'WIN' ? (this.levelCfg.rewardShards || 4) : 0,
       pickedCards: this.pickedCards.slice(),
-      message: this.phase === 'WIN' ? this.levelCfg.winText : this.levelCfg.failAdvice
+      message: this.phase === 'WIN' ? winMsg : this.levelCfg.failAdvice
     };
   };
 

@@ -2,10 +2,56 @@
   "deviceOrientation": "portrait",
   "showStatusBar": false,
   "openDataContext": "",
+  "networkTimeout": {
+    "request": 10000,
+    "connectSocket": 10000,
+    "uploadFile": 10000,
+    "downloadFile": 10000
+  },
   "subpackages": [
     {
-      "name": "chapter_assets",
-      "root": "assets/"
+      "name": "hero_evo",
+      "root": "subpackages/hero_evo/"
+    },
+    {
+      "name": "chapter_expand",
+      "root": "subpackages/chapter_expand/"
+    },
+    {
+      "name": "assets_bg",
+      "root": "subpackages/assets_bg/"
+    },
+    {
+      "name": "bg_ch1",
+      "root": "subpackages/bg_ch1/"
+    },
+    {
+      "name": "bg_ch2",
+      "root": "subpackages/bg_ch2/"
+    },
+    {
+      "name": "bg_ch3",
+      "root": "subpackages/bg_ch3/"
+    },
+    {
+      "name": "bg_ch4",
+      "root": "subpackages/bg_ch4/"
+    },
+    {
+      "name": "bg_ch5",
+      "root": "subpackages/bg_ch5/"
+    },
+    {
+      "name": "bg_ch6",
+      "root": "subpackages/bg_ch6/"
+    },
+    {
+      "name": "bg_ch7",
+      "root": "subpackages/bg_ch7/"
+    },
+    {
+      "name": "bg_ch8",
+      "root": "subpackages/bg_ch8/"
     }
   ]
 }

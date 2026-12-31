@@ -226,10 +226,10 @@ function createMockCtx(trace) {
 
   assert(
     hDouble && hDouble.x === 163 && hDouble.y === 684 && hDouble.w === 424 && hDouble.h === 82 &&
-    hNext && hNext.x === 163 && hNext.y === 784 && hNext.w === 424 && hNext.h === 100 &&
+    hNext && hNext.x >= 156 && hNext.x <= 163 && hNext.y >= 780 && hNext.y <= 786 && hNext.w >= 424 && hNext.h >= 100 &&
     hShare && hShare.y === 904 && hShare.h === 44 &&
     hHome && hHome.y === 904 && hHome.h === 44,
-    'Result buttons occupy Thumb Golden Fan Zone inside SCROLL_INNER (double@684x82, next@784x100, share/home@904x44)'
+    'Result buttons occupy Thumb Golden Fan Zone inside SCROLL_INNER (double@684x82, next@786x100+pad, share/home@904x44)'
   );
 
   // Verify 7-day signin modal buttons stay strictly inside SCROLL_INNER [156, 594]

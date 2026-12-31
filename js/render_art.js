@@ -1788,7 +1788,13 @@
         ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.ellipse(sn.x, sn.y + 2, 30, 20, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
-        drawStrokedText(ctx, sn.state === 'carried' ? '被叼走' : '空盘', sn.x, sn.y + 2, 'bold 18px sans-serif', '#78350F', null, 0);
+        if (sn.state === 'carried') {
+          fillRoundRect(ctx, sn.x - 36, sn.y - 12, 72, 26, 10, 'rgba(42, 16, 10, 0.90)', '#FB7185', 2);
+          drawStrokedText(ctx, '被叼走', sn.x, sn.y + 1, 'bold 17px sans-serif', '#FFE4E6', '#4C0519', 3.2);
+        } else {
+          fillRoundRect(ctx, sn.x - 30, sn.y - 11, 60, 24, 10, 'rgba(30, 14, 6, 0.72)', '#94A3B8', 1.6);
+          drawStrokedText(ctx, '空盘', sn.x, sn.y + 1, 'bold 16px sans-serif', '#E2E8F0', '#1E293B', 2.4);
+        }
       }
     }
   }

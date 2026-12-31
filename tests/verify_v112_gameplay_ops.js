@@ -77,7 +77,7 @@ function aabbOverlap(a, b) {
 console.log('=== V1.12.0 Commercial Polish / Modals / Difficulty / Micro-Controls / Gold Sinks / Ops ===');
 
 // 1. Version & Pure IAA
-assert(Config.APP_VERSION === 'v1.12.0', 'Config.APP_VERSION === v1.12.0');
+assert(/^v1\.12\./.test(Config.APP_VERSION), 'Config.APP_VERSION matches v1.12.x (' + Config.APP_VERSION + ')');
 assert(Config.MonetizationConfig.ENABLE_IAP === false, 'ENABLE_IAP strictly false');
 
 // 2. Module 1: Zero legacy modal_backdrop (0,0,W,H), full-viewport backdrop blocks click-through, close hitbox >=120x68
@@ -258,14 +258,14 @@ assert(Config.MonetizationConfig.ENABLE_IAP === false, 'ENABLE_IAP strictly fals
   eng.slideRailTo(nextNode);
   assert(railCell.unit.driftReloadTimer === 2.5 && eng.railDriftCd === 3.0, 'Sliding rail carriage triggers 2.5s drift reload (+20% aspd)');
 
-  // Gold Sink A: Plate upgrade (120 -> 220 -> 360) & recycle
+  // Gold Sink A: Plate upgrade (90 -> 180 -> 300) & recycle
   var upCell = eng.cells.find(function (c) { return c.unit && c.unlocked; });
   eng.gold = 1000;
   var r1 = eng.upgradePlate(upCell.index);
   var r2 = eng.upgradePlate(upCell.index);
   var r3 = eng.upgradePlate(upCell.index);
   var r4 = eng.upgradePlate(upCell.index);
-  assert(r1.ok && r1.cost === 120 && r2.cost === 220 && r3.cost === 360 && !r4.ok, 'Plate upgrade follows 120/220/360 tier ladder');
+  assert(r1.ok && r1.cost === 90 && r2.cost === 180 && r3.cost === 300 && !r4.ok, 'Plate upgrade follows 90/180/300 tier ladder');
   var gBeforeRec = eng.gold;
   var rec = eng.recycleUnit(upCell.index);
   assert(rec.ok && rec.refund > 0 && !upCell.unit && eng.gold === gBeforeRec + rec.refund, 'Unit recycle removes unit and refunds gold');
