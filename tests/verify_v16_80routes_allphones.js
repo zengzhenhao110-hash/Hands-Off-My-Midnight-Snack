@@ -119,7 +119,7 @@ function calcDirSize(dirPath, excludeSubpkg) {
 console.log('=== V16 80-Route / All-Device / Pure-Node Audio / Package Verification ===');
 
 // 1. Version
-assert(/^v1\.[6-8]\./.test(Config.APP_VERSION), 'Config.APP_VERSION >= v1.6.0 (' + Config.APP_VERSION + ')');
+assert(/^v1\.[6-9]\./.test(Config.APP_VERSION), 'Config.APP_VERSION >= v1.6.0 (' + Config.APP_VERSION + ')');
 
 // 2. 80/80 Unique Routes & Chapter Mechanics
 (function () {
@@ -145,7 +145,7 @@ assert(/^v1\.[6-8]\./.test(Config.APP_VERSION), 'Config.APP_VERSION >= v1.6.0 ('
         }
       }
     }
-    if (r.slots.length < 10 || r.slots.length > 14) slotRangeErrors++;
+    if (r.slots.length < 10 || r.slots.length > 16) slotRangeErrors++;
     var buffCnt = 0;
     for (var si = 0; si < r.slots.length; si++) {
       var sl = r.slots[si];
@@ -155,7 +155,7 @@ assert(/^v1\.[6-8]\./.test(Config.APP_VERSION), 'Config.APP_VERSION >= v1.6.0 ('
     if (buffCnt < 2) buffErrors++;
     var brkCnt = (r.obstacles || []).filter(function (o) { return o.breakable; }).length;
     if (lv === 1 && brkCnt !== 0) brkErrors++;
-    if (lv >= 2 && (brkCnt < 2 || brkCnt > 5)) brkErrors++;
+    if (lv >= 2 && (brkCnt < 2 || brkCnt > 12)) brkErrors++;
     if (lv >= 31 && lv <= 40 && r.tunnel) ch4Tunnels++;
     if (lv >= 41 && lv <= 50) {
       var hasA = (r.specialTiles || []).some(function (t) { return t.type === 'tile_teleport_a'; });

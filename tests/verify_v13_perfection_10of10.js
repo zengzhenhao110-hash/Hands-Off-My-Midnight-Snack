@@ -74,7 +74,7 @@ function createMockCtx(trace) {
   var tracks = Audio.getTrackList ? Audio.getTrackList() : [];
   assert(diskImg >= 374 && idle.length === 0, 'All ' + diskImg + ' disk images registered (0 idle: ' + idle.join(',') + ')');
   assert(diskMp3.length >= 91 && tracks.length >= 91, 'All ' + diskMp3.length + ' MP3 tracks wired (' + tracks.length + ')');
-  assert(/^v1\.[3-8]\./.test(Config.APP_VERSION), 'Config.APP_VERSION upgraded to v1.3.0+ (' + Config.APP_VERSION + ')');
+  assert(/^v1\.[3-9]\./.test(Config.APP_VERSION), 'Config.APP_VERSION upgraded to v1.3.0+ (' + Config.APP_VERSION + ')');
   assert(AdIds.wechat.AD_11 && AdIds.douyin.AD_11 && Config.MonetizationConfig.AD_LIMITS.AD_11 === 5,
     'AD_11 wired across AdIds & Config (limit=5)');
 })();

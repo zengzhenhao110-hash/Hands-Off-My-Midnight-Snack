@@ -74,7 +74,7 @@ function assert(cond, msg) {
 console.log('=== V17 Visual Clarity / 6-Layer Hitfeel / Pro Audio Verification ===');
 
 // 1. Version & IAA Compliance
-assert(/^v1\.[7-8]\./.test(Config.APP_VERSION), 'Config.APP_VERSION >= v1.7.0 (' + Config.APP_VERSION + ')');
+assert(/^v1\.[7-9]\./.test(Config.APP_VERSION), 'Config.APP_VERSION >= v1.7.0 (' + Config.APP_VERSION + ')');
 assert(Config.MonetizationConfig.ENABLE_IAP === false, 'ENABLE_IAP strictly false');
 
 // 2. Full-site typography floor (0 code fonts <= 15px in renderer.js & render_art.js)

@@ -100,7 +100,7 @@ function createMockCtx() {
   var guideHit = hits.find(function (h) { return h.id === 'btn_home_guide'; });
   var codexDock = hits.find(function (h) { return h.id === 'btn_codex'; });
   assert(overlaps.length === 0 && Boolean(guideHit), 'Home has 0 AABB overlaps including btn_home_guide (' + overlaps.join(',') + ')');
-  assert(codexDock && codexDock.y <= 1096 && codexDock.y + codexDock.h <= 1220, 'Raised bottom Dock stays well clear of bottom edge');
+  assert(codexDock && codexDock.y >= 1190 && codexDock.y + codexDock.h <= 1334, 'Flush bottom Dock sits cleanly against safeBottomY with zero gap/clipping');
 })();
 
 // 4. Chapter 1 s_curve & mirror_s slots strictly inside fridge interior [220, 530]

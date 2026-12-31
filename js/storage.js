@@ -373,6 +373,18 @@
     return sum;
   }
 
+  function getChapterStars(chapterId) {
+    var d = get();
+    var ch = Math.max(1, Math.min(8, chapterId || 1));
+    var startLv = (ch - 1) * 10 + 1;
+    var endLv = ch * 10;
+    var sum = 0;
+    for (var lv = startLv; lv <= endLv; lv++) {
+      sum += (d.levelStars && d.levelStars[lv]) || 0;
+    }
+    return Math.min(30, sum);
+  }
+
   function getGlobalDecorAtkBonus() {
     var d = get();
     var cfg = NS.Config ? NS.Config.DECOR_ITEMS : [];
@@ -642,6 +654,16 @@
       gacha: raw.gacha,
       daily: !(d.daily && d.daily.completed)
     };
+    // v1.9: 智能收敛底部 6 导航 Dock 红点，单屏最多突出 2 个高价值待领项，杜绝红点噪音
+    var dockOrder = ['signin', 'daily', 'achieve', 'codex', 'shop', 'decor'];
+    var dockLit = 0;
+    for (var di = 0; di < dockOrder.length; di++) {
+      var dk = dockOrder[di];
+      if (out[dk]) {
+        if (dockLit < 2) dockLit++;
+        else out[dk] = false;
+      }
+    }
     if ((d.unlockedLevel || 1) <= 3) {
       var order = ['signin', 'gacha', 'supplyBox', 'codex', 'shop', 'starChest', 'decor', 'achieve', 'daily'];
       var lit = 0;
@@ -1547,6 +1569,7 @@
     exportSnapshot: exportSnapshot,
     mergeRemoteSave: mergeRemoteSave,
     getTotalStars: getTotalStars,
+    getChapterStars: getChapterStars,
     getGlobalDecorAtkBonus: getGlobalDecorAtkBonus,
     upgradeDecor: upgradeDecor,
     markEnemySeen: markEnemySeen,

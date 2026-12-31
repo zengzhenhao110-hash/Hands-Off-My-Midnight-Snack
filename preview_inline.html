@@ -542,7 +542,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function () {
   'use strict';
 
-  var APP_VERSION = 'v1.8.0';
+  var APP_VERSION = 'v1.9.0';
 
   var CANVAS = {
     WIDTH: 750,
@@ -1568,7 +1568,19 @@
         { row: 6, col: 3 }
       ],
       obstacles: [
-        { type: 'milk', x: gridPt(1, 0).x, y: gridPt(1, 0).y, w: 72, h: 72 }
+        { type: 'milk', row: 0, col: 5, x: gridPt(0, 5).x, y: gridPt(0, 5).y, w: 72, h: 72 },
+        { type: 'milk', row: 1, col: 0, x: gridPt(1, 0).x, y: gridPt(1, 0).y, w: 72, h: 72 },
+        { type: 'egg_tray', row: 1, col: 5, x: gridPt(1, 5).x, y: gridPt(1, 5).y, w: 72, h: 72 },
+        { type: 'egg_tray', row: 2, col: 0, x: gridPt(2, 0).x, y: gridPt(2, 0).y, w: 72, h: 72 },
+        { type: 'milk', row: 2, col: 5, x: gridPt(2, 5).x, y: gridPt(2, 5).y, w: 72, h: 72 },
+        { type: 'milk', row: 3, col: 0, x: gridPt(3, 0).x, y: gridPt(3, 0).y, w: 72, h: 72 },
+        { type: 'egg_tray', row: 3, col: 5, x: gridPt(3, 5).x, y: gridPt(3, 5).y, w: 72, h: 72 },
+        { type: 'egg_tray', row: 4, col: 0, x: gridPt(4, 0).x, y: gridPt(4, 0).y, w: 72, h: 72 },
+        { type: 'milk', row: 4, col: 5, x: gridPt(4, 5).x, y: gridPt(4, 5).y, w: 72, h: 72 },
+        { type: 'milk', row: 5, col: 0, x: gridPt(5, 0).x, y: gridPt(5, 0).y, w: 72, h: 72 },
+        { type: 'egg_tray', row: 5, col: 5, x: gridPt(5, 5).x, y: gridPt(5, 5).y, w: 72, h: 72 },
+        { type: 'egg_tray', row: 6, col: 0, x: gridPt(6, 0).x, y: gridPt(6, 0).y, w: 72, h: 72 },
+        { type: 'milk', row: 6, col: 5, x: gridPt(6, 5).x, y: gridPt(6, 5).y, w: 72, h: 72 }
       ]
     },
     2: {
@@ -2060,7 +2072,14 @@
       [1, 3, 2, 4, 5, 1, 5, 4], [0, 2, 2, 5, 4, 1, 4, 1], [2, 4, 1, 5, 1, 2, 5, 3],
       [0, 3, 1, 5, 2, 1, 4, 4], [1, 2, 1, 4, 5, 2, 4, 3], [0, 4, 2, 5, 2, 2, 4, 3],
       [0, 1, 2, 3, 5, 2, 4, 4], [2, 1, 1, 5, 3, 2, 5, 2], [0, 2, 1, 4, 5, 2, 5, 3],
-      [1, 0, 1, 5, 3, 1, 5, 2], [0, 3, 2, 5, 4, 1, 5, 2], [1, 4, 1, 3, 0, 2, 5, 2]
+      [1, 0, 1, 5, 3, 1, 5, 2], [0, 3, 2, 5, 4, 1, 5, 2], [1, 4, 1, 3, 0, 2, 5, 2],
+      // v1.9.0 扩充双路池，支持全8章交叉融合双路且保持80/80唯一路线签名
+      [0, 1, 1, 5, 4, 2, 5, 3], [0, 2, 2, 5, 3, 2, 4, 2], [1, 0, 2, 4, 5, 2, 4, 3],
+      [0, 3, 1, 5, 4, 2, 4, 2], [1, 2, 1, 5, 3, 2, 4, 2], [0, 1, 2, 4, 5, 1, 5, 3],
+      [2, 0, 1, 4, 5, 1, 4, 2], [0, 2, 3, 5, 3, 3, 5, 2], [1, 0, 1, 5, 4, 2, 5, 2],
+      [0, 1, 1, 5, 3, 1, 4, 3], [1, 2, 2, 4, 5, 2, 5, 3], [0, 2, 1, 5, 4, 2, 4, 3],
+      [2, 1, 2, 5, 4, 1, 4, 2], [0, 3, 2, 5, 4, 2, 4, 3], [1, 0, 2, 5, 3, 1, 4, 2],
+      [0, 1, 2, 5, 3, 2, 4, 3], [1, 3, 1, 5, 4, 2, 5, 2], [0, 2, 2, 4, 5, 2, 4, 2]
     ];
     for (var di = 0; di < dSpecs.length; di++) {
       var ds = dSpecs[di];
@@ -2069,7 +2088,68 @@
     return { singles: singles, duals: duals };
   }
 
-  function _compileLevelRoute(lv, ch, lanesCoords) {
+  // v1.9.0: 寻找 2~3 格连续非路径格作为《保卫萝卜》经典可拖动滑轨餐车 (sliderRail)
+  function _findSliderRail(pathMap, preferOrient) {
+    var best = null;
+    var bestScore = -9999;
+    var dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    var orients = preferOrient === 'v' ? ['v', 'h'] : ['h', 'v'];
+    for (var oi = 0; oi < orients.length; oi++) {
+      var orient = orients[oi];
+      for (var len = 3; len >= 2; len--) {
+        if (orient === 'h') {
+          for (var r = 1; r <= GRID.ROWS - 2; r++) {
+            for (var c = 0; c <= GRID.COLS - len; c++) {
+              var ok = true;
+              var adjSum = 0;
+              var nodes = [];
+              for (var k = 0; k < len; k++) {
+                if (pathMap[r + ',' + (c + k)]) { ok = false; break; }
+                nodes.push([r, c + k]);
+                for (var d = 0; d < 4; d++) {
+                  if (pathMap[(r + dirs[d][0]) + ',' + (c + k + dirs[d][1])]) adjSum++;
+                }
+              }
+              if (!ok || adjSum < 1) continue;
+              var centerDist = Math.abs(r - 3) + Math.abs((c + (len - 1) * 0.5) - 2.5);
+              var sc = len * 25 + adjSum * 8 - centerDist * 4 + (oi === 0 ? 12 : 0);
+              if (sc > bestScore) {
+                bestScore = sc;
+                best = { orientation: 'h', nodes: nodes, activeIndex: Math.floor(len / 2) };
+              }
+            }
+          }
+        } else {
+          for (var c2 = 1; c2 <= GRID.COLS - 2; c2++) {
+            for (var r2 = 1; r2 <= GRID.ROWS - len; r2++) {
+              var ok2 = true;
+              var adjSum2 = 0;
+              var nodes2 = [];
+              for (var k2 = 0; k2 < len; k2++) {
+                if (pathMap[(r2 + k2) + ',' + c2]) { ok2 = false; break; }
+                nodes2.push([r2 + k2, c2]);
+                for (var d2 = 0; d2 < 4; d2++) {
+                  if (pathMap[(r2 + k2 + dirs[d2][0]) + ',' + (c2 + dirs[d2][1])]) adjSum2++;
+                }
+              }
+              if (!ok2 || adjSum2 < 1) continue;
+              var centerDist2 = Math.abs((r2 + (len - 1) * 0.5) - 3) + Math.abs(c2 - 2.5);
+              var sc2 = len * 25 + adjSum2 * 8 - centerDist2 * 4 + (oi === 0 ? 12 : 0);
+              if (sc2 > bestScore) {
+                bestScore = sc2;
+                best = { orientation: 'v', nodes: nodes2, activeIndex: Math.floor(len / 2) };
+              }
+            }
+          }
+        }
+        if (best && len === 3) return best;
+      }
+    }
+    return best;
+  }
+
+  function _compileLevelRoute(lv, ch, lanesCoords, opts) {
+    opts = opts || {};
     var pathMap = {};
     var pathCells = [];
     for (var li = 0; li < lanesCoords.length; li++) {
@@ -2079,10 +2159,22 @@
         if (!pathMap[key]) { pathMap[key] = true; pathCells.push([r, c]); }
       }
     }
+
+    // v1.9.0: 提前引入可拖动滑轨餐车（Lv.6, Lv.10 首发，后续全章穿插）
+    var wantRail = !!opts.wantRail;
+    var sliderRail = wantRail ? _findSliderRail(pathMap, opts.railOrient || (lv % 2 === 0 ? 'h' : 'v')) : null;
+    var railNodeMap = {};
+    if (sliderRail) {
+      for (var rni = 0; rni < sliderRail.nodes.length; rni++) {
+        railNodeMap[sliderRail.nodes[rni][0] + ',' + sliderRail.nodes[rni][1]] = true;
+      }
+    }
+
     var candidates = [];
     for (var rr = 0; rr < GRID.ROWS; rr++) {
       for (var cc = 0; cc < GRID.COLS; cc++) {
-        if (pathMap[rr + ',' + cc]) continue;
+        var ck = rr + ',' + cc;
+        if (pathMap[ck] || railNodeMap[ck]) continue;
         var adj = 0;
         var dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
         for (var d = 0; d < 4; d++) {
@@ -2093,16 +2185,25 @@
     }
     candidates.sort(function (a, b) { return b.score - a.score; });
 
-    var breakTarget = lv === 1 ? 0 : (ch <= 2 ? 2 : (ch <= 4 ? 3 : (ch <= 7 ? 4 : (lv === 80 ? 5 : 4))));
-    var slotTarget = Math.min(12, Math.max(10, candidates.length - breakTarget));
     var buffTypes = ['atk', 'aspd', 'crit', 'range'];
     var buffCount = Math.min(4, Math.max(2, ch <= 2 ? 2 : (ch <= 5 ? 3 : 4)));
     var slots = [];
+    var railSlotCount = 0;
+    if (sliderRail) {
+      var activeNode = sliderRail.nodes[sliderRail.activeIndex] || sliderRail.nodes[0];
+      slots.push({ row: activeNode[0], col: activeNode[1], buffType: null, isSlider: true });
+      railSlotCount = 1;
+    }
+
+    // v1.9.0 满格保卫萝卜密度规则：10~16 盘位 + 6~10 可击碎障碍（含黄金宝箱）+ 其余非路径格全部填充场景道具
+    var desiredBreak = lv === 1 ? 0 : (opts.breakTarget || (lv === 9 ? 9 : (lv % 10 === 0 ? 8 : Math.min(9, 6 + (lv % 3)))));
+    var slotTarget = 0;
     if (lv === 2 && VARIANT_TEMPLATES.mirror_s && VARIANT_TEMPLATES.mirror_s.slots) {
+      // Lv.2 兼容老测试：保持 12 个盘位在 col∈[1..4]，其余 13 格塞满障碍物+道具
       var usedS2 = {};
       for (var ms = 0; ms < VARIANT_TEMPLATES.mirror_s.slots.length; ms++) {
         var mSlot = VARIANT_TEMPLATES.mirror_s.slots[ms];
-        if (!pathMap[mSlot.row + ',' + mSlot.col]) {
+        if (!pathMap[mSlot.row + ',' + mSlot.col] && !railNodeMap[mSlot.row + ',' + mSlot.col]) {
           slots.push({ row: mSlot.row, col: mSlot.col, buffType: mSlot.buffType || undefined });
           usedS2[mSlot.row + ',' + mSlot.col] = true;
         }
@@ -2110,6 +2211,10 @@
       candidates = candidates.filter(function (c) { return !usedS2[c.row + ',' + c.col]; });
       slotTarget = 0;
     } else {
+      var minBreak = lv === 1 ? 0 : 6;
+      var maxSlotsForNonPath = Math.max(10, Math.min(16, candidates.length + railSlotCount - minBreak));
+      var targetTotalSlots = Math.min(maxSlotsForNonPath, Math.max(10, Math.min(15, Math.round((candidates.length + railSlotCount) * 0.62))));
+      slotTarget = Math.max(0, targetTotalSlots - railSlotCount);
       for (var si = 0; si < slotTarget && si < candidates.length; si++) {
         var slotObj = { row: candidates[si].row, col: candidates[si].col };
         if (si < buffCount) slotObj.buffType = buffTypes[(si + lv) % buffTypes.length];
@@ -2118,21 +2223,42 @@
     }
 
     var obstacles = [];
-    var breakTypes = ['breakable_egg', 'breakable_ice_cube', 'breakable_spice_jar'];
+    var breakTypes = ['breakable_egg', 'breakable_ice_cube', 'breakable_spice_jar', 'breakable_vault'];
+    var remAfterSlots = candidates.length - slotTarget;
+    var breakTarget = lv === 1 ? 0 : Math.min(remAfterSlots, Math.max(Math.min(6, remAfterSlots), Math.min(10, desiredBreak)));
     var brkPlaced = 0;
     for (var bi = slotTarget; bi < candidates.length && brkPlaced < breakTarget; bi++) {
       var bc = candidates[bi];
-      var bType = brkPlaced === 0 ? 'breakable_egg' : breakTypes[(lv + brkPlaced) % breakTypes.length];
+      var bType;
+      if (lv === 4 && brkPlaced < 3) {
+        bType = 'breakable_spice_jar';
+      } else if (lv === 9 && brkPlaced < 3) {
+        bType = 'breakable_vault';
+      } else if (lv % 10 === 0 && brkPlaced < 2) {
+        bType = 'breakable_vault';
+      } else if (brkPlaced === 0) {
+        bType = 'breakable_egg';
+      } else if (brkPlaced === 1) {
+        bType = 'breakable_vault';
+      } else if (brkPlaced === 2) {
+        bType = 'breakable_ice_cube';
+      } else if (brkPlaced === 3) {
+        bType = 'breakable_spice_jar';
+      } else {
+        bType = breakTypes[(lv + brkPlaced) % breakTypes.length];
+      }
+      var isVault = bType === 'breakable_vault';
+      var hpVal = isVault ? (180 + ch * 25) : (100 + ch * 15);
       var bPt = gridPt(bc.row, bc.col);
       obstacles.push({
         type: bType,
         breakable: true,
-        hp: 100 + ch * 15,
-        maxHp: 100 + ch * 15,
-        bountyGold: 80,
+        hp: hpVal,
+        maxHp: hpVal,
+        bountyGold: isVault ? 160 : 80,
         row: bc.row,
         col: bc.col,
-        buffType: buffTypes[(lv + brkPlaced) % buffTypes.length],
+        buffType: isVault ? ((lv + brkPlaced) % 2 === 0 ? 'crit' : 'aspd') : buffTypes[(lv + brkPlaced) % buffTypes.length],
         x: bPt.x,
         y: bPt.y,
         w: 72,
@@ -2140,17 +2266,28 @@
       });
       brkPlaced++;
     }
+
+    // 剩余全部空白非路径格填充主题装饰道具（保证整盘非路径格填充率 >= 95%，空白格 <= 1）
     var decoTypes = ch === 1 ? ['milk', 'egg_tray'] : (ch === 2 ? ['pot', 'bowl'] : (ch === 3 ? ['cheese_block', 'cake_box'] : (ch === 4 ? ['locker_post'] : (ch === 5 ? ['barrel'] : (ch === 6 ? ['bbq_grill', 'beer_crate'] : (ch === 7 ? ['ice_cooler', 'lantern_post'] : ['hotpot_cauldron', 'spice_rack']))))));
     var decAdded = 0;
-    for (var oi = slotTarget + brkPlaced; oi < candidates.length && decAdded < 2; oi++) {
+    for (var oi = slotTarget + brkPlaced; oi < candidates.length; oi++) {
       var oc = candidates[oi];
       var oPt = gridPt(oc.row, oc.col);
-      obstacles.push({ type: decoTypes[(lv + decAdded) % decoTypes.length], x: oPt.x, y: oPt.y, w: 72, h: 72 });
+      obstacles.push({
+        type: decoTypes[(lv + decAdded) % decoTypes.length],
+        row: oc.row,
+        col: oc.col,
+        x: oPt.x,
+        y: oPt.y,
+        w: 72,
+        h: 72
+      });
       decAdded++;
     }
 
+    var wantTunnel = !!opts.wantTunnel || ch === 4 || (ch === 8 && (lv % 2 === 0 || lv === 80));
     var tunnel = null;
-    if (ch === 4 || (ch === 8 && lv % 2 === 0)) {
+    if (wantTunnel) {
       var tLane = lanesCoords[0];
       var midIdx = Math.max(2, Math.min(tLane.length - 4, Math.floor(tLane.length * 0.42)));
       var tCells = tLane.slice(midIdx, midIdx + 3);
@@ -2167,52 +2304,85 @@
 
     var specialTiles = [];
     var l0 = lanesCoords[0];
-    if (lv === 2) {
-      var fPt2 = gridPt(l0[Math.floor(l0.length * 0.45)][0], l0[Math.floor(l0.length * 0.45)][1]);
-      specialTiles.push({ type: 'tile_frost_pad', x: fPt2.x, y: fPt2.y, w: 74, h: 66 });
-    }
-    if (lv === 4) {
-      var sPt4 = gridPt(l0[Math.floor(l0.length * 0.5)][0], l0[Math.floor(l0.length * 0.5)][1]);
-      specialTiles.push({ type: 'tile_spice_pad', x: sPt4.x, y: sPt4.y, w: 74, h: 66 });
-    }
-    if (ch === 5 || ch === 7 || (ch === 8 && lv >= 74)) {
-      var a1 = l0[Math.min(l0.length - 5, 3)];
-      var b1 = l0[Math.min(l0.length - 2, Math.max(6, l0.length - 5))];
-      var pa1 = gridPt(a1[0], a1[1]), pb1 = gridPt(b1[0], b1[1]);
+    var usedTilePos = {};
+    var addTileUnique = function (type, idx, extra) {
+      var clamped = Math.max(1, Math.min(l0.length - 2, idx));
+      var cell = l0[clamped];
+      var k = cell[0] + ',' + cell[1];
+      if (usedTilePos[k]) return false;
+      usedTilePos[k] = true;
+      var pt = gridPt(cell[0], cell[1]);
+      var obj = { type: type, x: pt.x, y: pt.y, w: 74, h: 66 };
+      if (extra) {
+        for (var ek in extra) if (Object.prototype.hasOwnProperty.call(extra, ek)) obj[ek] = extra[ek];
+      }
+      specialTiles.push(obj);
+      return true;
+    };
+
+    var wantTeleport = !!opts.wantTeleport || ch === 5 || (ch === 7 && lv % 2 === 1) || (ch === 8 && lv >= 74);
+    if (wantTeleport && l0.length >= 8) {
+      var aIdx = Math.min(l0.length - 5, 2);
+      var bIdx = Math.min(l0.length - 2, Math.max(aIdx + 3, l0.length - 4));
+      var pa1 = gridPt(l0[aIdx][0], l0[aIdx][1]), pb1 = gridPt(l0[bIdx][0], l0[bIdx][1]);
+      usedTilePos[l0[aIdx][0] + ',' + l0[aIdx][1]] = true;
+      usedTilePos[l0[bIdx][0] + ',' + l0[bIdx][1]] = true;
       specialTiles.push({ type: 'tile_teleport_a', pairId: 0, x: pa1.x, y: pa1.y, w: 72, h: 64 });
       specialTiles.push({ type: 'tile_teleport_b', pairId: 0, x: pb1.x, y: pb1.y, w: 72, h: 64 });
-      if (ch === 5 && lv % 2 === 0 && l0.length >= 14) {
-        var a2 = l0[6], b2 = l0[l0.length - 3];
-        var pa2 = gridPt(a2[0], a2[1]), pb2 = gridPt(b2[0], b2[1]);
-        specialTiles.push({ type: 'tile_teleport_a', pairId: 1, x: pa2.x, y: pa2.y, w: 72, h: 64 });
-        specialTiles.push({ type: 'tile_teleport_b', pairId: 1, x: pb2.x, y: pb2.y, w: 72, h: 64 });
+      if ((ch === 5 || lv === 80) && lv % 2 === 0 && l0.length >= 13) {
+        var a2 = 5, b2 = l0.length - 2;
+        if (!usedTilePos[l0[a2][0] + ',' + l0[a2][1]] && !usedTilePos[l0[b2][0] + ',' + l0[b2][1]]) {
+          var pa2 = gridPt(l0[a2][0], l0[a2][1]), pb2 = gridPt(l0[b2][0], l0[b2][1]);
+          usedTilePos[l0[a2][0] + ',' + l0[a2][1]] = true;
+          usedTilePos[l0[b2][0] + ',' + l0[b2][1]] = true;
+          specialTiles.push({ type: 'tile_teleport_a', pairId: 1, x: pa2.x, y: pa2.y, w: 72, h: 64 });
+          specialTiles.push({ type: 'tile_teleport_b', pairId: 1, x: pb2.x, y: pb2.y, w: 72, h: 64 });
+        }
       }
     }
-    if (ch === 6 || ch === 8) {
-      var elemList = ['tile_oil_slick', 'tile_spice_pad', 'tile_frost_pad'];
-      var eIdxA = Math.min(l0.length - 3, 4);
-      var eIdxB = Math.min(l0.length - 2, Math.max(eIdxA + 2, Math.floor(l0.length * 0.68)));
-      var epA = gridPt(l0[eIdxA][0], l0[eIdxA][1]);
-      var epB = gridPt(l0[eIdxB][0], l0[eIdxB][1]);
-      specialTiles.push({ type: elemList[lv % 3], x: epA.x, y: epA.y, w: 74, h: 66 });
-      specialTiles.push({ type: elemList[(lv + 1) % 3], x: epB.x, y: epB.y, w: 74, h: 66 });
+
+    if (lv === 2) {
+      addTileUnique('tile_frost_pad', Math.floor(l0.length * 0.45));
     }
-    if (ch === 7 || ch === 8) {
+    if (lv === 4) {
+      addTileUnique('tile_spice_pad', Math.floor(l0.length * 0.5));
+    }
+
+    var wantElem = !!opts.wantElem || ch === 6 || ch === 8;
+    if (wantElem) {
+      var elemList = ['tile_oil_slick', 'tile_spice_pad', 'tile_frost_pad'];
+      var eIdxA = Math.min(l0.length - 3, 3);
+      var eIdxB = Math.min(l0.length - 2, Math.max(eIdxA + 2, Math.floor(l0.length * 0.68)));
+      if (!addTileUnique(elemList[lv % 3], eIdxA)) addTileUnique(elemList[lv % 3], eIdxA + 1);
+      if (!addTileUnique(elemList[(lv + 1) % 3], eIdxB)) addTileUnique(elemList[(lv + 1) % 3], Math.max(1, eIdxB - 1));
+    }
+
+    var wantConveyor = !!opts.wantConveyor || ch === 7 || ch === 8;
+    if (wantConveyor) {
       var cIdxA = Math.min(l0.length - 4, 2);
       var cIdxB = Math.min(l0.length - 2, Math.max(cIdxA + 2, Math.floor(l0.length * 0.55)));
-      var cpA = gridPt(l0[cIdxA][0], l0[cIdxA][1]);
-      var cpB = gridPt(l0[cIdxB][0], l0[cIdxB][1]);
-      specialTiles.push({ type: 'tile_conveyor', x: cpA.x, y: cpA.y, w: 74, h: 66 });
-      specialTiles.push({ type: 'tile_conveyor', x: cpB.x, y: cpB.y, w: 74, h: 66 });
+      if (!addTileUnique('tile_conveyor', cIdxA)) addTileUnique('tile_conveyor', cIdxA + 1);
+      if (!addTileUnique('tile_conveyor', cIdxB)) addTileUnique('tile_conveyor', Math.max(1, cIdxB - 1));
     }
 
     var builtLanes = [];
     for (var bl = 0; bl < lanesCoords.length; bl++) builtLanes.push(buildLane(lanesCoords[bl]));
     var chNames = ['冰箱长弯', '双路夹击', '环岛火力', '暗道突袭', '传送折跃', '冰火油滑', '夜市快攻', '终极复合'];
+    var customCh1Names = {
+      2: '冰箱冰霜初试',
+      3: '冰箱双路夹击',
+      4: '爆辣油罐连锁',
+      5: '空间传送奇袭',
+      6: '滑轨餐车首战',
+      7: '冷柜地下暗道',
+      8: '极速传送双攻',
+      9: '黄金宝箱传送阵',
+      10: '冰箱殿堂首领战'
+    };
     return {
       levelId: lv,
       chapter: ch,
-      name: lv === 80 ? '御膳金殿双核回环' : ('第' + lv + '关·' + chNames[ch - 1]),
+      name: lv === 80 ? '御膳金殿双核回环' : (customCh1Names[lv] ? ('第' + lv + '关·' + customCh1Names[lv]) : ('第' + lv + '关·' + chNames[ch - 1])),
       signature: _routeSig(lanesCoords),
       pathStyle: (CHAPTER_TERRAIN[ch] && CHAPTER_TERRAIN[ch].pathStyle) || 'fridge',
       pathSpeedScale: ch === 1 ? 1.35 : (ch === 7 ? 1.15 : 1.05),
@@ -2220,6 +2390,7 @@
       lanesCoords: lanesCoords,
       lanes: builtLanes,
       tunnel: tunnel,
+      sliderRail: sliderRail,
       slots: slots,
       obstacles: obstacles,
       specialTiles: specialTiles
@@ -2230,6 +2401,17 @@
   (function initLevelRouteLibrary() {
     var pools = _buildUniquePools();
     var sIdx = 0, dIdx = 0;
+    // v1.9.0: 第1章 10 关阶梯爆发（双路/传送门/滑轨/隧道/传送带/宝箱全登场），第2~8章交叉混搭
+    var dualLevels = {
+      3: true, 8: true, 10: true,
+      11: true, 13: true, 15: true, 17: true, 19: true, 20: true,
+      23: true, 26: true, 28: true, 30: true,
+      33: true, 36: true, 39: true, 40: true,
+      42: true, 45: true, 48: true, 50: true,
+      53: true, 56: true, 59: true, 60: true,
+      62: true, 65: true, 68: true, 70: true,
+      71: true, 73: true, 75: true, 77: true, 79: true, 80: true
+    };
     for (var lv = 1; lv <= 80; lv++) {
       var ch = Math.ceil(lv / 10);
       if (lv === 1) {
@@ -2238,15 +2420,26 @@
           levelId: 1, chapter: 1, name: base1.name, signature: _routeSig(CH1_LANES),
           pathStyle: base1.pathStyle, pathSpeedScale: 1.95,
           pathCells: base1.pathCells, lanesCoords: CH1_LANES, lanes: base1.lanes,
-          tunnel: null, slots: base1.slots, obstacles: base1.obstacles, specialTiles: base1.specialTiles || []
+          tunnel: null, sliderRail: null, slots: base1.slots, obstacles: base1.obstacles, specialTiles: base1.specialTiles || []
         };
         sIdx++;
-      } else if (ch === 2 || ch === 5 || ch === 8) {
-        LEVEL_ROUTE_LIBRARY[lv] = _compileLevelRoute(lv, ch, pools.duals[dIdx % pools.duals.length]);
-        dIdx++;
       } else {
-        LEVEL_ROUTE_LIBRARY[lv] = _compileLevelRoute(lv, ch, [pools.singles[sIdx % pools.singles.length]]);
-        sIdx++;
+        var isDual = !!dualLevels[lv];
+        var opts = {
+          wantRail: lv === 6 || lv === 10 || lv === 80 || (lv >= 12 && (lv % 3 === 0 || lv % 10 === 0)),
+          railOrient: (lv === 6 || lv === 10 || lv === 80) ? 'h' : (lv % 2 === 0 ? 'h' : 'v'),
+          wantTeleport: lv === 5 || lv === 9 || lv === 10 || lv === 16 || lv === 24 || lv === 35 || lv === 54 || lv === 64 || lv === 80,
+          wantTunnel: lv === 7 || lv === 18 || lv === 27 || lv === 46 || lv === 57 || lv === 66 || lv === 80,
+          wantConveyor: lv === 8 || lv === 19 || lv === 28 || lv === 38 || lv === 49 || lv === 58,
+          wantElem: lv === 14 || lv === 22 || lv === 34 || lv === 44 || lv === 63
+        };
+        if (isDual) {
+          LEVEL_ROUTE_LIBRARY[lv] = _compileLevelRoute(lv, ch, pools.duals[dIdx % pools.duals.length], opts);
+          dIdx++;
+        } else {
+          LEVEL_ROUTE_LIBRARY[lv] = _compileLevelRoute(lv, ch, [pools.singles[sIdx % pools.singles.length]], opts);
+          sIdx++;
+        }
       }
     }
   })();
@@ -2275,6 +2468,7 @@
         pathCells: base.pathCells,
         lanes: base.lanes,
         tunnel: base.tunnel || null,
+        sliderRail: null,
         slots: base.slots,
         obstacles: base.obstacles,
         specialTiles: base.specialTiles || []
@@ -2316,6 +2510,7 @@
         pathCells: collectPathCells(eTpl.lanesCoords),
         lanes: eLanes,
         tunnel: null,
+        sliderRail: null,
         slots: eTpl.slots,
         obstacles: eTpl.obstacles,
         specialTiles: eTpl.specialTiles || []
@@ -2338,6 +2533,7 @@
         pathCells: route.pathCells,
         lanes: route.lanes,
         tunnel: route.tunnel,
+        sliderRail: route.sliderRail || null,
         slots: route.slots,
         obstacles: route.obstacles,
         specialTiles: route.specialTiles
@@ -2358,6 +2554,7 @@
       pathCells: base.pathCells,
       lanes: base.lanes,
       tunnel: base.tunnel || null,
+      sliderRail: null,
       slots: base.slots,
       obstacles: base.obstacles,
       specialTiles: base.specialTiles || []
@@ -2918,7 +3115,7 @@
 
   var ENDLESS_AFFIXES = [
     { id: 'affix_frenzy', name: '🔥 狂热灶火', desc: '敌人移速 +15%，全队攻速 +25%', enemySpeedBonus: 0.15, teamAspdBonus: 0.25 },
-    { id: 'affix_greedy', name: '🪙 黄金夜袭', desc: '敌人血量 +20%，击退金币 +40%', enemyHpBonus: 0.20, goldGainBonus: 0.40 },
+    { id: 'affix_greedy', name: '💰 黄金夜袭', desc: '敌人血量 +20%，击退金币 +40%', enemyHpBonus: 0.20, goldGainBonus: 0.40 },
     { id: 'affix_crit', name: '⚡ 精准切配', desc: '精英怪增多，全队暴击率 +15%', enemyHpBonus: 0.15, critChanceBonus: 0.15 }
   ];
 
@@ -2984,7 +3181,7 @@
     spicy: { label: '辣味流', icon: '🌶️', iconKey: 'icon_cat_spicy', color: '#EF4444' },
     freeze: { label: '冰冻流', icon: '❄️', iconKey: 'icon_cat_frost', color: '#38BDF8' },
     crit: { label: '暴击流', icon: '⚡', iconKey: 'icon_cat_crit', color: '#F59E0B' },
-    economy: { label: '经济流', icon: '🪙', iconKey: 'icon_cat_econ', color: '#10B981' },
+    economy: { label: '经济流', icon: '💰', iconKey: 'icon_cat_econ', color: '#10B981' },
     general: { label: '通用流', icon: '🍳', iconKey: 'icon_talent_atk', color: '#8B5CF6' }
   };
 
@@ -4473,6 +4670,18 @@
     return sum;
   }
 
+  function getChapterStars(chapterId) {
+    var d = get();
+    var ch = Math.max(1, Math.min(8, chapterId || 1));
+    var startLv = (ch - 1) * 10 + 1;
+    var endLv = ch * 10;
+    var sum = 0;
+    for (var lv = startLv; lv <= endLv; lv++) {
+      sum += (d.levelStars && d.levelStars[lv]) || 0;
+    }
+    return Math.min(30, sum);
+  }
+
   function getGlobalDecorAtkBonus() {
     var d = get();
     var cfg = NS.Config ? NS.Config.DECOR_ITEMS : [];
@@ -4742,6 +4951,16 @@
       gacha: raw.gacha,
       daily: !(d.daily && d.daily.completed)
     };
+    // v1.9: 智能收敛底部 6 导航 Dock 红点，单屏最多突出 2 个高价值待领项，杜绝红点噪音
+    var dockOrder = ['signin', 'daily', 'achieve', 'codex', 'shop', 'decor'];
+    var dockLit = 0;
+    for (var di = 0; di < dockOrder.length; di++) {
+      var dk = dockOrder[di];
+      if (out[dk]) {
+        if (dockLit < 2) dockLit++;
+        else out[dk] = false;
+      }
+    }
     if ((d.unlockedLevel || 1) <= 3) {
       var order = ['signin', 'gacha', 'supplyBox', 'codex', 'shop', 'starChest', 'decor', 'achieve', 'daily'];
       var lit = 0;
@@ -5647,6 +5866,7 @@
     exportSnapshot: exportSnapshot,
     mergeRemoteSave: mergeRemoteSave,
     getTotalStars: getTotalStars,
+    getChapterStars: getChapterStars,
     getGlobalDecorAtkBonus: getGlobalDecorAtkBonus,
     upgradeDecor: upgradeDecor,
     markEnemySeen: markEnemySeen,
@@ -8506,16 +8726,49 @@
     var terrain = this.terrain;
     var slotList = (terrain && terrain.slots) ? terrain.slots : [];
     var openSlots = Math.min(slotList.length, (levelCfg.openSlots || 8) + (tBonuses.extraSlots || 0));
+    var sliderCellIdx = -1;
     for (var idx = 0; idx < slotList.length; idx++) {
       var sl = slotList[idx];
+      var isSliderSlot = !!sl.isSlider;
+      if (isSliderSlot) sliderCellIdx = idx;
       this.cells.push({
         index: idx,
         row: sl.row,
         col: sl.col,
         buffType: sl.buffType || null,
-        unlocked: idx < openSlots,
+        isSlider: isSliderSlot,
+        railAspdBonus: isSliderSlot ? 0.15 : 0,
+        unlocked: isSliderSlot ? true : (idx < openSlots),
         unit: null
       });
+    }
+    this.sliderRail = null;
+    if (terrain && terrain.sliderRail && terrain.sliderRail.nodes && terrain.sliderRail.nodes.length >= 2) {
+      var rNodes = [];
+      for (var rn = 0; rn < terrain.sliderRail.nodes.length; rn++) {
+        rNodes.push([terrain.sliderRail.nodes[rn][0], terrain.sliderRail.nodes[rn][1]]);
+      }
+      var actIdx = Math.max(0, Math.min(rNodes.length - 1, terrain.sliderRail.activeIndex || 0));
+      if (sliderCellIdx < 0) {
+        sliderCellIdx = this.cells.length;
+        this.cells.push({
+          index: sliderCellIdx,
+          row: rNodes[actIdx][0],
+          col: rNodes[actIdx][1],
+          buffType: null,
+          isSlider: true,
+          railAspdBonus: 0.15,
+          unlocked: true,
+          unit: null
+        });
+      }
+      this.sliderRail = {
+        orientation: terrain.sliderRail.orientation || 'h',
+        nodes: rNodes,
+        activeIndex: actIdx,
+        cellIndex: sliderCellIdx,
+        aspdBonus: 0.15
+      };
     }
 
     var snackNames = ['汉堡拼盘', '寿司碟', '薯条盒', '奶茶杯', '饺子碗'];
@@ -8557,7 +8810,7 @@
     var obsList = (terrain && terrain.obstacles) ? terrain.obstacles : [];
     for (var obIdx = 0; obIdx < obsList.length; obIdx++) {
       var ob = obsList[obIdx];
-      if (ob && (ob.breakable || ob.type === 'breakable_egg' || ob.type === 'breakable_ice_cube' || ob.type === 'breakable_spice_jar')) {
+      if (ob && (ob.breakable || ob.type === 'breakable_egg' || ob.type === 'breakable_ice_cube' || ob.type === 'breakable_spice_jar' || ob.type === 'breakable_vault')) {
         this.breakableProps.push({
           uid: this.nextUid++,
           type: ob.type || 'breakable_egg',
@@ -8567,10 +8820,10 @@
           h: ob.h || 72,
           row: ob.row,
           col: ob.col,
-          buffType: ob.buffType || 'atk',
-          hp: ob.hp || 120,
-          maxHp: ob.maxHp || 120,
-          bountyGold: ob.bountyGold || 80,
+          buffType: ob.buffType || (ob.type === 'breakable_vault' ? 'crit' : 'atk'),
+          hp: ob.hp || (ob.type === 'breakable_vault' ? 200 : 120),
+          maxHp: ob.maxHp || (ob.type === 'breakable_vault' ? 200 : 120),
+          bountyGold: ob.bountyGold || (ob.type === 'breakable_vault' ? 160 : 80),
           hitFlash: 0,
           shakeTimer: 0,
           broken: false
@@ -10028,6 +10281,15 @@
         this._pushEffect({ type: 'splash', x: prop.x, y: prop.y, radius: 170, timer: 0.42, maxTimer: 0.42 });
         this.addFloatingText(prop.x, prop.y - 44, '🌶️ 爆辣炸裂!', '#FB923C', 28);
         this.pushBanner('🌶️ 爆辣油罐炸裂！烈焰灼烧 5 秒', '#EF4444', 2.4);
+      } else if (pType === 'breakable_vault') {
+        var vaultGold = prop.bountyGold || 160;
+        this.gold += vaultGold;
+        this.totalGoldEarned += vaultGold;
+        if (matchedCell) matchedCell.buffType = prop.buffType || 'crit';
+        this._spawnParticles(prop.x, prop.y, '#FDE047', 18, 190, true);
+        this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_merge_ring', x: prop.x, y: prop.y, size: 132, additive: true, timer: 0.42, maxTimer: 0.42 });
+        this.addFloatingText(prop.x, prop.y - 46, '💎 黄金宝箱 +' + vaultGold + '币!', '#FACC15', 30, true, 'gold');
+        this.pushBanner('💎 轰开深夜黄金宝箱！+' + vaultGold + '币 + 黄金增益底座', '#FACC15', 2.6);
       } else {
         this.gold += bounty;
         this.totalGoldEarned += bounty;
@@ -10036,7 +10298,7 @@
       }
 
       if (NS.RenderArt && typeof NS.RenderArt.invalidateStageCache === 'function') NS.RenderArt.invalidateStageCache();
-      this.emit('propBreak', { type: pType, bountyGold: pType === 'breakable_egg' ? bounty : 0, source: source || 'tap', x: prop.x, y: prop.y });
+      this.emit('propBreak', { type: pType, bountyGold: (pType === 'breakable_egg' || pType === 'breakable_vault') ? bounty : 0, source: source || 'tap', x: prop.x, y: prop.y });
 
       if (this.initialBreakableCount > 0 && !this.allPropsCleared) {
         var allGone = true;
@@ -10058,6 +10320,48 @@
       return true;
     }
     return false;
+  };
+
+  BattleEngine.prototype.getSliderRailNodeAt = function (wx, wy) {
+    var rail = this.sliderRail;
+    if (!rail || !rail.nodes || rail.nodes.length < 2) return -1;
+    var bestIdx = -1;
+    var bestD = 56;
+    for (var i = 0; i < rail.nodes.length; i++) {
+      var pt = getCellCenter(rail.nodes[i][0], rail.nodes[i][1]);
+      var d = Math.hypot(wx - pt.x, wy - pt.y);
+      if (d < bestD) {
+        bestD = d;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
+  };
+
+  BattleEngine.prototype.slideRailTo = function (nodeIdx) {
+    var rail = this.sliderRail;
+    if (!rail || !rail.nodes || nodeIdx < 0 || nodeIdx >= rail.nodes.length) return { ok: false };
+    var cell = this.cells[rail.cellIndex];
+    if (!cell) return { ok: false };
+    if (rail.activeIndex === nodeIdx) return { ok: true, moved: false, row: cell.row, col: cell.col };
+    var fromNode = rail.activeIndex;
+    var target = rail.nodes[nodeIdx];
+    cell.row = target[0];
+    cell.col = target[1];
+    rail.activeIndex = nodeIdx;
+    var pt = getCellCenter(cell.row, cell.col);
+    if (cell.unit) {
+      cell.unit.mergeBounce = 0.24;
+      var uCfg = Config.FOODS[cell.unit.id];
+      if (uCfg && uCfg.skillCd) {
+        var isStapleAdj = uCfg.classTag === 'staple' && this._isCellAdjacentToRoad(cell);
+        cell.unit.skillMaxCd = uCfg.skillCd * (isStapleAdj ? 0.85 : 1.0);
+      }
+    }
+    this.recomputeSynergies(false);
+    this._spawnParticles(pt.x, pt.y, '#38BDF8', 7, 110, true);
+    this.addFloatingText(pt.x, pt.y - 36, '🛤️ 滑轨+15%速', '#7DD3FC', 20);
+    return { ok: true, moved: true, fromNode: fromNode, toNode: nodeIdx, row: cell.row, col: cell.col };
   };
 
   BattleEngine.prototype.tapBreakableProp = function (x, y) {
@@ -11020,6 +11324,7 @@
       }
 
       var slotAspdBonus = cell.buffType === 'aspd' ? 0.25 : 0;
+      var railAspdBonus = cell.isSlider ? (cell.railAspdBonus || 0.15) : 0;
       var uSkinId = (NS.Storage && NS.Storage.getEquippedFoodSkin) ? NS.Storage.getEquippedFoodSkin(unit.id) : 'default';
       var uSkinAspd = (Config.FOOD_SKIN_THEME_MAP && Config.FOOD_SKIN_THEME_MAP[uSkinId] && Config.FOOD_SKIN_THEME_MAP[uSkinId].aspdBonus) || 0;
       var affixAspdBonus = (this.endlessAffix && this.endlessAffix.teamAspdBonus) ? this.endlessAffix.teamAspdBonus : 0;
@@ -11029,11 +11334,13 @@
         unit.synergyAspdBonus +
         unit.cakeAspdBonus +
         slotAspdBonus +
+        railAspdBonus +
         uSkinAspd +
         (this.teamHasteTimer > 0 ? 0.15 : 0) +
         (this.wokHeiTimer > 0 ? 0.8 : 0) +
         (unit.rapidFireTimer > 0 ? 1.0 : 0) -
         (unit.webTimer > 0 ? 0.3 : 0);
+      unit.lastAspdMult = aspdMult;
       var effectiveAspd = Config.getFoodAspd(unit.id, unit.level) * Math.max(0.3, aspdMult);
 
       unit.atkTimer -= dt;
@@ -11284,7 +11591,12 @@
             }
           } else if (enemy.id === 'spider') {
             enemy.abilityCd = 8.0;
-            var colCell = this.cells[enemy.col];
+            var colCell = (this.cells[enemy.col] && this.cells[enemy.col].unit) ? this.cells[enemy.col] : null;
+            if (!colCell) {
+              for (var sci = 0; sci < this.cells.length; sci++) {
+                if (this.cells[sci] && this.cells[sci].unit) { colCell = this.cells[sci]; break; }
+              }
+            }
             var colUnit = colCell && colCell.unit;
             if (colUnit) {
               colUnit.webTimer = 3.0;
@@ -12792,13 +13104,27 @@
         ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
 
+      if (cell.isSlider) {
+        var slPulse = 0.65 + 0.35 * Math.sin(t * 4.2);
+        ctx.save();
+        fillRoundRect(ctx, cx - rx - 4, cy - ry - 2, (rx + 4) * 2, (ry + 2) * 2, 16, 'rgba(14, 116, 144, 0.36)', '#38BDF8', 3.2);
+        ctx.strokeStyle = 'rgba(254, 240, 138, ' + (0.65 * slPulse + 0.3).toFixed(2) + ')';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.ellipse(cx, cy, rx + 2, ry + 1, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
       if (isHover || lv >= 2) {
         ctx.strokeStyle = isHover ? (canMergeHover ? '#FACC15' : '#38BDF8') : (lv >= 5 ? '#FACC15' : (lv === 4 ? '#C084FC' : (lv === 3 ? '#6366F1' : '#10B981')));
         ctx.lineWidth = isHover ? 4.5 : 3;
         ctx.beginPath(); ctx.ellipse(cx, cy, rx + (isHover ? 3 : 0), ry + (isHover ? 2 : 0), 0, 0, Math.PI * 2); ctx.stroke();
       }
 
-      if (cell.buffType) {
+      if (cell.isSlider && !cell.buffType) {
+        var sTagW = Math.min(98, rect.w);
+        fillRoundRect(ctx, cx - sTagW * 0.5, rect.y + rect.h - 24, sTagW, 25, 9, '#0369A1', '#7DD3FC', 2.5);
+        drawStrokedText(ctx, '滑轨+15%速', cx, rect.y + rect.h - 11, 'bold 17px sans-serif', '#FEF08A', OUTLINE, 2.5);
+      } else if (cell.buffType) {
         var bLabel = cell.buffType === 'aspd' ? '⚡速+25%' : (cell.buffType === 'crit' ? '✦暴+20%' : (cell.buffType === 'range' ? '◎射+25%' : '🔥攻+30%'));
         var bBg = cell.buffType === 'aspd' ? '#D97706' : (cell.buffType === 'crit' ? '#7C3AED' : (cell.buffType === 'range' ? '#0284C7' : '#DC2626'));
         var bTagW = Math.min(96, rect.w - 2);
@@ -14658,7 +14984,7 @@
         ctx.restore();
       }
     }
-    // Paired teleport dashed arrows (tile_teleport_a -> tile_teleport_b)
+    // Paired teleport rotating vortices + dashed energy arrow (tile_teleport_a -> tile_teleport_b)
     if (terrain.specialTiles && terrain.specialTiles.length >= 2) {
       var tpsA = [];
       var tpsB = [];
@@ -14667,6 +14993,25 @@
         if (st.type === 'tile_teleport_a') tpsA.push(st);
         else if (st.type === 'tile_teleport_b') tpsB.push(st);
       }
+      var drawVortex = function (px, py, isEntry) {
+        ctx.save();
+        ctx.translate(px, py);
+        var vPulse = 0.92 + Math.sin((time || 0) * 5 + (isEntry ? 0 : 2.1)) * 0.08;
+        ctx.scale(vPulse, vPulse * 0.78);
+        ctx.fillStyle = isEntry ? 'rgba(147, 51, 234, 0.30)' : 'rgba(14, 165, 233, 0.30)';
+        ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.fill();
+        ctx.rotate((time || 0) * (isEntry ? 2.4 : -2.4));
+        ctx.strokeStyle = isEntry ? '#D8B4FE' : '#7DD3FC';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([12, 8]);
+        ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#FEF08A';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 10]);
+        ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      };
       for (var tai = 0; tai < tpsA.length; tai++) {
         var ta = tpsA[tai];
         var tb = null;
@@ -14676,13 +15021,15 @@
         if (!tb && tpsB[tai]) tb = tpsB[tai];
         if (!tb && tpsB[0]) tb = tpsB[0];
         if (!tb) continue;
+        drawVortex(ta.x, ta.y, true);
+        drawVortex(tb.x, tb.y, false);
         var mxTp = (ta.x + tb.x) * 0.5 + (tb.y - ta.y) * 0.16;
         var myTp = (ta.y + tb.y) * 0.5 - (tb.x - ta.x) * 0.12 - 28;
         ctx.save();
-        ctx.strokeStyle = 'rgba(192, 132, 252, 0.85)';
-        ctx.lineWidth = 4;
-        ctx.setLineDash([10, 8]);
-        ctx.lineDashOffset = -(time || 0) * 38;
+        ctx.strokeStyle = 'rgba(216, 180, 254, 0.90)';
+        ctx.lineWidth = 4.5;
+        ctx.setLineDash([12, 8]);
+        ctx.lineDashOffset = -(time || 0) * 44;
         ctx.beginPath();
         ctx.moveTo(ta.x, ta.y);
         ctx.quadraticCurveTo(mxTp, myTp, tb.x, tb.y);
@@ -14692,11 +15039,72 @@
         ctx.translate(tb.x, tb.y);
         ctx.rotate(angTp);
         ctx.fillStyle = '#38BDF8';
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(-14, -8); ctx.lineTo(2, 0); ctx.lineTo(-14, 8);
+        ctx.moveTo(-16, -9); ctx.lineTo(3, 0); ctx.lineTo(-16, 9);
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
         ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  // v1.9.0: 《保卫萝卜》经典可拖动滑轨餐车金属轨道渲染
+  function drawSliderRail(ctx, rail, time, hoverNodeIdx) {
+    if (!rail || !rail.nodes || rail.nodes.length < 2) return;
+    var g = Config.GRID;
+    var pts = [];
+    for (var i = 0; i < rail.nodes.length; i++) {
+      pts.push({
+        x: g.START_X + rail.nodes[i][1] * g.CELL_W + g.CELL_W * 0.5,
+        y: g.START_Y + rail.nodes[i][0] * g.CELL_H + g.CELL_H * 0.58
+      });
+    }
+    var p0 = pts[0];
+    var pLast = pts[pts.length - 1];
+    var t = time || 0;
+    ctx.save();
+    ctx.lineCap = 'round';
+    // Metallic track shadow & outer steel casing
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+    ctx.lineWidth = 30;
+    ctx.beginPath(); ctx.moveTo(p0.x, p0.y + 4); ctx.lineTo(pLast.x, pLast.y + 4); ctx.stroke();
+
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 26;
+    ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(pLast.x, pLast.y); ctx.stroke();
+
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 18;
+    ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(pLast.x, pLast.y); ctx.stroke();
+
+    // Glowing cyan energy slot down the middle
+    ctx.strokeStyle = '#0284C7';
+    ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(pLast.x, pLast.y); ctx.stroke();
+
+    ctx.strokeStyle = '#7DD3FC';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([10, 10]);
+    ctx.lineDashOffset = -t * 28;
+    ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(pLast.x, pLast.y); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Circular stop sockets at every node
+    for (var ni = 0; ni < pts.length; ni++) {
+      var pt = pts[ni];
+      var isAct = ni === rail.activeIndex;
+      var isHov = ni === hoverNodeIdx;
+      ctx.fillStyle = isAct ? '#38BDF8' : (isHov ? '#FACC15' : '#1E293B');
+      ctx.strokeStyle = isAct ? '#FEF08A' : '#94A3B8';
+      ctx.lineWidth = isAct ? 3.5 : 2.5;
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, isAct ? 15 : 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (!isAct) {
+        ctx.fillStyle = isHov ? '#FEF08A' : 'rgba(125, 211, 252, 0.72)';
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2); ctx.fill();
       }
     }
     ctx.restore();
@@ -14842,6 +15250,22 @@
       fillRoundRect(ctx, cx - 28, cy - 28, 56, 56, 14, 'rgba(186, 230, 253, 0.88)', '#0284C7', 3.5);
       fillRoundRect(ctx, cx - 20, cy - 20, 18, 18, 6, 'rgba(255, 255, 255, 0.72)', null, 0);
       drawStrokedText(ctx, '🧊', cx, cy + 2, 'bold 30px sans-serif', '#FFFFFF', '#0369A1', 2);
+    } else if (pType === 'breakable_vault') {
+      badgeLabel = '宝箱+' + (prop.bountyGold || 160) + '币';
+      badgeBg = '#713F12';
+      badgeBorder = '#FDE047';
+      barColor = '#FACC15';
+      var vaultPulse = 0.55 + 0.45 * Math.sin(t * 4.5);
+      ctx.fillStyle = 'rgba(250, 204, 21, ' + (0.20 * vaultPulse + 0.08).toFixed(2) + ')';
+      ctx.beginPath(); ctx.ellipse(cx, cy + 4, 38, 22, 0, 0, Math.PI * 2); ctx.fill();
+      var chestImg = NS.Assets ? NS.Assets.getImage('ui', 'ui_chest_gold') : null;
+      if (chestImg) {
+        drawImageContain(ctx, chestImg, cx, cy - 2, 74, 74);
+      } else {
+        fillRoundRect(ctx, cx - 28, cy - 20, 56, 44, 10, '#B45309', '#451A03', 3.5);
+        fillRoundRect(ctx, cx - 30, cy - 26, 60, 18, 8, '#F59E0B', '#451A03', 3);
+        fillRoundRect(ctx, cx - 8, cy - 10, 16, 16, 4, '#FEF08A', '#78350F', 2.2);
+      }
     } else if (pType === 'breakable_spice_jar') {
       badgeLabel = '爆辣炸裂';
       badgeBg = '#7F1D1D';
@@ -15802,6 +16226,59 @@
     ctx.restore();
   }
 
+  // v1.9.0: 统一高清金币图标与金额标签绘制（彻底消除全平台金币 Emoji 乱码方框）
+  function drawCoinIcon(ctx, cx, cy, size) {
+    var sz = size || 26;
+    var ic = NS.Assets ? NS.Assets.getImage('ui', 'icon_top_coin') : null;
+    if (ic) {
+      drawImageContain(ctx, ic, cx, cy, sz, sz);
+      return;
+    }
+    var r = sz * 0.44;
+    ctx.save();
+    ctx.fillStyle = '#F59E0B';
+    ctx.strokeStyle = '#78350F';
+    ctx.lineWidth = Math.max(2, sz * 0.09);
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FEF08A';
+    ctx.beginPath(); ctx.arc(cx, cy, r * 0.68, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#B45309';
+    ctx.font = 'bold ' + Math.max(10, Math.round(sz * 0.46)) + 'px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('★', cx, cy + 0.5);
+    ctx.restore();
+  }
+
+  function drawCoinLabel(ctx, amountText, cx, cy, opts) {
+    opts = opts || {};
+    var textStr = String(amountText === undefined || amountText === null ? '' : amountText);
+    var font = opts.font || 'bold 22px sans-serif';
+    var fill = opts.fill || '#FEF08A';
+    var stroke = opts.stroke !== undefined ? opts.stroke : TEXT_STROKE;
+    var strokeW = opts.strokeWidth !== undefined ? opts.strokeWidth : 3.5;
+    var iconSize = opts.iconSize || 24;
+    var gap = opts.gap !== undefined ? opts.gap : 6;
+    var align = opts.align || 'center';
+    var prefix = opts.prefix || '';
+    ctx.save();
+    ctx.font = font;
+    var prefixW = prefix ? ctx.measureText(prefix).width : 0;
+    var textW = ctx.measureText(textStr).width;
+    var totalW = prefixW + (prefix ? gap : 0) + iconSize + gap + textW;
+    var startX = align === 'left' ? cx : (align === 'right' ? (cx - totalW) : (cx - totalW * 0.5));
+    var curX = startX;
+    if (prefix) {
+      drawStrokedText(ctx, prefix, curX, cy, font, opts.prefixFill || fill, stroke, strokeW, 'left');
+      curX += prefixW + gap;
+    }
+    drawCoinIcon(ctx, curX + iconSize * 0.5, cy, iconSize);
+    curX += iconSize + gap;
+    drawStrokedText(ctx, textStr, curX, cy, font, fill, stroke, strokeW, 'left');
+    ctx.restore();
+    return totalW;
+  }
+
   return {
     OUTLINE: OUTLINE,
     TEXT_STROKE: TEXT_STROKE,
@@ -15814,6 +16291,9 @@
     drawCandyButton: drawCandyButton,
     drawIconMedallion: drawIconMedallion,
     drawGuochaoButton: drawGuochaoButton,
+    drawCoinIcon: drawCoinIcon,
+    drawCoinLabel: drawCoinLabel,
+    drawSliderRail: drawSliderRail,
     drawRewardSlot: drawRewardSlot,
     drawNineSlice: drawNineSlice,
     formatCompactNum: formatCompactNum,
@@ -15967,10 +16447,12 @@
     var arenaTop = Config.GRID.START_Y - 18;
     var arenaBottom = Config.LAYOUT.SNACK_LINE_Y + 82;
     var arenaH = arenaBottom - arenaTop;
-    var battleScale = Math.min(1.0, Math.max(0.82, availH / arenaH));
+    var boardW = (Config.GRID.COLS || 6) * (Config.GRID.CELL_W || 102);
+    var maxScaleW = Math.min(1.14, 716 / Math.max(400, boardW));
+    var battleScale = Math.min(maxScaleW, Math.max(0.84, availH / arenaH));
     var worldCenterY = (arenaTop + arenaBottom) * 0.5;
     var surplus = Math.max(0, availH - arenaH * battleScale);
-    var bottomPad = Math.min(6, Math.round(surplus * 0.10));
+    var bottomPad = Math.min(14, Math.round(surplus * 0.16));
     var screenCenterY = availBottom - bottomPad - (arenaH * battleScale) * 0.5;
     var battleOffsetY = Math.round(screenCenterY - worldCenterY);
     var dockTopWorldY = worldCenterY + (dockTopY - screenCenterY) / battleScale;
@@ -16001,6 +16483,82 @@
       screenCenterY: screenCenterY,
       battleOffsetY: battleOffsetY,
       dockTopWorldY: dockTopWorldY
+    };
+  };
+
+  // v1.9.0: 全5机型首页弹性居中算法（保证 TOP_GAP∈[10,42]、BOT_GAP∈[14,34]、Dock严格贴安全底边）
+  Renderer.prototype.computeHomeLayout = function (vp, insets) {
+    vp = vp || getViewport();
+    insets = insets || (NS.Platform ? NS.Platform.getSafeInsets() : { top: 0, bottom: 0, capsuleBottom: 0, capsuleLeft: 750 });
+    var hasCap = Boolean(insets && (insets.hasCapsule || insets.capsuleBottom > 0));
+    var safeTopY = (insets && typeof insets.safeTopY === 'number') ? insets.safeTopY : vp.viewTop;
+    var capsuleBottomY = (insets && typeof insets.capsuleBottomY === 'number') ? insets.capsuleBottomY : ((insets && insets.capsuleBottom) || 0);
+    var safeBottomY = (insets && typeof insets.safeBottomY === 'number') ? insets.safeBottomY : vp.viewBottom;
+
+    var topBarH = 52;
+    var topY = hasCap
+      ? Math.max(Math.round(safeTopY) + 6, Math.round(capsuleBottomY) - 46)
+      : Math.max(Math.round(vp.viewTop) + 12, Math.round(safeTopY) + 12);
+    var topBarBottom = topY + topBarH;
+
+    var dockH = 122;
+    var dockY = Math.round(safeBottomY - dockH);
+
+    var availH = Math.max(920, dockY - topBarBottom);
+    var topGap = Math.max(12, Math.min(38, Math.round(14 + Math.max(0, availH - 1040) * 0.055)));
+    var botGap = Math.max(16, Math.min(32, Math.round(18 + Math.max(0, availH - 1040) * 0.032)));
+
+    var logoTopY = topBarBottom + topGap;
+    var logoH = 118;
+    var plaqueY = logoTopY + logoH + 6;
+    var plaqueH = 46;
+    var brandBotY = plaqueY + plaqueH;
+
+    var trioH = 128;
+    var trioY = dockY - botGap - trioH;
+    var wingH = 118;
+    var wingY = trioY + Math.round((trioH - wingH) * 0.5);
+    var chH = 90;
+    var chY = trioY - 14 - chH;
+    var dpsH = 48;
+    var dpsY = chY - 12 - dpsH;
+
+    var stageTopY = brandBotY + 8;
+    var stageBotY = dpsY - 8;
+    var stageH = Math.max(380, stageBotY - stageTopY);
+    var stageCenterY = Math.round((stageTopY + stageBotY) * 0.5);
+    var stageScale = Math.max(0.86, Math.min(1.16, stageH / 520));
+
+    return {
+      hasCap: hasCap,
+      safeTopY: safeTopY,
+      safeBottomY: safeBottomY,
+      capsuleBottomY: capsuleBottomY,
+      topY: topY,
+      topBarH: topBarH,
+      topBarBottom: topBarBottom,
+      dockY: dockY,
+      dockH: dockH,
+      topGap: topGap,
+      botGap: botGap,
+      logoTopY: logoTopY,
+      logoH: logoH,
+      plaqueY: plaqueY,
+      plaqueH: plaqueH,
+      brandBotY: brandBotY,
+      stageTopY: stageTopY,
+      stageBotY: stageBotY,
+      stageH: stageH,
+      stageCenterY: stageCenterY,
+      stageScale: stageScale,
+      dpsY: dpsY,
+      dpsH: dpsH,
+      chY: chY,
+      chH: chH,
+      trioY: trioY,
+      trioH: trioH,
+      wingY: wingY,
+      wingH: wingH
     };
   };
 
@@ -16101,7 +16659,7 @@
         ctx.save();
         ctx.globalAlpha = pos.progress > 0.85 ? (1 - (pos.progress - 0.85) / 0.15) : 1;
         if (coinImg) ctx.drawImage(coinImg, pos.x - 24, pos.y - 24, 48, 48);
-        else Art.drawStrokedText(ctx, '🪙', pos.x, pos.y, 'bold 26px sans-serif', '#FACC15', TEXT_STROKE, 3);
+        else Art.drawCoinIcon(ctx, pos.x, pos.y, 34);
         ctx.restore();
       }
     }
@@ -16132,7 +16690,7 @@
     }
   };
 
-  // ==================== HOME SCREEN (V3.0 COMMERCIAL LOBBY) ====================
+  // ==================== HOME SCREEN (V1.9 COMMERCIAL LOBBY) ====================
   Renderer.prototype._renderHome = function (ctx, state) {
     var W = Config.CANVAS.WIDTH;
     var H = Config.CANVAS.HEIGHT;
@@ -16140,36 +16698,10 @@
     var save = state.save;
     var quality = (save && save.settings && save.settings.quality) || 'high';
     var insets = NS.Platform ? NS.Platform.getSafeInsets() : { top: 0, bottom: 0, capsuleBottom: 0, capsuleLeft: 750 };
-    var hasCap = Boolean(insets && (insets.hasCapsule || insets.capsuleBottom > 0));
-    var safeTopY = (insets && typeof insets.safeTopY === 'number') ? insets.safeTopY : vp.viewTop;
-    var capsuleBottomY = (insets && typeof insets.capsuleBottomY === 'number') ? insets.capsuleBottomY : ((insets && insets.capsuleBottom) || 0);
-    var safeBottomY = (insets && typeof insets.safeBottomY === 'number') ? insets.safeBottomY : vp.viewBottom;
-    var isTallOrWide = (vp.viewBottom > 1340 || vp.viewTop < -10 || vp.deviceClass === 'wide');
-    var topY, dockY, midScale, midOffsetY, stageGapY, chapterGapY, hubGapY;
-    if (isTallOrWide) {
-      topY = hasCap
-        ? Math.max(Math.round(safeTopY) + 6, Math.round(capsuleBottomY) - 46)
-        : Math.max(Math.round(vp.viewTop) + 14, Math.round(safeTopY) + 8);
-      dockY = Math.round(safeBottomY - 122);
-      var midTop = topY + 52 + 18;
-      var midBot = dockY - 26;
-      var availMidH = Math.max(760, midBot - midTop);
-      var designTop = 94, designBot = 1025, designH = designBot - designTop;
-      midScale = Math.min(1.0, Math.max(0.84, availMidH / designH));
-      midOffsetY = Math.round(midTop - designTop * midScale);
-      var extraH = Math.max(0, availMidH - designH * midScale) / midScale;
-      hubGapY = Math.round(extraH);
-      chapterGapY = hubGapY - Math.min(18, Math.round(extraH * 0.08));
-      stageGapY = Math.round(chapterGapY * 0.48);
-    } else {
-      topY = Math.max(24, (insets.top || 0) + 6);
-      dockY = 1094 - Math.min(28, Math.round((insets.bottom || 0) * 0.55));
-      midScale = 1.0;
-      midOffsetY = Math.max(0, (topY + 52 + 16) - 94);
-      stageGapY = 0;
-      chapterGapY = 0;
-      hubGapY = 0;
-    }
+    var hl = this.computeHomeLayout(vp, insets);
+    var hasCap = hl.hasCap;
+    var topY = hl.topY;
+    var dockY = hl.dockY;
     var dots = NS.Storage ? (NS.Storage.getHomeRedDots ? NS.Storage.getHomeRedDots() : NS.Storage.getRedDots()) : {};
     var t = this.time;
 
@@ -16222,16 +16754,16 @@
       ctx.restore();
     }
 
-    // Top bar (strictly left of capsuleLeft - 10 -> 0 capsule overlap on all devices!)
+    // Top bar (unified warm-wood + gold-rim medallions, strictly left of capsuleLeft - 10)
     var isMuted = Boolean(save && save.settings && save.settings.muted);
-    var topBarH = 52;
-    var barMaxR = hasCap ? Math.min(542, Math.floor(insets.capsuleLeft) - 10) : 730;
+    var topBarH = hl.topBarH;
+    var barMaxR = hasCap ? Math.min(542, Math.floor(insets.capsuleLeft) - 10) : 732;
     var jukeW = hasCap ? 50 : 52;
     var quickNextW = hasCap ? 44 : 46;
     var muteW = hasCap ? 50 : 52;
-    var setTargetW = hasCap ? 78 : 82;
+    var setTargetW = hasCap ? 74 : 78;
     var fixedBtnW = jukeW + quickNextW + muteW + setTargetW + 22;
-    var resW = Math.max(180, Math.min(hasCap ? 276 : 368, barMaxR - 18 - fixedBtnW));
+    var resW = Math.max(180, Math.min(hasCap ? 276 : 376, barMaxR - 18 - fixedBtnW));
     Art.fillRoundRect(ctx, 18, topY, resW, topBarH, 20, 'rgba(45, 22, 11, 0.88)', '#FBBF24', 3);
     var icCoin = NS.Assets ? NS.Assets.getImage('ui', 'icon_top_coin') : null;
     var icStar = NS.Assets ? NS.Assets.getImage('ui', 'icon_top_star') : null;
@@ -16239,23 +16771,25 @@
     var rStep = resW / 3;
     var dRes = state.displayRes || null;
     var resVals = [
-      { img: icCoin, emo: '🪙', val: dRes ? dRes.coins.val : save.totalCoins, pop: dRes ? dRes.coins.pop : 0 },
-      { img: icStar, emo: '★', val: dRes ? dRes.stars.val : NS.Storage.getTotalStars(), pop: dRes ? dRes.stars.pop : 0 },
-      { img: icMeat, emo: '🥩', val: dRes ? dRes.ing.val : save.totalIngredients, pop: dRes ? dRes.ing.pop : 0 }
+      { img: icCoin, kind: 'coin', emo: '★', val: dRes ? dRes.coins.val : save.totalCoins, pop: dRes ? dRes.coins.pop : 0 },
+      { img: icStar, kind: 'star', emo: '★', val: dRes ? dRes.stars.val : NS.Storage.getTotalStars(), pop: dRes ? dRes.stars.pop : 0 },
+      { img: icMeat, kind: 'meat', emo: '🥩', val: dRes ? dRes.ing.val : save.totalIngredients, pop: dRes ? dRes.ing.pop : 0 }
     ];
     for (var ri = 0; ri < 3; ri++) {
       var rx = 18 + ri * rStep + 8;
       var iconPop = ri === 0 ? Math.max(state.walletPop || 0, resVals[ri].pop || 0) : resVals[ri].pop;
       var iconSc = iconPop > 0 ? (1 + 0.22 * Math.sin(Math.min(1, iconPop / 0.24) * Math.PI)) : 1;
+      ctx.save();
+      ctx.translate(rx + 14, topY + 26);
+      ctx.scale(iconSc, iconSc);
       if (resVals[ri].img) {
-        ctx.save();
-        ctx.translate(rx + 14, topY + 26);
-        ctx.scale(iconSc, iconSc);
         ctx.drawImage(resVals[ri].img, -14, -14, 28, 28);
-        ctx.restore();
+      } else if (resVals[ri].kind === 'coin') {
+        Art.drawCoinIcon(ctx, 0, 0, 26);
       } else {
-        Art.drawStrokedText(ctx, resVals[ri].emo, rx + 14, topY + 26, 'bold 20px sans-serif', '#FACC15', null, 0);
+        Art.drawStrokedText(ctx, resVals[ri].emo, 0, 0, 'bold 20px sans-serif', '#FACC15', null, 0);
       }
+      ctx.restore();
       var popSc = resVals[ri].pop > 0 ? (1 + 0.18 * Math.sin((resVals[ri].pop / 0.35) * Math.PI)) : 1;
       ctx.save();
       ctx.translate(rx + 30, topY + 26);
@@ -16267,7 +16801,7 @@
     var jukeX = 18 + resW + 6;
     var jukeImg = NS.Assets ? NS.Assets.getImage('ui', 'icon_music_jukebox') : null;
     Art.drawIconMedallion(ctx, jukeX, topY, jukeW, topBarH, {
-      theme: 'wood', img: jukeImg, imgSize: 32, icon: '🎵', font: 'bold 22px sans-serif',
+      theme: 'wood', img: jukeImg, imgSize: 32, icon: '🎵', font: 'bold 22px sans-serif', labelColor: '#FEF08A',
       pressed: this.isPressed('btn_jukebox'), bounceScale: this.getBtnScale('btn_jukebox'), flashAlpha: this.getBtnFlash('btn_jukebox'), btnKey: 'btn_jukebox'
     });
     this.addHit('btn_jukebox', jukeX, topY, jukeW, topBarH);
@@ -16275,14 +16809,14 @@
     var quickNextX = jukeX + jukeW + 5;
     var quickNextY = topY + Math.round((topBarH - quickNextW) * 0.5);
     Art.drawIconMedallion(ctx, quickNextX, quickNextY, quickNextW, quickNextW, {
-      circle: true, theme: 'gold', icon: '⏭', font: 'bold 20px sans-serif',
+      circle: true, theme: 'wood', icon: '⏭', font: 'bold 20px sans-serif', labelColor: '#FDE047',
       pressed: this.isPressed('btn_bgm_quick_next'), bounceScale: this.getBtnScale('btn_bgm_quick_next'), flashAlpha: this.getBtnFlash('btn_bgm_quick_next'), btnKey: 'btn_bgm_quick_next'
     });
     this.addHit('btn_bgm_quick_next', quickNextX, quickNextY, quickNextW, quickNextW);
 
     var muteX = quickNextX + quickNextW + 5;
     Art.drawIconMedallion(ctx, muteX, topY, muteW, topBarH, {
-      theme: isMuted ? 'crimson' : 'jade', icon: isMuted ? '🔇' : '🔊', font: 'bold 24px sans-serif',
+      theme: 'wood', icon: isMuted ? '🔇' : '🔊', font: 'bold 24px sans-serif', labelColor: isMuted ? '#FCA5A5' : '#86EFAC',
       pressed: this.isPressed('btn_toggle_mute'), bounceScale: this.getBtnScale('btn_toggle_mute'), flashAlpha: this.getBtnFlash('btn_toggle_mute'), btnKey: 'btn_toggle_mute'
     });
     this.addHit('btn_toggle_mute', muteX, topY, muteW, topBarH);
@@ -16295,27 +16829,15 @@
     });
     this.addHit('btn_settings', setX, topY, setW, topBarH);
 
-    // Elastic mid-section container (Logo -> Plaque -> Diorama -> Stage -> Ribbon -> Play)
-    var midCenterX = 375;
-    var addMidHit = function (self, id, hx, hy, hw, hh, data) {
-      var sx = midCenterX + (hx - midCenterX) * midScale;
-      var sy = midOffsetY + hy * midScale;
-      self.addHit(id, sx, sy, hw * midScale, hh * midScale, data);
-    };
-    ctx.save();
-    ctx.translate(midCenterX, midOffsetY);
-    ctx.scale(midScale, midScale);
-    ctx.translate(-midCenterX, 0);
-
-    // Title zone (y=94..216) + Glowing Chef Name Plaque (y=220..266)
-    var titleY = 94;
-    if (!Art.drawLogoTitle || !Art.drawLogoTitle(ctx, 375, titleY + 61, 460, 122, t)) {
-      Art.fillRoundRect(ctx, 145, titleY, 460, 122, 28, '#FEF08A', OUTLINE, 6);
-      Art.drawStrokedText(ctx, '别动我的夜宵', 375, titleY + 49, 'bold 48px sans-serif', '#F97316', TEXT_STROKE, 8);
-      Art.drawStrokedText(ctx, '深夜厨房 · 美食军团守卫战', 375, titleY + 94, 'bold 20px sans-serif', '#FFFBEB', TEXT_STROKE, 4.5);
+    // Zone A: Title Logo + Glowing Chef Name Plaque (TOP_GAP ∈ [10, 42])
+    var titleY = hl.logoTopY;
+    if (!Art.drawLogoTitle || !Art.drawLogoTitle(ctx, 375, titleY + hl.logoH * 0.5, 460, hl.logoH, t)) {
+      Art.fillRoundRect(ctx, 145, titleY, 460, hl.logoH, 28, '#FEF08A', OUTLINE, 6);
+      Art.drawStrokedText(ctx, '别动我的夜宵', 375, titleY + 47, 'bold 48px sans-serif', '#F97316', TEXT_STROKE, 8);
+      Art.drawStrokedText(ctx, '深夜厨房 · 美食军团守卫战', 375, titleY + 90, 'bold 20px sans-serif', '#FFFBEB', TEXT_STROKE, 4.5);
     }
 
-    var plaqueX = 185, plaqueY = 220, plaqueW = 380, plaqueH = 46;
+    var plaqueX = 185, plaqueY = hl.plaqueY, plaqueW = 380, plaqueH = hl.plaqueH;
     var plaqueImg = NS.Assets ? NS.Assets.getImage('ui', 'ui_name_plaque') : null;
     if (plaqueImg) {
       ctx.drawImage(plaqueImg, plaqueX, plaqueY, plaqueW, plaqueH);
@@ -16357,11 +16879,16 @@
     var eqTitle = (save.achievements && save.achievements.equippedTitle) || '夜宵守卫';
     var pName = (save.playerName && save.playerName.trim()) ? save.playerName.trim() : '';
     var plaqueText = pName ? ('👑 ' + eqTitle + ' · ' + pName) : '✨ 点击刻下你的厨神大名 ✨';
-    Art.drawStrokedText(ctx, plaqueText, 375, plaqueY + plaqueH * 0.5, 'bold 17px sans-serif', '#FEF08A', '#2A1205', 3.5);
-    addMidHit(this, 'btn_home_name_plaque', plaqueX, plaqueY, plaqueW, plaqueH);
+    Art.drawStrokedText(ctx, plaqueText, 375, plaqueY + plaqueH * 0.5, 'bold 18px sans-serif', '#FEF08A', '#2A1205', 3.5);
+    this.addHit('btn_home_name_plaque', plaqueX, plaqueY, plaqueW, plaqueH);
 
-    // Dynamic 8-Chapter Circular Diorama Window behind Center Stage
-    var winCx = 375, winCy = 412 + stageGapY, winR = 128;
+    // Zone B: Elastic Center Hero Stage (stageScale ∈ [0.86, 1.16]) + Symmetrical 94x94 Left-2 / Right-2 Columns
+    var stSc = hl.stageScale;
+    var stCy = hl.stageCenterY;
+    var heroSpreadSc = Math.min(1.06, stSc);
+    var winCx = 375;
+    var winCy = Math.round(stCy - 56 * stSc);
+    var winR = Math.round(118 * Math.min(1.12, stSc));
     var chPrevImg = NS.Assets ? NS.Assets.getImage('ui', 'ui_ch_preview_' + chIdx) : null;
     ctx.save();
     if (state.chapterFade > 0) ctx.globalAlpha = Math.max(0.25, 1 - state.chapterFade / 0.30);
@@ -16383,38 +16910,45 @@
     ctx.restore();
 
     var bossCfg = Config.ENEMIES[chCfg.bossId];
+    var bossTagY = Math.max(hl.stageTopY + 2, winCy - winR - 22);
     if (bossCfg) {
-      Art.fillRoundRect(ctx, 308, 270 + stageGapY, 134, 34, 14, 'rgba(42, 22, 10, 0.90)', chCfg.themeColor || '#FACC15', 2.5);
-      Art.drawStrokedText(ctx, '👑 ' + bossCfg.name, 375, 287 + stageGapY, 'bold 18px sans-serif', '#FEF08A', null, 0);
+      Art.fillRoundRect(ctx, 304, bossTagY, 142, 34, 14, 'rgba(42, 22, 10, 0.90)', chCfg.themeColor || '#FACC15', 2.5);
+      Art.drawStrokedText(ctx, '👑 ' + bossCfg.name, 375, bossTagY + 17, 'bold 18px sans-serif', '#FEF08A', null, 0);
     }
 
     // Center Hero Stage: Podium + Top-3 DPS Squad
+    var podW = Math.round(448 * heroSpreadSc);
+    var podH = Math.round(148 * Math.min(1.10, stSc));
+    var podY = Math.min(hl.dpsY - podH + 12, Math.round(stCy + 64 * stSc));
     var podiumImg = NS.Assets ? NS.Assets.getImage('ui', 'home_stage_podium') : null;
     if (podiumImg) {
-      ctx.drawImage(podiumImg, 145, 550 + stageGapY, 460, 156);
+      ctx.drawImage(podiumImg, 375 - podW * 0.5, podY, podW, podH);
     } else {
       ctx.fillStyle = 'rgba(74, 44, 29, 0.28)';
-      ctx.beginPath(); ctx.ellipse(375, 640 + stageGapY, 220, 52, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(375, podY + podH * 0.56, podW * 0.48, 48, 0, 0, Math.PI * 2); ctx.fill();
     }
 
     var top3 = (NS.Storage && NS.Storage.getTopDpsFoods) ? NS.Storage.getTopDpsFoods(3) : ['food_01', 'food_02', 'food_03'];
     var fStats = (save && save.foodStats) || {};
     var heroAnims = state.homeHeroAnim || {};
+    var heroBaseY = podY + Math.round(18 * stSc);
+    var sideDx = Math.round(160 * heroSpreadSc);
     var squad = [
-      { id: top3[1] || 'food_02', x: 206, y: 548 + stageGapY, sc: 1.40, phase: 0.9, isMvp: false, hx: 156, hy: 464 + stageGapY, hw: 100, hh: 132 },
-      { id: top3[2] || 'food_03', x: 544, y: 548 + stageGapY, sc: 1.40, phase: 1.8, isMvp: false, hx: 494, hy: 464 + stageGapY, hw: 100, hh: 132 },
-      { id: top3[0] || 'food_01', x: 375, y: 518 + stageGapY, sc: 2.04, phase: 0, isMvp: true, hx: 318, hy: 434 + stageGapY, hw: 114, hh: 162 }
+      { id: top3[1] || 'food_02', x: 375 - sideDx, y: heroBaseY, sc: 1.32 * heroSpreadSc, phase: 0.9, isMvp: false, hw: 96, hh: 126 },
+      { id: top3[2] || 'food_03', x: 375 + sideDx, y: heroBaseY, sc: 1.32 * heroSpreadSc, phase: 1.8, isMvp: false, hw: 96, hh: 126 },
+      { id: top3[0] || 'food_01', x: 375, y: heroBaseY - Math.round(28 * stSc), sc: 1.92 * heroSpreadSc, phase: 0, isMvp: true, hw: 112, hh: 154 }
     ];
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+    var spotY = heroBaseY - Math.round(18 * stSc);
     var spotG = Art.getCachedRadialGradient
-      ? Art.getCachedRadialGradient(ctx, 'home_hero_spot_' + Math.round(stageGapY), 375, 526 + stageGapY, 12, 375, 526 + stageGapY, 110, [
+      ? Art.getCachedRadialGradient(ctx, 'home_hero_spot_' + Math.round(spotY), 375, spotY, 12, 375, spotY, 108, [
           [0, 'rgba(250, 204, 21, 0.34)'],
           [1, 'rgba(250, 204, 21, 0)']
         ])
-      : ctx.createRadialGradient(375, 526 + stageGapY, 12, 375, 526 + stageGapY, 110);
+      : ctx.createRadialGradient(375, spotY, 12, 375, spotY, 108);
     ctx.fillStyle = spotG;
-    ctx.beginPath(); ctx.arc(375, 526 + stageGapY, 110, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(375, spotY, 108, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
     var crownIcon = NS.Assets ? NS.Assets.getImage('ui', 'icon_dps_crown') : null;
@@ -16425,43 +16959,34 @@
       Art.drawFoodUnit(ctx, hm.id, hm.x, hm.y, hm.sc, hLv, t, hAnim, false, quality);
       if (hm.isMvp) {
         var crownBob = Math.sin(t * 2.6) * 4;
-        if (crownIcon) Art.drawImageContain(ctx, crownIcon, hm.x, hm.y - 100 + crownBob, 56, 46);
-        else Art.drawStrokedText(ctx, '👑', hm.x, hm.y - 100 + crownBob, 'bold 34px sans-serif', '#FACC15', TEXT_STROKE, 4);
+        if (crownIcon) Art.drawImageContain(ctx, crownIcon, hm.x, hm.y - Math.round(96 * heroSpreadSc) + crownBob, 56, 46);
+        else Art.drawStrokedText(ctx, '👑', hm.x, hm.y - Math.round(96 * heroSpreadSc) + crownBob, 'bold 34px sans-serif', '#FACC15', TEXT_STROKE, 4);
       }
-      addMidHit(this, 'btn_home_hero', hm.hx, hm.hy, hm.hw, hm.hh, hm.id);
+      this.addHit('btn_home_hero', Math.round(hm.x - hm.hw * 0.5), Math.round(hm.y - hm.hh * 0.62), hm.hw, hm.hh, hm.id);
     }
 
-    // Upper-right Slim Chef Girl
+    // Upper-right Showcase Theme Pill (🎨 换景, 96x38) cleanly above Slim Chef Girl
+    var themePillX = 632, themePillY = hl.stageTopY + 4, themePillW = 96, themePillH = 38;
+    var themePressed = this.isPressed('btn_home_theme');
+    Art.fillRoundRect(ctx, themePillX, themePillY + (themePressed ? 2 : 0), themePillW, themePillH, 14, 'rgba(58, 30, 14, 0.90)', '#FBBF24', 2.4);
+    Art.drawStrokedText(ctx, '🎨 换景', themePillX + themePillW * 0.5, themePillY + themePillH * 0.5 + (themePressed ? 2 : 0), 'bold 18px sans-serif', '#FEF3C7', '#2A1205', 3);
+    this.addHit('btn_home_theme', themePillX, themePillY, themePillW, themePillH);
+
+    // Upper-right Slim Chef Girl strictly below theme pill & above right side buttons
+    var chefTopY = themePillY + themePillH + 10;
+    var chefH = 138;
     var chefMood = (state.chefSpeech && state.chefSpeech.timer > 0) ? (state.chefMood || 'happy') : ((state.homeHeroSpeech && state.homeHeroSpeech.timer > 0) ? 'cheer' : '');
     var chefHomeKey = chefMood === 'cheer' ? 'chef_girl_cheer' : (chefMood === 'happy' ? 'chef_girl_happy' : 'chef_girl');
     var chefHomeImg = NS.Assets ? (NS.Assets.getImage('ui', chefHomeKey) || NS.Assets.getImage('ui', 'chef_girl')) : null;
-    if (chefHomeImg) Art.drawImageContain(ctx, chefHomeImg, 678, 359 + stageGapY, 98, 154);
-    addMidHit(this, 'btn_home_chef', 628, 282 + stageGapY, 100, 154);
+    if (chefHomeImg) Art.drawImageContain(ctx, chefHomeImg, 680, chefTopY + chefH * 0.5, 92, chefH);
+    this.addHit('btn_home_chef', 634, chefTopY, 94, chefH);
 
-    // DPS King Nine-Slice Banner directly below podium
-    var lvHist = (NS.Storage && NS.Storage.getLevelDpsHistory) ? NS.Storage.getLevelDpsHistory() : [];
-    var latestRun = lvHist[0] || null;
-    var mvpId = latestRun ? latestRun.mvpId : (top3[0] || 'food_01');
-    var mvpName = latestRun ? latestRun.mvpName : ((Config.FOODS[mvpId] && Config.FOODS[mvpId].name) || '汉堡队长');
-    var mvpTotalDmg = (fStats[mvpId] && fStats[mvpId].totalDmg) || 0;
-    var dpsFrame = NS.Assets ? NS.Assets.getImage('ui', 'ui_dps_badge_frame') : null;
-    var dpsY = 716 + stageGapY;
-    if (dpsFrame) Art.drawNineSlice(ctx, dpsFrame, 152, dpsY, 446, 48, 20);
-    else Art.fillRoundRect(ctx, 152, dpsY, 446, 48, 18, '#4A2C1D', '#FBBF24', 3);
-    Art.fillRoundRect(ctx, 164, dpsY + 6, 422, 36, 12, 'rgba(34, 15, 6, 0.64)', null, 0);
-    var dpsText = latestRun
-      ? ('🔥 ' + latestRun.title + ' 输出王:' + mvpName + '(' + Art.formatCompactNum(latestRun.mvpDmg) + ') [榜单▶]')
-      : (mvpTotalDmg > 0 ? ('🔥 输出王：' + mvpName + ' · ' + Art.formatCompactNum(mvpTotalDmg) + ' [榜单▶]') : ('🔥 输出王：' + mvpName + ' · 出战累计 [输出榜▶]'));
-    Art.drawStrokedText(ctx, dpsText, 375, dpsY + 24, 'bold 18px sans-serif', '#FEF08A', '#2A1205', 4);
-    addMidHit(this, 'btn_dps_board', 152, dpsY, 446, 48);
+    // Symmetrical Side Columns (Left 2: 补给 / 攻略; Right 2: 扭蛋 / 排行 — ALL 94x94!)
+    var sideW = 94, sideH = 94;
+    var sideY1 = Math.max(chefTopY + chefH + 14, Math.min(hl.dpsY - sideH * 2 - 28, Math.round(stCy - 18)));
+    var sideY2 = sideY1 + sideH + 16;
 
-    // Uniform Symmetrical Side Columns (ALL 100x92, 16px vertical gap!)
-    var sideW = 100, sideH = 92;
-    var sideY1 = 342 + stageGapY;
-    var sideY2 = 450 + stageGapY;
-    var sideY3 = 558 + stageGapY;
-
-    // Left Column (3 uniform buttons: 补给 / 攻略 / 换景)
+    // Left Column (x=22)
     var boxLeft = NS.Ad.getLimit('AD_07') - NS.Ad.getUsedCount('AD_07');
     var extSupplyImg = NS.Assets ? NS.Assets.getImage('ui', 'supply_box') : null;
     Art.drawGuochaoButton(ctx, 22, sideY1, sideW, sideH, {
@@ -16471,9 +16996,9 @@
       pressed: this.isPressed('btn_supply_box'),
       bounceScale: this.getBtnScale('btn_supply_box')
     });
-    if (extSupplyImg) ctx.drawImage(extSupplyImg, 47, sideY1 + 6, 50, 48);
-    addMidHit(this, 'btn_supply_box', 22, sideY1, sideW, sideH);
-    if (dots.supplyBox) Art.drawRedDot(ctx, 112, sideY1 + 6, t);
+    if (extSupplyImg) ctx.drawImage(extSupplyImg, 44, sideY1 + 6, 50, 48);
+    this.addHit('btn_supply_box', 22, sideY1, sideW, sideH);
+    if (dots.supplyBox) Art.drawRedDot(ctx, 108, sideY1 + 6, t);
 
     var guideNavImg = NS.Assets ? NS.Assets.getImage('ui', 'icon_nav_guide') : null;
     Art.drawGuochaoButton(ctx, 22, sideY2, sideW, sideH, {
@@ -16482,85 +17007,112 @@
       pressed: this.isPressed('btn_home_guide'),
       bounceScale: this.getBtnScale('btn_home_guide')
     });
-    if (guideNavImg) Art.drawImageContain(ctx, guideNavImg, 72, sideY2 + 30, 48, 44);
-    addMidHit(this, 'btn_home_guide', 22, sideY2, sideW, sideH);
+    if (guideNavImg) Art.drawImageContain(ctx, guideNavImg, 69, sideY2 + 30, 46, 44);
+    this.addHit('btn_home_guide', 22, sideY2, sideW, sideH);
 
-    var themeNavImg = NS.Assets ? NS.Assets.getImage('ui', 'icon_home_theme') : null;
-    Art.drawGuochaoButton(ctx, 22, sideY3, sideW, sideH, {
-      theme: 'wood_sq', label: themeNavImg ? '' : '🎨',
-      subLabel: '换景', subFont: 'bold 19px sans-serif',
-      pressed: this.isPressed('btn_home_theme'),
-      bounceScale: this.getBtnScale('btn_home_theme')
-    });
-    if (themeNavImg) Art.drawImageContain(ctx, themeNavImg, 72, sideY3 + 30, 46, 44);
-    addMidHit(this, 'btn_home_theme', 22, sideY3, sideW, sideH);
-
-    // Right Column (2 uniform buttons aligned exactly with Left row 2 & row 3: 扭蛋 / 排行)
+    // Right Column (x=634, mirror-aligned with Left Column!)
     var gachaNavImg = NS.Assets ? NS.Assets.getImage('ui', 'icon_nav_gacha') : null;
-    Art.drawGuochaoButton(ctx, 628, sideY2, sideW, sideH, {
+    Art.drawGuochaoButton(ctx, 634, sideY1, sideW, sideH, {
       theme: 'wood_sq', label: gachaNavImg ? '' : '🎰',
       subLabel: '扭蛋', subFont: 'bold 19px sans-serif',
       pressed: this.isPressed('btn_gacha'),
       bounceScale: this.getBtnScale('btn_gacha')
     });
-    if (gachaNavImg) Art.drawImageContain(ctx, gachaNavImg, 678, sideY2 + 30, 48, 44);
-    addMidHit(this, 'btn_gacha', 628, sideY2, sideW, sideH);
-    if (dots.gacha) Art.drawRedDot(ctx, 718, sideY2 + 6, t);
+    if (gachaNavImg) Art.drawImageContain(ctx, gachaNavImg, 681, sideY1 + 30, 46, 44);
+    this.addHit('btn_gacha', 634, sideY1, sideW, sideH);
+    if (dots.gacha) Art.drawRedDot(ctx, 720, sideY1 + 6, t);
 
-    Art.drawGuochaoButton(ctx, 628, sideY3, sideW, sideH, {
+    Art.drawGuochaoButton(ctx, 634, sideY2, sideW, sideH, {
       theme: 'wood_sq', label: '🏆', font: 'bold 30px sans-serif',
       subLabel: '排行', subFont: 'bold 19px sans-serif',
       pressed: this.isPressed('btn_rank'),
       bounceScale: this.getBtnScale('btn_rank')
     });
-    addMidHit(this, 'btn_rank', 628, sideY3, sideW, sideH);
+    this.addHit('btn_rank', 634, sideY2, sideW, sideH);
 
-    // Combat Action Hub - Upper Tier: Wide Chapter Cassette Strip (x=24..726)
-    var chY = 784 + chapterGapY;
+    // DPS King Nine-Slice Banner directly below showcase
+    var lvHist = (NS.Storage && NS.Storage.getLevelDpsHistory) ? NS.Storage.getLevelDpsHistory() : [];
+    var latestRun = lvHist[0] || null;
+    var mvpId = latestRun ? latestRun.mvpId : (top3[0] || 'food_01');
+    var mvpName = latestRun ? latestRun.mvpName : ((Config.FOODS[mvpId] && Config.FOODS[mvpId].name) || '汉堡队长');
+    var mvpTotalDmg = (fStats[mvpId] && fStats[mvpId].totalDmg) || 0;
+    var dpsFrame = NS.Assets ? NS.Assets.getImage('ui', 'ui_dps_badge_frame') : null;
+    var dpsY = hl.dpsY;
+    if (dpsFrame) Art.drawNineSlice(ctx, dpsFrame, 152, dpsY, 446, hl.dpsH, 20);
+    else Art.fillRoundRect(ctx, 152, dpsY, 446, hl.dpsH, 18, '#4A2C1D', '#FBBF24', 3);
+    Art.fillRoundRect(ctx, 164, dpsY + 6, 422, 36, 12, 'rgba(34, 15, 6, 0.64)', null, 0);
+    var dpsText = latestRun
+      ? ('🔥 ' + latestRun.title + ' 输出王:' + mvpName + '(' + Art.formatCompactNum(latestRun.mvpDmg) + ') [榜单▶]')
+      : (mvpTotalDmg > 0 ? ('🔥 输出王：' + mvpName + ' · ' + Art.formatCompactNum(mvpTotalDmg) + ' [榜单▶]') : ('🔥 输出王：' + mvpName + ' · 出战累计 [输出榜▶]'));
+    Art.drawStrokedText(ctx, dpsText, 375, dpsY + 24, 'bold 18px sans-serif', '#FEF08A', '#2A1205', 4);
+    this.addHit('btn_dps_board', 152, dpsY, 446, hl.dpsH);
+
+    // Zone C Upper: Chapter Cassette Strip with ACCURATE per-chapter stars (<= 30!)
+    var chY = hl.chY;
+    var chStars = (NS.Storage && NS.Storage.getChapterStars) ? NS.Storage.getChapterStars(chIdx) : Math.min(30, NS.Storage.getTotalStars());
+    var chFullStar = chStars >= 30;
+    var chStarLabel = (chFullStar ? '👑 本章 ★ ' : '本章 ★ ') + chStars + ' / 30';
     var ribbonImg = NS.Assets ? NS.Assets.getImage('ui', 'home_banner_ribbon') : null;
     if (ribbonImg) {
       ctx.drawImage(ribbonImg, 96, chY - 6, 558, 102);
     } else {
-      Art.fillRoundRect(ctx, 104, chY, 542, 90, 22, '#FEF3C7', OUTLINE, 4);
+      Art.fillRoundRect(ctx, 104, chY, 542, hl.chH, 22, '#FEF3C7', OUTLINE, 4);
     }
     Art.drawStrokedText(ctx, chCfg.name + ' · 装修+' + Math.round(NS.Storage.getGlobalDecorAtkBonus() * 100) + '%攻', 375, chY + 26, 'bold 21px sans-serif', '#FFFBEB', TEXT_STROKE, 4);
-    Art.drawProgressBar25D(ctx, { x: 175, y: chY + 52, w: 400, h: 24, ratio: Math.min(1, NS.Storage.getTotalStars() / 30), theme: 'star', time: t, label: '★ ' + NS.Storage.getTotalStars() + ' / 30', font: 'bold 18px sans-serif' });
-    addMidHit(this, 'btn_chapter_ribbon', 104, chY, 542, 90);
+    Art.drawProgressBar25D(ctx, { x: 175, y: chY + 52, w: 400, h: 24, ratio: Math.min(1, chStars / 30), theme: 'star', time: t, label: chStarLabel, font: 'bold 18px sans-serif' });
+    this.addHit('btn_chapter_ribbon', 104, chY, 542, hl.chH);
 
     Art.drawGuochaoButton(ctx, 24, chY + 10, 70, 70, { theme: 'arrow_l', pressed: this.isPressed('btn_home_ch_prev') });
-    addMidHit(this, 'btn_home_ch_prev', 24, chY + 10, 70, 70);
+    this.addHit('btn_home_ch_prev', 24, chY + 10, 70, 70);
     Art.drawGuochaoButton(ctx, 656, chY + 10, 70, 70, { theme: 'arrow_r', pressed: this.isPressed('btn_home_ch_next') });
-    addMidHit(this, 'btn_home_ch_next', 656, chY + 10, 70, 70);
+    this.addHit('btn_home_ch_next', 656, chY + 10, 70, 70);
 
-    // Combat Action Hub - Lower Tier: Golden Trio Battle Row (x=22..728, fully symmetrical!)
-    var trioBaseY = 897 + hubGapY;
-    var wingY = trioBaseY + 5;
-    var wingW = 156, wingH = 118;
+    // Zone C Lower: Unified Ornate Guochao Trio Battle Row (x=22..728, consistent double carved frames & aligned baselines!)
+    var trioBaseY = hl.trioY;
+    var trioH = hl.trioH;
+    var wingY = hl.wingY;
+    var wingW = 156, wingH = hl.wingH;
+    var drawOrnateTrioCard = function (cx, cy, cw, ch, cTop, cMid, cBot, bevel, rimCol, innerRim, pressed, scale) {
+      var sink = pressed ? 3 : 0;
+      ctx.save();
+      ctx.translate(cx + cw * 0.5, cy + ch * 0.5 + sink);
+      ctx.scale(scale, scale);
+      Art.fillRoundRect(ctx, -cw * 0.5, -ch * 0.5 + 6, cw, ch, 24, bevel, null, 0);
+      var cg = ctx.createLinearGradient(0, -ch * 0.5, 0, ch * 0.5);
+      cg.addColorStop(0, cTop);
+      cg.addColorStop(0.55, cMid);
+      cg.addColorStop(1, cBot);
+      Art.fillRoundRect(ctx, -cw * 0.5, -ch * 0.5, cw, ch, 24, cg, rimCol, 4);
+      Art.roundRectPath(ctx, -cw * 0.5 + 5, -ch * 0.5 + 5, cw - 10, ch - 10, 19);
+      ctx.strokeStyle = innerRim; ctx.lineWidth = 2; ctx.stroke();
+      Art.fillRoundRect(ctx, -cw * 0.5 + 10, -ch * 0.5 + 6, cw - 20, Math.round(ch * 0.28), 14, 'rgba(255, 255, 255, 0.20)', null, 0);
+      // Four carved golden corner studs for unified guochao trim
+      ctx.fillStyle = '#FEF08A';
+      var studPts = [[-cw * 0.5 + 13, -ch * 0.5 + 13], [cw * 0.5 - 13, -ch * 0.5 + 13], [-cw * 0.5 + 13, ch * 0.5 - 13], [cw * 0.5 - 13, ch * 0.5 - 13]];
+      for (var si = 0; si < 4; si++) {
+        ctx.beginPath(); ctx.arc(studPts[si][0], studPts[si][1], 2.8, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    };
 
-    // Left Wing Card: 选关 (sky-blue / warm-gold 3D glossy card)
+    // Left Wing Card: 选关 (warm azure-gold carved frame)
     var lvPressed = this.isPressed('btn_level_select');
     var lvBounce = lvPressed ? 0.95 : this.getBtnScale('btn_level_select');
     var lvSink = lvPressed ? 3 : 0;
+    drawOrnateTrioCard(22, wingY, wingW, wingH, '#0EA5E9', '#0369A1', '#0C4A6E', '#082F49', '#FACC15', 'rgba(254, 240, 138, 0.55)', lvPressed, lvBounce);
     ctx.save();
     ctx.translate(22 + wingW * 0.5, wingY + wingH * 0.5 + lvSink);
     ctx.scale(lvBounce, lvBounce);
-    Art.fillRoundRect(ctx, -wingW * 0.5, -wingH * 0.5 + 5, wingW, wingH, 22, '#082F49', null, 0);
-    var lvGrad = ctx.createLinearGradient(0, -wingH * 0.5, 0, wingH * 0.5);
-    lvGrad.addColorStop(0, '#0EA5E9');
-    lvGrad.addColorStop(0.55, '#0369A1');
-    lvGrad.addColorStop(1, '#0C4A6E');
-    Art.fillRoundRect(ctx, -wingW * 0.5, -wingH * 0.5, wingW, wingH, 22, lvGrad, '#FACC15', 3.5);
-    Art.fillRoundRect(ctx, -wingW * 0.5 + 8, -wingH * 0.5 + 5, wingW - 16, 30, 14, 'rgba(224, 242, 254, 0.24)', null, 0);
     var extStarChest = NS.Assets ? NS.Assets.getImage('ui', 'star_chest') : null;
     if (extStarChest) Art.drawImageContain(ctx, extStarChest, 0, -wingH * 0.5 + 30, 42, 42);
     else Art.drawStrokedText(ctx, '🗺️', 0, -wingH * 0.5 + 30, 'bold 30px sans-serif', '#FEF08A', '#082F49', 3);
     Art.drawStrokedText(ctx, '选关', 0, -wingH * 0.5 + 66, 'bold 24px sans-serif', '#FFFBEB', '#2A1205', 4);
     Art.drawStrokedText(ctx, '进度 ' + Math.min(80, save.unlockedLevel) + '/80', 0, -wingH * 0.5 + 96, 'bold 18px sans-serif', '#FEF08A', '#2A1205', 3);
     ctx.restore();
-    addMidHit(this, 'btn_level_select', 22, wingY, wingW, wingH);
+    this.addHit('btn_level_select', 22, wingY, wingW, wingH);
     if (dots.starChest) Art.drawRedDot(ctx, 166, wingY + 10, t);
 
-    // Center Super Primary Battle Button (x=192, w=366, h=128)
+    // Center Super Primary Battle Button (emerald-gold carved frame, aligned on same Trio row)
     var chStartLv = (chIdx - 1) * 10 + 1;
     var chMaxLv = chIdx * 10;
     var isChUnlocked = save.unlockedLevel >= chStartLv;
@@ -16570,37 +17122,33 @@
     var playPressed = this.isPressed('btn_start_current');
     var playPulse = playPressed ? 0.94 : (1 + Math.sin(t * 2.6) * 0.012);
     var playSink = playPressed ? 3 : 0;
+    if (isChUnlocked) {
+      drawOrnateTrioCard(192, trioBaseY, 366, trioH, '#22C55E', '#15803D', '#14532D', '#052E16', '#FACC15', 'rgba(254, 240, 138, 0.72)', playPressed, playPulse);
+    } else {
+      drawOrnateTrioCard(192, trioBaseY, 366, trioH, '#F59E0B', '#B45309', '#78350F', '#451A03', '#FDE047', 'rgba(254, 240, 138, 0.62)', playPressed, playPulse);
+    }
     ctx.save();
-    ctx.translate(375, trioBaseY + 64 + playSink);
+    ctx.translate(375, trioBaseY + trioH * 0.5 + playSink);
     ctx.scale(playPulse, playPulse);
     if (playImg && isChUnlocked) {
-      ctx.drawImage(playImg, -183, -64, 366, 128);
-      Art.drawStrokedText(ctx, playLabel, 0, -2, 'bold 26px sans-serif', '#FFFBEB', TEXT_STROKE, 6);
-    } else {
-      Art.drawGuochaoButton(ctx, -183, -64, 366, 128, {
-        theme: isChUnlocked ? 'jade' : 'gold',
-        label: playLabel, font: 'bold 26px sans-serif', pressed: playPressed
-      });
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      ctx.drawImage(playImg, -172, -56, 344, 112);
+      ctx.restore();
     }
+    Art.drawStrokedText(ctx, playLabel, 0, -10, 'bold 28px sans-serif', '#FFFBEB', '#1A0B04', 5.5);
+    Art.drawStrokedText(ctx, isChUnlocked ? ('点击即刻出战 · 守护5份夜宵') : ('先通关上一章即可开启'), 0, 28, 'bold 18px sans-serif', '#FEF08A', '#1A0B04', 3.5);
     ctx.restore();
-    addMidHit(this, 'btn_start_current', 192, trioBaseY, 366, 128);
+    this.addHit('btn_start_current', 192, trioBaseY, 366, trioH);
 
-    // Right Wing Card: 无尽 (starlight dark-purple 3D glossy card)
+    // Right Wing Card: 无尽 (crimson-purple gold carved frame)
     var enPressed = this.isPressed('btn_start_endless');
     var enBounce = enPressed ? 0.95 : this.getBtnScale('btn_start_endless');
     var enSink = enPressed ? 3 : 0;
+    drawOrnateTrioCard(572, wingY, wingW, wingH, '#7C3AED', '#5B21B6', '#3B0764', '#1E1B4B', '#FACC15', 'rgba(254, 240, 138, 0.55)', enPressed, enBounce);
     ctx.save();
     ctx.translate(572 + wingW * 0.5, wingY + wingH * 0.5 + enSink);
     ctx.scale(enBounce, enBounce);
-    Art.fillRoundRect(ctx, -wingW * 0.5, -wingH * 0.5 + 5, wingW, wingH, 22, '#1E1B4B', null, 0);
-    var enGrad = ctx.createLinearGradient(0, -wingH * 0.5, 0, wingH * 0.5);
-    enGrad.addColorStop(0, '#7C3AED');
-    enGrad.addColorStop(0.55, '#4C1D95');
-    enGrad.addColorStop(1, '#2E1065');
-    Art.fillRoundRect(ctx, -wingW * 0.5, -wingH * 0.5, wingW, wingH, 22, enGrad, '#FACC15', 3.5);
-    Art.roundRectPath(ctx, -wingW * 0.5 + 4, -wingH * 0.5 + 4, wingW - 8, wingH - 8, 18);
-    ctx.strokeStyle = 'rgba(216, 180, 254, 0.50)'; ctx.lineWidth = 1.6; ctx.stroke();
-    Art.fillRoundRect(ctx, -wingW * 0.5 + 8, -wingH * 0.5 + 5, wingW - 16, 28, 14, 'rgba(233, 213, 255, 0.16)', null, 0);
     if (quality !== 'low') {
       var stPts = [[-54, -36], [52, -32], [-46, 8], [56, 14]];
       ctx.fillStyle = '#FEF08A';
@@ -16614,15 +17162,20 @@
     Art.drawStrokedText(ctx, '无尽', 0, -wingH * 0.5 + 66, 'bold 24px sans-serif', '#FFFBEB', '#2A1205', 4);
     Art.drawStrokedText(ctx, '最高第' + (save.endlessBestWave || 0) + '波', 0, -wingH * 0.5 + 96, 'bold 18px sans-serif', '#E9D5FF', '#2A1205', 3);
     ctx.restore();
-    addMidHit(this, 'btn_start_endless', 572, wingY, wingW, wingH);
-    ctx.restore();
+    this.addHit('btn_start_endless', 572, wingY, wingW, wingH);
 
-    // Bottom Dock Bar anchored to safeBottomY - 122 (clean wood bar, NO version watermark!)
+    // Bottom Dock Bar ALWAYS flush to safeBottomY - 122 (icons 60x60 at dockY+8, labels 21px at dockY+84 -> >=16px margin, ZERO clip!)
+    var dockH = hl.dockH;
     var dockImg = NS.Assets ? NS.Assets.getImage('ui', 'home_dock_bar') : null;
     if (dockImg) {
-      ctx.drawImage(dockImg, 10, dockY + 8, W - 20, 114);
+      ctx.drawImage(dockImg, 8, dockY, W - 16, dockH);
     } else {
-      Art.fillRoundRect(ctx, 14, dockY + 12, W - 28, 108, 24, '#4A2C1D', '#F59E0B', 4);
+      Art.fillRoundRect(ctx, 12, dockY + 2, W - 24, dockH - 4, 22, '#4A2C1D', '#F59E0B', 4);
+    }
+    // Extend warm dark wood below safeBottomY down to vp.viewBottom (Home Indicator area) so no raw gap shows
+    if (vp.viewBottom > dockY + dockH) {
+      ctx.fillStyle = '#2B160B';
+      ctx.fillRect(vp.viewLeft, dockY + dockH, vp.viewW, vp.viewBottom - (dockY + dockH));
     }
     var navs = [
       { id: 'btn_codex', label: '图鉴', icon: '📖', imgKey: 'icon_nav_codex', dot: dots.codex },
@@ -16636,39 +17189,36 @@
       var nx = 20 + i * 119;
       var n = navs[i];
       var navImg = NS.Assets ? NS.Assets.getImage('ui', n.imgKey) : null;
-      var nDy = this.isPressed(n.id) ? 4 : 0;
+      var nDy = this.isPressed(n.id) ? 3 : 0;
       if (navImg) {
-        ctx.drawImage(navImg, nx + 16, dockY + 2 + nDy, 68, 68);
-        Art.drawStrokedText(ctx, n.label, nx + 50, dockY + 89 + nDy, 'bold 22px sans-serif', '#FFFBEB', TEXT_STROKE, 4);
+        ctx.drawImage(navImg, nx + 20, dockY + 8 + nDy, 60, 60);
+        Art.drawStrokedText(ctx, n.label, nx + 50, dockY + 84 + nDy, 'bold 21px sans-serif', '#FFFBEB', TEXT_STROKE, 4);
       } else {
-        Art.drawCandyButton(ctx, nx, dockY + 4, 101, 104, {
-          label: n.icon, subLabel: n.label, font: 'bold 26px sans-serif', subFont: 'bold 22px sans-serif',
+        Art.drawCandyButton(ctx, nx, dockY + 8, 101, 102, {
+          label: n.icon, subLabel: n.label, font: 'bold 26px sans-serif', subFont: 'bold 21px sans-serif',
           topColor: '#F59E0B', botColor: '#D97706', bevelColor: '#78350F', radius: 20, pressed: this.isPressed(n.id)
         });
       }
-      this.addHit(n.id, nx, dockY, 101, 114);
-      if (n.dot) Art.drawRedDot(ctx, nx + 76, dockY + 6, t);
+      this.addHit(n.id, nx, dockY, 101, dockH);
+      if (n.dot) Art.drawRedDot(ctx, nx + 76, dockY + 10, t);
     }
 
-    // Top-most Z-index speech bubbles (btn_chef_open_guide strictly drawn LAST, clear of Boss tag & Diorama!)
+    // Top-most Z-index speech bubbles (btn_chef_open_guide strictly drawn LAST, clear of all buttons & heroes!)
     if (Art.drawSpeechBubble) {
       var hasChefTip = Boolean(state.chefSpeech && state.chefSpeech.timer > 0);
       var spText = hasChefTip
         ? ('💡 ' + state.chefSpeech.text)
         : ((state.homeHeroSpeech && state.homeHeroSpeech.timer > 0) ? state.homeHeroSpeech.text : '“点我查看厨房攻略~”');
-      ctx.save();
-      ctx.translate(midCenterX, midOffsetY);
-      ctx.scale(midScale, midScale);
-      ctx.translate(-midCenterX, 0);
+      var bubY = chefTopY + 34;
       if (hasChefTip) {
-        Art.drawSpeechBubble(ctx, 646, 322 + stageGapY, spText, 1, { maxWidth: 204, minTop: 240 + stageGapY, font: 'bold 18px sans-serif' });
-        Art.fillRoundRect(ctx, 506, 330 + stageGapY, 114, 36, 10, '#78350F', '#FACC15', 2.2);
-        Art.drawStrokedText(ctx, '完整攻略 ▶', 563, 348 + stageGapY, 'bold 18px sans-serif', '#FEF08A', TEXT_STROKE, 2.5);
-        addMidHit(this, 'btn_chef_open_guide', 506, 330 + stageGapY, 114, 44);
+        Art.drawSpeechBubble(ctx, 624, bubY, spText, 1, { maxWidth: 196, minTop: hl.stageTopY + 2, font: 'bold 18px sans-serif' });
+        var cgBtnY = Math.min(sideY1 - 48, chefTopY + 70);
+        Art.fillRoundRect(ctx, 502, cgBtnY, 118, 38, 10, '#78350F', '#FACC15', 2.2);
+        Art.drawStrokedText(ctx, '完整攻略 ▶', 561, cgBtnY + 19, 'bold 18px sans-serif', '#FEF08A', TEXT_STROKE, 2.5);
+        this.addHit('btn_chef_open_guide', 502, cgBtnY, 118, 42);
       } else {
-        Art.drawSpeechBubble(ctx, 646, 286 + stageGapY, spText, 1, { maxWidth: 204, minTop: 240 + stageGapY, font: 'bold 18px sans-serif' });
+        Art.drawSpeechBubble(ctx, 624, bubY, spText, 1, { maxWidth: 196, minTop: hl.stageTopY + 2, font: 'bold 18px sans-serif' });
       }
-      ctx.restore();
     }
   };
 
@@ -17123,7 +17673,7 @@
       var tBonus = NS.Storage.getTalentBonuses ? NS.Storage.getTalentBonuses() : { startGold: 0, atkBonus: 0, extraSlots: 0 };
       Art.fillRoundRect(ctx, 30, 190, 690, 86, 22, 'rgba(254, 243, 199, 0.94)', '#92400E', 4);
       Art.drawStrokedText(ctx, '初始金币+' + tBonus.startGold + '  |  全队攻击+' + Math.round(tBonus.atkBonus * 100) + '%  |  开局格+' + tBonus.extraSlots, 375, 218, 'bold 22px sans-serif', '#EA580C', null, 0);
-      Art.drawStrokedText(ctx, '拥有金币：🪙 ' + dispCoins, 375, 254, 'bold 21px sans-serif', '#78350F', null, 0);
+      Art.drawCoinLabel(ctx, String(dispCoins), 375, 254, { prefix: '拥有金币：', font: 'bold 21px sans-serif', fill: '#78350F', stroke: null, strokeWidth: 0, iconSize: 22 });
 
       var talents = Config.CHEF_TALENTS || [];
       for (var ti = 0; ti < talents.length; ti++) {
@@ -17139,7 +17689,11 @@
         if (tlImg) Art.drawImageContain(ctx, tlImg, 115, ty + 99, 114, 114);
         Art.drawStrokedText(ctx, tl.name + '  Lv.' + curLv + '/' + tl.maxLv, 200, ty + 56, 'bold 25px sans-serif', '#4A2C1D', null, 0, 'left');
         Art.drawStrokedText(ctx, tl.desc, 200, ty + 102, 'bold 20px sans-serif', '#78350F', null, 0, 'left');
-        Art.drawStrokedText(ctx, isMax ? '已达最高级' : ('升级消耗：🪙 ' + cost), 200, ty + 148, 'bold 20px sans-serif', '#0369A1', null, 0, 'left');
+        if (isMax) {
+          Art.drawStrokedText(ctx, '已达最高级', 200, ty + 148, 'bold 20px sans-serif', '#0369A1', null, 0, 'left');
+        } else {
+          Art.drawCoinLabel(ctx, String(cost), 200, ty + 148, { prefix: '升级消耗：', align: 'left', font: 'bold 20px sans-serif', fill: '#0369A1', stroke: null, strokeWidth: 0, iconSize: 22 });
+        }
         var tBtnX = 516 + this.getBtnOffsetX('btn_talent_upgrade:' + tl.id);
         Art.drawCandyButton(ctx, tBtnX, ty + 56, 182, 86, {
           label: isMax ? '已满级' : (canUp ? '研习升级' : '金币不足'),
@@ -17425,6 +17979,11 @@
       }
     }
     if (Art.drawSpriteEffects) Art.drawSpriteEffects(ctx, eng.effects, 'ground');
+
+    // v1.9.0: Draggable Slider Rail metallic track underneath the mobile plate
+    if (eng.sliderRail && Art.drawSliderRail) {
+      Art.drawSliderRail(ctx, eng.sliderRail, this.time, (state.drag && state.drag.active) ? state.drag.railHoverNode : -1);
+    }
 
     // Layer 1: Strategic 6x7 Slots & Range Preview
     for (var i = 0; i < eng.cells.length; i++) {
@@ -17865,11 +18424,12 @@
     Art.drawStrokedText(ctx, eng.levelCfg.name, 124, row1Y + 24, lvNameFont, '#FEF3C7', '#2A1205', 4);
 
     Art.fillRoundRect(ctx, 238, row1Y, 168, 48, 15, 'rgba(120, 53, 15, 0.92)', '#FACC15', 2.8);
-    Art.drawStrokedText(ctx, '🪙 ' + eng.gold, 322, row1Y + 24, 'bold 24px sans-serif', '#FEF08A', '#2A1205', 4);
+    Art.drawCoinLabel(ctx, String(eng.gold), 322, row1Y + 24, { font: 'bold 24px sans-serif', fill: '#FEF08A', stroke: '#2A1205', strokeWidth: 4, iconSize: 26 });
 
     Art.drawIconMedallion(ctx, 418, row1Y + 1, 46, 44, {
-      theme: isMuted ? 'crimson' : 'jade',
+      theme: 'wood',
       icon: isMuted ? '🔇' : '🔊',
+      labelColor: isMuted ? '#FCA5A5' : '#86EFAC',
       font: 'bold 22px sans-serif',
       pressed: this.isPressed('btn_toggle_mute')
     });
@@ -18144,18 +18704,28 @@
     var sumCost = eng.getSummonCost(), canSum = eng.canSummon();
     var hasEmptySlot = eng.getUnlockedEmptyCells().length > 0;
     var diffCoins = Math.max(0, sumCost - eng.gold);
-    var sumSubLabel;
-    if (!hasEmptySlot) sumSubLabel = '阵地已满';
-    else if (eng.phase !== 'PLAYING' || diffCoins === 0) sumSubLabel = (eng.summonCount === 0 ? ('🪙 ' + sumCost + ' 首召优惠') : ('🪙 ' + sumCost + ' 金币'));
-    else sumSubLabel = '差 ' + diffCoins + ' 币';
-    Art.drawGuochaoButton(ctx, 26 + this.getBtnOffsetX('btn_summon'), dockBtnY, 224, dockBtnH, {
+    var sumUseCoinLabel = hasEmptySlot && (eng.phase !== 'PLAYING' || diffCoins === 0);
+    var sumSubLabel = !hasEmptySlot ? '阵地已满' : (sumUseCoinLabel ? ' ' : ('差 ' + diffCoins + ' 币'));
+    var sumBtnX = 26 + this.getBtnOffsetX('btn_summon');
+    var sumPressed = this.isPressed('btn_summon');
+    Art.drawGuochaoButton(ctx, sumBtnX, dockBtnY, 224, dockBtnH, {
       theme: canSum ? 'jade' : 'wood_pill',
       label: '召唤美食', subLabel: sumSubLabel,
       font: 'bold 29px sans-serif', subFont: 'bold 20px sans-serif',
       disabled: !canSum, lightStyle: !canSum,
       textColor: canSum ? '#FFFBEB' : '#E7E5E4',
-      pressed: this.isPressed('btn_summon')
+      pressed: sumPressed
     });
+    if (sumUseCoinLabel) {
+      var subText = eng.summonCount === 0 ? (sumCost + ' 首召优惠') : (sumCost + ' 金币');
+      Art.drawCoinLabel(ctx, subText, sumBtnX + 112, dockBtnY + dockBtnH * 0.72 + (sumPressed ? 3 : 0), {
+        font: 'bold 20px sans-serif',
+        fill: canSum ? '#FEF08A' : '#E7E5E4',
+        stroke: '#2A1205',
+        strokeWidth: 3.2,
+        iconSize: 22
+      });
+    }
     this.addHit('btn_summon', 26, dockBtnY, 224, dockBtnH);
 
     var pairs = eng.getMergeablePairs();
@@ -18419,7 +18989,7 @@
       ctx.translate(518, walletY + 26);
       ctx.scale(wScale, wScale);
       if (icCoin) ctx.drawImage(icCoin, -17, -17, 34, 34);
-      else Art.drawStrokedText(ctx, '🪙', 0, 0, 'bold 22px sans-serif', '#FACC15', null, 0);
+      else Art.drawCoinIcon(ctx, 0, 0, 32);
       ctx.restore();
       var wVal = seq ? seq.walletCoins : ((state && state.save && state.save.totalCoins) || 0);
       ctx.save();
@@ -18904,7 +19474,8 @@
 
     // Resource + Hard Pity Gauge strictly inside SCROLL_INNER (x=156, w=438)
     Art.fillRoundRect(ctx, SCROLL_INNER.x, 182, SCROLL_INNER.w, 60, 14, '#2D180C', '#D97706', 2.8);
-    Art.drawStrokedText(ctx, '🪙 ' + (save.totalCoins || 0) + '   🧩 ' + (save.skinShards || 0) + '碎   🎫 ' + ((save.privilege && save.privilege.adFreeTickets) || 0) + '免广', 375, 198, 'bold 18px sans-serif', '#FEF08A', null, 0);
+    Art.drawCoinLabel(ctx, String(save.totalCoins || 0), SCROLL_INNER.x + 22, 198, { align: 'left', font: 'bold 18px sans-serif', fill: '#FEF08A', stroke: null, strokeWidth: 0, iconSize: 20 });
+    Art.drawStrokedText(ctx, '🧩 ' + (save.skinShards || 0) + '碎   🎫 ' + ((save.privilege && save.privilege.adFreeTickets) || 0) + '免广', SCROLL_INNER.x + SCROLL_INNER.w - 22, 198, 'bold 18px sans-serif', '#FEF08A', null, 0, 'right');
     Art.drawProgressBar25D(ctx, {
       x: SCROLL_INNER.x + 16, y: 212, w: SCROLL_INNER.w - 32, h: 22,
       ratio: Math.min(1, (gSt.pityCounter || 0) / Math.max(1, gSt.pityLimit || 5)),
@@ -19002,40 +19573,46 @@
       Art.drawStrokedText(ctx, '重复皮转10碎 · 5~20碎直兑整皮', 375, 722, 'bold 18px sans-serif', '#4A2C1D', null, 0);
     }
 
-    // 4 Action Buttons strictly inside SCROLL_INNER
+    // 4 Action Buttons strictly inside SCROLL_INNER (unified 3-tier palette: jade / gold / wood_pill, h=74px)
     var hasFree = gSt.freeRemaining > 0;
-    Art.drawGuochaoButton(ctx, SCROLL_INNER.x, 764, 212, 72, {
+    Art.drawGuochaoButton(ctx, SCROLL_INNER.x, 762, 212, 74, {
       theme: hasFree ? 'jade' : 'wood_pill',
       label: hasFree ? '免费扭蛋 (1)' : '今日免费已用',
-      font: 'bold 18px sans-serif',
+      font: 'bold 19px sans-serif',
       textColor: hasFree ? '#FFFBEB' : '#6B7280', lightStyle: !hasFree,
       pressed: this.isPressed('btn_gacha_free'), btnKey: 'btn_gacha_free'
     });
-    this.addHit('btn_gacha_free', SCROLL_INNER.x, 764, 212, 72);
+    this.addHit('btn_gacha_free', SCROLL_INNER.x, 762, 212, 74);
 
     var canAdGacha = NS.Ad && NS.Ad.canWatch('AD_11');
-    Art.drawGuochaoButton(ctx, SCROLL_INNER.x + 226, 764, 212, 72, {
-      theme: canAdGacha ? 'azure' : 'wood_pill',
+    Art.drawGuochaoButton(ctx, SCROLL_INNER.x + 226, 762, 212, 74, {
+      theme: canAdGacha ? 'jade' : 'wood_pill',
       label: canAdGacha ? ('🎬 视频扭 (' + gSt.adRemaining + '/5)') : '视频次数已满',
-      font: 'bold 18px sans-serif',
+      font: 'bold 19px sans-serif',
       textColor: canAdGacha ? '#FFFBEB' : '#6B7280', lightStyle: !canAdGacha,
       pressed: this.isPressed('btn_gacha_ad'), btnKey: 'btn_gacha_ad'
     });
-    if (canAdGacha) this.addHit('btn_gacha_ad', SCROLL_INNER.x + 226, 764, 212, 72);
+    if (canAdGacha) this.addHit('btn_gacha_ad', SCROLL_INNER.x + 226, 762, 212, 74);
 
-    Art.drawGuochaoButton(ctx, SCROLL_INNER.x, 848, 212, 72, {
-      theme: 'gold', label: '🪙 ' + gSt.singleCoinCost + ' 扭1次',
-      font: 'bold 18px sans-serif',
+    Art.drawGuochaoButton(ctx, SCROLL_INNER.x, 846, 212, 74, {
+      theme: 'gold', label: ' ',
+      font: 'bold 19px sans-serif',
       pressed: this.isPressed('btn_gacha_coin1'), btnKey: 'btn_gacha_coin1'
     });
-    this.addHit('btn_gacha_coin1', SCROLL_INNER.x, 848, 212, 72);
+    Art.drawCoinLabel(ctx, gSt.singleCoinCost + ' 扭1次', SCROLL_INNER.x + 106, 883 + (this.isPressed('btn_gacha_coin1') ? 3 : 0), {
+      font: 'bold 19px sans-serif', fill: '#FFFBEB', stroke: '#2A1205', strokeWidth: 3.5, iconSize: 22
+    });
+    this.addHit('btn_gacha_coin1', SCROLL_INNER.x, 846, 212, 74);
 
-    Art.drawGuochaoButton(ctx, SCROLL_INNER.x + 226, 848, 212, 72, {
-      theme: 'crimson', label: '🪙 ' + gSt.multiCoinCost + ' 五连扭',
-      font: 'bold 18px sans-serif',
+    Art.drawGuochaoButton(ctx, SCROLL_INNER.x + 226, 846, 212, 74, {
+      theme: 'gold', label: ' ',
+      font: 'bold 19px sans-serif',
       pressed: this.isPressed('btn_gacha_coin5'), btnKey: 'btn_gacha_coin5'
     });
-    this.addHit('btn_gacha_coin5', SCROLL_INNER.x + 226, 848, 212, 72);
+    Art.drawCoinLabel(ctx, gSt.multiCoinCost + ' 五连扭', SCROLL_INNER.x + 332, 883 + (this.isPressed('btn_gacha_coin5') ? 3 : 0), {
+      font: 'bold 19px sans-serif', fill: '#FEF08A', stroke: '#2A1205', strokeWidth: 3.5, iconSize: 22
+    });
+    this.addHit('btn_gacha_coin5', SCROLL_INNER.x + 226, 846, 212, 74);
 
     Art.drawStrokedText(ctx, '每5次必出未拥有皮 · 重复转10碎', 375, 942, 'bold 18px sans-serif', '#78350F', null, 0);
   };
@@ -19125,20 +19702,26 @@
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
     this.addHit('modal_backdrop', 0, 0, W, H);
     var _mvp = getViewport(); ctx.fillStyle = 'rgba(16, 8, 4, 0.82)'; ctx.fillRect(_mvp.viewLeft, _mvp.viewTop, _mvp.viewW, _mvp.viewH);
-    this._drawScrollPanel(ctx, 48, 240, 654, 740, '#FFFBEB');
-    this._drawScrollHeader(ctx, '⏸️ 游戏暂停', 278, 'bold 28px sans-serif');
-    Art.fillRoundRect(ctx, SCROLL_INNER.x, 352, SCROLL_INNER.w, 46, 12, '#FEF3C7', '#D97706', 2.5);
-    Art.drawStrokedText(ctx, '守住5份=★★★ · 全丢光判负可复活', 375, 375, 'bold 16px sans-serif', '#92400E', null, 0);
-    Art.drawGuochaoButton(ctx, 195, 412, 360, 66, { theme: 'jade', label: '继续守夜', font: 'bold 24px sans-serif' });
-    this.addHit('btn_pause_resume', 195, 412, 360, 66);
-    Art.drawGuochaoButton(ctx, 195, 490, 360, 66, { theme: 'gold', label: '重新开始', font: 'bold 24px sans-serif' });
-    this.addHit('btn_pause_retry', 195, 490, 360, 66);
-    Art.drawGuochaoButton(ctx, 195, 568, 360, 66, { theme: 'azure', label: '🎓 重温小白教程', font: 'bold 22px sans-serif' });
-    this.addHit('btn_replay_tutorial', 195, 568, 360, 66);
-    Art.drawGuochaoButton(ctx, 195, 646, 360, 66, { theme: 'azure', label: '音效设置', font: 'bold 24px sans-serif' });
-    this.addHit('btn_pause_settings', 195, 646, 360, 66);
-    Art.drawGuochaoButton(ctx, 195, 724, 360, 66, { theme: 'wood_pill', label: '返回主页', font: 'bold 24px sans-serif', textColor: '#4A2C1D', lightStyle: true });
-    this.addHit('btn_pause_home', 195, 724, 360, 66);
+    this._drawScrollPanel(ctx, 48, 200, 654, 800, '#FFFBEB');
+    this._drawScrollHeader(ctx, '⏸️ 游戏暂停', 238, 'bold 30px sans-serif');
+    Art.fillRoundRect(ctx, SCROLL_INNER.x, 314, SCROLL_INNER.w, 50, 14, '#FEF3C7', '#D97706', 2.8);
+    Art.drawStrokedText(ctx, '守住5份=★★★ · 全丢光可复活', 375, 339, 'bold 20px sans-serif', '#92400E', null, 0);
+
+    // Row 1: Large Emerald Primary CTA (412x86, 28px bold)
+    Art.drawGuochaoButton(ctx, 169, 386, 412, 86, { theme: 'jade', label: '▶ 继续守夜', font: 'bold 28px sans-serif', pressed: this.isPressed('btn_pause_resume') });
+    this.addHit('btn_pause_resume', 169, 386, 412, 86);
+
+    // Row 2: Symmetrical 2-Column Warm-Gold Functional Cards (198x92 each)
+    Art.drawGuochaoButton(ctx, 169, 492, 198, 92, { theme: 'gold', label: '🔄', subLabel: '重新开始', font: 'bold 28px sans-serif', subFont: 'bold 22px sans-serif', pressed: this.isPressed('btn_pause_retry') });
+    this.addHit('btn_pause_retry', 169, 492, 198, 92);
+    Art.drawGuochaoButton(ctx, 383, 492, 198, 92, { theme: 'gold', label: '🔊', subLabel: '音效设置', font: 'bold 28px sans-serif', subFont: 'bold 22px sans-serif', pressed: this.isPressed('btn_pause_settings') });
+    this.addHit('btn_pause_settings', 383, 492, 198, 92);
+
+    // Row 3: Symmetrical 2-Column Warm-Wood Secondary Cards (198x92 each)
+    Art.drawGuochaoButton(ctx, 169, 602, 198, 92, { theme: 'wood_pill', label: '🎓', subLabel: '重温教程', font: 'bold 28px sans-serif', subFont: 'bold 22px sans-serif', textColor: '#4A2C1D', lightStyle: true, pressed: this.isPressed('btn_replay_tutorial') });
+    this.addHit('btn_replay_tutorial', 169, 602, 198, 92);
+    Art.drawGuochaoButton(ctx, 383, 602, 198, 92, { theme: 'wood_pill', label: '🏠', subLabel: '返回主页', font: 'bold 28px sans-serif', subFont: 'bold 22px sans-serif', textColor: '#4A2C1D', lightStyle: true, pressed: this.isPressed('btn_pause_home') });
+    this.addHit('btn_pause_home', 383, 602, 198, 92);
   };
 
   Renderer.prototype._renderNameModal = function (ctx, state) {
@@ -19147,34 +19730,34 @@
     var nm = state.nameModal || {};
     var draft = nm.draft || (state.save && state.save.playerName) || '';
     var _mvp = getViewport(); ctx.fillStyle = 'rgba(16, 8, 4, 0.86)'; ctx.fillRect(_mvp.viewLeft, _mvp.viewTop, _mvp.viewW, _mvp.viewH);
-    this._drawScrollPanel(ctx, 48, 210, 654, 790, '#FFFBEB');
-    this._drawScrollHeader(ctx, '🏆 厨神留名仪式', 248, 'bold 26px sans-serif');
-    Art.drawWrappedText(ctx, nm.fromFirstWin ? '首战告捷！请留下您的守护大名，刻上深夜厨房荣誉牌匾！' : '修改你的厨神大名，每次通关都将获得专属花式表扬！', 375, 344, 410, 24, 'bold 16px sans-serif', '#78350F');
+    this._drawScrollPanel(ctx, 48, 176, 654, 860, '#FFFBEB');
+    this._drawScrollHeader(ctx, '🏆 厨神留名仪式', 214, 'bold 28px sans-serif');
+    Art.drawWrappedText(ctx, nm.fromFirstWin ? '首战告捷！请留下您的守护大名，刻上深夜厨房荣誉牌匾！' : '修改你的厨神大名，每次通关都将获得专属花式表扬！', 375, 308, 410, 28, 'bold 20px sans-serif', '#78350F');
 
     var pImg = NS.Assets ? NS.Assets.getImage('ui', 'ui_name_plaque') : null;
-    if (pImg) ctx.drawImage(pImg, SCROLL_INNER.x + 14, 390, SCROLL_INNER.w - 28, 64);
-    else Art.fillRoundRect(ctx, SCROLL_INNER.x + 14, 390, SCROLL_INNER.w - 28, 64, 16, '#4A2812', '#FACC15', 3);
-    Art.drawStrokedText(ctx, draft ? ('👑 ' + draft) : '点击下方输入大名或摇骰子', 375, 422, 'bold 20px sans-serif', '#FEF08A', '#2A1205', 3.5);
+    if (pImg) ctx.drawImage(pImg, SCROLL_INNER.x + 14, 366, SCROLL_INNER.w - 28, 68);
+    else Art.fillRoundRect(ctx, SCROLL_INNER.x + 14, 366, SCROLL_INNER.w - 28, 68, 16, '#4A2812', '#FACC15', 3);
+    Art.drawStrokedText(ctx, draft ? ('👑 ' + draft) : '点击下方输入大名或摇骰子', 375, 400, 'bold 22px sans-serif', '#FEF08A', '#2A1205', 3.5);
 
-    Art.drawGuochaoButton(ctx, SCROLL_INNER.x + 14, 474, SCROLL_INNER.w - 28, 64, {
-      theme: 'wood_pill', label: draft ? ('✏️ 改名：' + draft) : '✏️ 点击输入厨神大名（1~8字）', font: 'bold 18px sans-serif', textColor: '#4A2C1D', lightStyle: true
+    Art.drawGuochaoButton(ctx, SCROLL_INNER.x + 14, 456, SCROLL_INNER.w - 28, 74, {
+      theme: 'wood_pill', label: draft ? ('✏️ 改名：' + draft) : '✏️ 输入厨神大名（1~8字）', font: 'bold 21px sans-serif', textColor: '#4A2C1D', lightStyle: true
     });
-    this.addHit('btn_name_edit', SCROLL_INNER.x + 14, 474, SCROLL_INNER.w - 28, 64);
+    this.addHit('btn_name_edit', SCROLL_INNER.x + 14, 456, SCROLL_INNER.w - 28, 74);
 
-    Art.drawGuochaoButton(ctx, SCROLL_INNER.x + 14, 554, SCROLL_INNER.w - 28, 66, {
-      theme: 'azure', label: '🎲 随机神仙大名', font: 'bold 21px sans-serif'
+    Art.drawGuochaoButton(ctx, SCROLL_INNER.x + 14, 546, SCROLL_INNER.w - 28, 74, {
+      theme: 'gold', label: '🎲 随机神仙大名', font: 'bold 22px sans-serif'
     });
-    this.addHit('btn_name_dice', SCROLL_INNER.x + 14, 554, SCROLL_INNER.w - 28, 66);
+    this.addHit('btn_name_dice', SCROLL_INNER.x + 14, 546, SCROLL_INNER.w - 28, 74);
 
-    Art.drawGuochaoButton(ctx, SCROLL_INNER.x + 14, 638, SCROLL_INNER.w - 28, 76, {
-      theme: 'gold', label: '✨ 鎏金刻名确认', font: 'bold 24px sans-serif'
+    Art.drawGuochaoButton(ctx, SCROLL_INNER.x + 14, 636, SCROLL_INNER.w - 28, 80, {
+      theme: 'jade', label: '✨ 鎏金刻名确认', font: 'bold 25px sans-serif'
     });
-    this.addHit('btn_name_confirm', SCROLL_INNER.x + 14, 638, SCROLL_INNER.w - 28, 76);
+    this.addHit('btn_name_confirm', SCROLL_INNER.x + 14, 636, SCROLL_INNER.w - 28, 80);
 
-    Art.drawGuochaoButton(ctx, 235, 730, 280, 54, {
-      theme: 'wood_pill', label: '稍后再说', font: 'bold 19px sans-serif', textColor: '#4A2C1D', lightStyle: true
+    Art.drawGuochaoButton(ctx, 215, 734, 320, 72, {
+      theme: 'wood_pill', label: '稍后再说', font: 'bold 21px sans-serif', textColor: '#4A2C1D', lightStyle: true
     });
-    this.addHit('btn_name_close', 235, 730, 280, 54);
+    this.addHit('btn_name_close', 215, 734, 320, 72);
   };
 
   Renderer.prototype._renderSettingsModal = function (ctx, state) {
@@ -19182,33 +19765,34 @@
     this.addHit('modal_backdrop', 0, 0, W, H);
     var st = state.save.settings;
     var _mvp = getViewport(); ctx.fillStyle = 'rgba(16, 8, 4, 0.86)'; ctx.fillRect(_mvp.viewLeft, _mvp.viewTop, _mvp.viewW, _mvp.viewH);
-    this._drawScrollPanel(ctx, 48, 176, 654, 940, '#FFFBEB');
-    this._drawScrollHeader(ctx, '厨房设置', 210, 'bold 28px sans-serif');
+    this._drawScrollPanel(ctx, 48, 128, 654, 1036, '#FFFBEB');
+    this._drawScrollHeader(ctx, '厨房设置', 164, 'bold 28px sans-serif');
     var cleanOn = st.cleanVfx !== false;
     var items = [
-      { id: 'btn_set_music', label: '背景音乐: ' + (st.music ? '开启' : '关闭'), y: 288, active: st.music },
-      { id: 'btn_set_sfx', label: '战斗音效: ' + (st.sfx ? '开启' : '关闭'), y: 360, active: st.sfx },
-      { id: 'btn_set_vib', label: '震动反馈: ' + (st.vibration ? '开启' : '关闭'), y: 432, active: st.vibration },
-      { id: 'btn_set_qual', label: '画面品质: ' + (st.quality === 'high' ? '高' : (st.quality === 'medium' ? '中' : '低')), y: 504, active: true },
-      { id: 'btn_set_clean_vfx', label: '特效模式: ' + (cleanOn ? '清爽(推荐)' : '华丽'), y: 576, active: cleanOn }
+      { id: 'btn_set_music', label: '背景音乐: ' + (st.music ? '开启' : '关闭'), y: 244, active: st.music },
+      { id: 'btn_set_sfx', label: '战斗音效: ' + (st.sfx ? '开启' : '关闭'), y: 326, active: st.sfx },
+      { id: 'btn_set_vib', label: '震动反馈: ' + (st.vibration ? '开启' : '关闭'), y: 408, active: st.vibration },
+      { id: 'btn_set_qual', label: '画面品质: ' + (st.quality === 'high' ? '高' : (st.quality === 'medium' ? '中' : '低')), y: 490, active: true },
+      { id: 'btn_set_clean_vfx', label: '特效模式: ' + (cleanOn ? '清爽(推荐)' : '华丽'), y: 572, active: cleanOn }
     ];
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
-      Art.drawGuochaoButton(ctx, 182, it.y, 386, 62, { theme: it.active ? 'jade' : 'wood_pill', label: it.label, font: 'bold 22px sans-serif', textColor: it.active ? '#FFFBEB' : '#4A2C1D', lightStyle: !it.active, pressed: this.isPressed(it.id) });
-      this.addHit(it.id, 182, it.y, 386, 62);
+      Art.drawGuochaoButton(ctx, 182, it.y, 386, 72, { theme: it.active ? 'jade' : 'wood_pill', label: it.label, font: 'bold 22px sans-serif', textColor: it.active ? '#FFFBEB' : '#4A2C1D', lightStyle: !it.active, pressed: this.isPressed(it.id) });
+      this.addHit(it.id, 182, it.y, 386, 72);
     }
 
-    Art.drawGuochaoButton(ctx, 182, 656, 186, 56, { theme: 'azure', label: '用户协议', font: 'bold 20px sans-serif' });
-    this.addHit('btn_set_terms', 182, 656, 186, 56);
-    Art.drawGuochaoButton(ctx, 382, 656, 186, 56, { theme: 'azure', label: '隐私政策', font: 'bold 20px sans-serif' });
-    this.addHit('btn_set_privacy', 382, 656, 186, 56);
+    Art.drawGuochaoButton(ctx, 182, 658, 186, 72, { theme: 'wood_pill', label: '用户协议', font: 'bold 20px sans-serif', textColor: '#4A2C1D', lightStyle: true });
+    this.addHit('btn_set_terms', 182, 658, 186, 72);
+    Art.drawGuochaoButton(ctx, 382, 658, 186, 72, { theme: 'wood_pill', label: '隐私政策', font: 'bold 20px sans-serif', textColor: '#4A2C1D', lightStyle: true });
+    this.addHit('btn_set_privacy', 382, 658, 186, 72);
 
-    Art.drawGuochaoButton(ctx, 215, 728, 320, 62, { theme: 'gold', label: '完成', font: 'bold 24px sans-serif' });
-    this.addHit('btn_set_close', 215, 728, 320, 62);
+    Art.drawGuochaoButton(ctx, 182, 744, 386, 72, { theme: 'gold', label: state.save.miniProgramAdded ? '已收藏我的小程序' : '添加到我的小程序 (+50币)', font: 'bold 20px sans-serif' });
+    this.addHit('btn_add_my_miniprogram', 182, 744, 386, 72);
 
-    Art.drawGuochaoButton(ctx, 182, 806, 386, 54, { theme: 'azure', label: state.save.miniProgramAdded ? '已收藏我的小程序' : '添加到我的小程序 (+50币)', font: 'bold 20px sans-serif' });
-    this.addHit('btn_add_my_miniprogram', 182, 806, 386, 54);
-    Art.drawStrokedText(ctx, '当前版本：' + (Config.APP_VERSION || 'v1.8.0'), 375, 888, 'bold 20px sans-serif', '#78350F', null, 0);
+    Art.drawGuochaoButton(ctx, 182, 830, 386, 76, { theme: 'jade', label: '完 成', font: 'bold 25px sans-serif' });
+    this.addHit('btn_set_close', 182, 830, 386, 76);
+
+    Art.drawStrokedText(ctx, '当前版本：' + (Config.APP_VERSION || 'v1.9.0'), 375, 944, 'bold 20px sans-serif', '#78350F', null, 0);
   };
 
   Renderer.prototype._renderLegalModal = function (ctx, legalType) {
@@ -20528,6 +21112,8 @@
     this.drag.fromIdx = -1;
     this.drag.hoverIdx = -1;
     this.drag.snapped = false;
+    this.drag.railHoverNode = -1;
+    this.drag.isSliderDrag = false;
   };
 
   NightSnackApp.prototype.showToast = function (text, color, duration) {
@@ -20568,12 +21154,15 @@
 
     if (!this._hasActiveModal() && this.screen === 'BATTLE' && this.engine && this.engine.phase === 'PLAYING') {
       var cellIdx = this._findCellAt(x, y);
-      if (cellIdx >= 0 && this.engine.cells[cellIdx].unit) {
+      var downCell = cellIdx >= 0 ? this.engine.cells[cellIdx] : null;
+      if (downCell && (downCell.unit || downCell.isSlider)) {
         var wpDown = this.logicalToBattleWorld(x, y);
         this.drag.pending = true;
         this.drag.active = false;
         this.drag.fromIdx = cellIdx;
         this.drag.hoverIdx = cellIdx;
+        this.drag.isSliderDrag = !!downCell.isSlider;
+        this.drag.railHoverNode = -1;
         this.drag.startX = x;
         this.drag.startY = y;
         this.drag.x = wpDown.x;
@@ -20605,6 +21194,20 @@
       this.pressedHit = null;
     }
     if (this.drag.active) {
+      if (this.drag.isSliderDrag && this.engine && this.engine.sliderRail && this.engine.getSliderRailNodeAt) {
+        var rNode = this.engine.getSliderRailNodeAt(wpMove.x, wpMove.y);
+        this.drag.railHoverNode = rNode;
+        if (rNode >= 0 && rNode !== this.engine.sliderRail.activeIndex) {
+          this.engine.slideRailTo(rNode);
+          Platform.vibrateShort('light');
+        }
+      }
+      var fromCellNow = this.engine && this.engine.cells[this.drag.fromIdx];
+      if (!fromCellNow || !fromCellNow.unit) {
+        this.drag.hoverIdx = -1;
+        this.drag.snapped = false;
+        return;
+      }
       var prevHover = this.drag.hoverIdx;
       var mag = this._findCellWithMagnet(x, y, this.drag.fromIdx);
       this.drag.hoverIdx = mag.idx;
@@ -20613,8 +21216,7 @@
       this.drag.snapY = mag.snapY;
       if (mag.snapped && mag.idx !== prevHover && mag.idx >= 0) {
         var targetCell = this.engine && this.engine.cells[mag.idx];
-        var fromCell = this.engine && this.engine.cells[this.drag.fromIdx];
-        if (targetCell && fromCell && targetCell.unit && fromCell.unit && targetCell.unit.id === fromCell.unit.id && targetCell.unit.level === fromCell.unit.level) {
+        if (targetCell && fromCellNow && targetCell.unit && fromCellNow.unit && targetCell.unit.id === fromCellNow.unit.id && targetCell.unit.level === fromCellNow.unit.level) {
           Platform.vibrateShort('light');
         }
       }
@@ -20634,10 +21236,24 @@
     }
     var wasDragging = this.drag.active;
     var fromIdx = this.drag.fromIdx;
+    var wasSliderDrag = this.drag.isSliderDrag;
     this._resetDrag();
     this.pressedHit = null;
 
     if (wasDragging && this.engine && this.engine.phase === 'PLAYING') {
+      var wpUp = this.logicalToBattleWorld(x, y);
+      if (wasSliderDrag && this.engine.sliderRail && this.engine.getSliderRailNodeAt) {
+        var upRailNode = this.engine.getSliderRailNodeAt(wpUp.x, wpUp.y);
+        if (upRailNode >= 0) {
+          if (upRailNode !== this.engine.sliderRail.activeIndex) {
+            this.engine.slideRailTo(upRailNode);
+          }
+          Audio.playButton();
+          return;
+        }
+      }
+      var fromCellUp = this.engine.cells[fromIdx];
+      if (!fromCellUp || !fromCellUp.unit) return;
       var magUp = this._findCellWithMagnet(x, y, fromIdx);
       var toIdx = magUp.idx;
       if (toIdx >= 0) {
@@ -20655,8 +21271,16 @@
     var hit = this.renderer.hitTest(x, y);
     if (!hit || hit.id === 'modal_backdrop') {
       if (!this._hasActiveModal() && this.screen === 'BATTLE' && this.engine && this.engine.phase === 'PLAYING') {
+        var wpTap = this.logicalToBattleWorld(x, y);
+        if (this.engine.sliderRail && this.engine.getSliderRailNodeAt) {
+          var tapRailNode = this.engine.getSliderRailNodeAt(wpTap.x, wpTap.y);
+          if (tapRailNode >= 0 && tapRailNode !== this.engine.sliderRail.activeIndex) {
+            this.engine.slideRailTo(tapRailNode);
+            Audio.playButton();
+            return;
+          }
+        }
         if (this.engine.tapBreakableProp) {
-          var wpTap = this.logicalToBattleWorld(x, y);
           var propHit = this.engine.tapBreakableProp(wpTap.x, wpTap.y);
           if (propHit && propHit.hit) {
             Audio.playButton();

@@ -1052,6 +1052,8 @@
     this.drag.fromIdx = -1;
     this.drag.hoverIdx = -1;
     this.drag.snapped = false;
+    this.drag.railHoverNode = -1;
+    this.drag.isSliderDrag = false;
   };
 
   NightSnackApp.prototype.showToast = function (text, color, duration) {
@@ -1092,12 +1094,15 @@
 
     if (!this._hasActiveModal() && this.screen === 'BATTLE' && this.engine && this.engine.phase === 'PLAYING') {
       var cellIdx = this._findCellAt(x, y);
-      if (cellIdx >= 0 && this.engine.cells[cellIdx].unit) {
+      var downCell = cellIdx >= 0 ? this.engine.cells[cellIdx] : null;
+      if (downCell && (downCell.unit || downCell.isSlider)) {
         var wpDown = this.logicalToBattleWorld(x, y);
         this.drag.pending = true;
         this.drag.active = false;
         this.drag.fromIdx = cellIdx;
         this.drag.hoverIdx = cellIdx;
+        this.drag.isSliderDrag = !!downCell.isSlider;
+        this.drag.railHoverNode = -1;
         this.drag.startX = x;
         this.drag.startY = y;
         this.drag.x = wpDown.x;
@@ -1129,6 +1134,20 @@
       this.pressedHit = null;
     }
     if (this.drag.active) {
+      if (this.drag.isSliderDrag && this.engine && this.engine.sliderRail && this.engine.getSliderRailNodeAt) {
+        var rNode = this.engine.getSliderRailNodeAt(wpMove.x, wpMove.y);
+        this.drag.railHoverNode = rNode;
+        if (rNode >= 0 && rNode !== this.engine.sliderRail.activeIndex) {
+          this.engine.slideRailTo(rNode);
+          Platform.vibrateShort('light');
+        }
+      }
+      var fromCellNow = this.engine && this.engine.cells[this.drag.fromIdx];
+      if (!fromCellNow || !fromCellNow.unit) {
+        this.drag.hoverIdx = -1;
+        this.drag.snapped = false;
+        return;
+      }
       var prevHover = this.drag.hoverIdx;
       var mag = this._findCellWithMagnet(x, y, this.drag.fromIdx);
       this.drag.hoverIdx = mag.idx;
@@ -1137,8 +1156,7 @@
       this.drag.snapY = mag.snapY;
       if (mag.snapped && mag.idx !== prevHover && mag.idx >= 0) {
         var targetCell = this.engine && this.engine.cells[mag.idx];
-        var fromCell = this.engine && this.engine.cells[this.drag.fromIdx];
-        if (targetCell && fromCell && targetCell.unit && fromCell.unit && targetCell.unit.id === fromCell.unit.id && targetCell.unit.level === fromCell.unit.level) {
+        if (targetCell && fromCellNow && targetCell.unit && fromCellNow.unit && targetCell.unit.id === fromCellNow.unit.id && targetCell.unit.level === fromCellNow.unit.level) {
           Platform.vibrateShort('light');
         }
       }
@@ -1158,10 +1176,24 @@
     }
     var wasDragging = this.drag.active;
     var fromIdx = this.drag.fromIdx;
+    var wasSliderDrag = this.drag.isSliderDrag;
     this._resetDrag();
     this.pressedHit = null;
 
     if (wasDragging && this.engine && this.engine.phase === 'PLAYING') {
+      var wpUp = this.logicalToBattleWorld(x, y);
+      if (wasSliderDrag && this.engine.sliderRail && this.engine.getSliderRailNodeAt) {
+        var upRailNode = this.engine.getSliderRailNodeAt(wpUp.x, wpUp.y);
+        if (upRailNode >= 0) {
+          if (upRailNode !== this.engine.sliderRail.activeIndex) {
+            this.engine.slideRailTo(upRailNode);
+          }
+          Audio.playButton();
+          return;
+        }
+      }
+      var fromCellUp = this.engine.cells[fromIdx];
+      if (!fromCellUp || !fromCellUp.unit) return;
       var magUp = this._findCellWithMagnet(x, y, fromIdx);
       var toIdx = magUp.idx;
       if (toIdx >= 0) {
@@ -1179,8 +1211,16 @@
     var hit = this.renderer.hitTest(x, y);
     if (!hit || hit.id === 'modal_backdrop') {
       if (!this._hasActiveModal() && this.screen === 'BATTLE' && this.engine && this.engine.phase === 'PLAYING') {
+        var wpTap = this.logicalToBattleWorld(x, y);
+        if (this.engine.sliderRail && this.engine.getSliderRailNodeAt) {
+          var tapRailNode = this.engine.getSliderRailNodeAt(wpTap.x, wpTap.y);
+          if (tapRailNode >= 0 && tapRailNode !== this.engine.sliderRail.activeIndex) {
+            this.engine.slideRailTo(tapRailNode);
+            Audio.playButton();
+            return;
+          }
+        }
         if (this.engine.tapBreakableProp) {
-          var wpTap = this.logicalToBattleWorld(x, y);
           var propHit = this.engine.tapBreakableProp(wpTap.x, wpTap.y);
           if (propHit && propHit.hit) {
             Audio.playButton();

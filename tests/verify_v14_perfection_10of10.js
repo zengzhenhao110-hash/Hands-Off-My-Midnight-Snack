@@ -71,7 +71,7 @@ function createMockCtx(trace) {
   var tracks = Audio.getTrackList ? Audio.getTrackList() : [];
   assert(diskImg >= 388 && idle.length === 0, 'All ' + diskImg + ' disk images registered (0 idle: ' + idle.join(',') + ')');
   assert(diskMp3.length >= 100 && tracks.length >= 100, 'All ' + diskMp3.length + ' MP3 tracks wired (' + tracks.length + ')');
-  assert(/^v1\.[4-8]\./.test(Config.APP_VERSION), 'Config.APP_VERSION upgraded to v1.4.0+ (' + Config.APP_VERSION + ')');
+  assert(/^v1\.[4-9]\./.test(Config.APP_VERSION), 'Config.APP_VERSION upgraded to v1.4.0+ (' + Config.APP_VERSION + ')');
 })();
 
 // 2. tutorialV14 5-step state machine: drag_to_buff -> summon_food -> merge_drag -> synergy_hint -> spatula_clear, skip & replay

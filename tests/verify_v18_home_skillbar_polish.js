@@ -85,7 +85,7 @@ function aabbOverlap(a, b) {
 console.log('=== V18 Home Trio / Icon Medallions / Hero Skill Bars / Tactical Bar Verification ===');
 
 // 1. Version & IAA Compliance
-assert(Config.APP_VERSION === 'v1.8.0', 'Config.APP_VERSION === v1.8.0');
+assert(/^v1\.[8-9]\./.test(Config.APP_VERSION), 'Config.APP_VERSION >= v1.8.0 (' + Config.APP_VERSION + ')');
 assert(Config.MonetizationConfig.ENABLE_IAP === false, 'ENABLE_IAP strictly false');
 
 // 2. drawIconMedallion API + drawGuochaoButton aspect-ratio < 1.3 guard
@@ -152,10 +152,11 @@ assert(Config.MonetizationConfig.ENABLE_IAP === false, 'ENABLE_IAP strictly fals
     'Home Golden Trio row is horizontally centered and symmetrically aligned'
   );
 
-  var sideIds = ['btn_supply_box', 'btn_home_guide', 'btn_home_theme', 'btn_gacha', 'btn_rank'];
+  var sideIds = ['btn_supply_box', 'btn_home_guide', 'btn_gacha', 'btn_rank'];
   var sideBtns = sideIds.map(function (id) { return hits.find(function (h) { return h.id === id; }); });
-  var allUniform = sideBtns.every(function (b) { return b && Math.abs(b.w - sideBtns[0].w) <= 1 && Math.abs(b.h - sideBtns[0].h) <= 1; });
-  assert(allUniform, 'All 5 Home side buttons share uniform 100x92 dimensions');
+  var themePill = hits.find(function (h) { return h.id === 'btn_home_theme'; });
+  var allUniform = sideBtns.every(function (b) { return b && Math.abs(b.w - sideBtns[0].w) <= 1 && Math.abs(b.h - sideBtns[0].h) <= 1; }) && Boolean(themePill);
+  assert(allUniform, 'All 4 symmetrical Home side buttons share uniform 94x94 dimensions + theme pill');
 
   var overlaps = [];
   for (var i = 0; i < hits.length; i++) {
@@ -170,11 +171,11 @@ assert(Config.MonetizationConfig.ENABLE_IAP === false, 'ENABLE_IAP strictly fals
   });
   assert(capBad.length === 0, 'Home has 0 WeChat capsule overlap');
   assert(hits[hits.length - 1].id === 'btn_chef_open_guide', 'btn_chef_open_guide stays last (highest Z-index)');
-  assert(!hTrace.texts.some(function (t) { return t.text === 'v1.8.0'; }), 'Home bottom dock watermark removed');
+  assert(!hTrace.texts.some(function (t) { return t.text === Config.APP_VERSION; }), 'Home bottom dock watermark removed');
 
   var sTrace = { rects: [], texts: [], strokes: [] };
   renderer.render(createMockCtx(sTrace), { screen: 'HOME', save: save, settingsOpen: true, selectedChapter: 1, time: 1.0 });
-  assert(sTrace.texts.some(function (t) { return t.text.indexOf('v1.8.0') !== -1; }), 'Settings modal displays 当前版本：v1.8.0');
+  assert(sTrace.texts.some(function (t) { return t.text.indexOf(Config.APP_VERSION) !== -1; }), 'Settings modal displays 当前版本：' + Config.APP_VERSION);
 
   Platform.setSimulatedDevice(null);
 })();

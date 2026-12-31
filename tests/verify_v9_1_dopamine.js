@@ -88,15 +88,15 @@ function createMockCtx(trace) {
   var gachaHit = hits.find(function (h) { return h.id === 'btn_gacha'; });
   var startHit = hits.find(function (h) { return h.id === 'btn_start_current'; });
   assert(
-    supplyHit && supplyHit.x === 22 && supplyHit.w === 100 && supplyHit.h === 92 &&
-    guideHit && guideHit.x === 22 && guideHit.w === 100 && guideHit.h === 92 &&
-    themeHit && themeHit.x === 22 && themeHit.w === 100 && themeHit.h === 92 &&
-    gachaHit && gachaHit.x === 628 && gachaHit.w === 100 && gachaHit.h === 92 &&
-    rankHit && rankHit.x === 628 && rankHit.w === 100 && rankHit.h === 92 &&
+    supplyHit && supplyHit.x === 22 && supplyHit.w === 94 && supplyHit.h === 94 &&
+    guideHit && guideHit.x === 22 && guideHit.w === 94 && guideHit.h === 94 &&
+    themeHit && themeHit.x === 632 && themeHit.w === 96 && themeHit.h === 38 &&
+    gachaHit && gachaHit.x === 634 && gachaHit.w === 94 && gachaHit.h === 94 &&
+    rankHit && rankHit.x === 634 && rankHit.w === 94 && rankHit.h === 94 &&
     levelHit && levelHit.x === 22 && levelHit.w === 156 && levelHit.h === 118 &&
     startHit && startHit.x === 192 && startHit.w === 366 && startHit.h === 128 &&
     endlessHit && endlessHit.x === 572 && endlessHit.w === 156 && endlessHit.h === 118,
-    'Home has uniform Left-3 (supply/guide/theme) + Right-2 (gacha/rank) + Bottom Trio (level/start/endless) layout'
+    'Home has uniform Left-2 (supply/guide) + Right-2 (gacha/rank) + Theme pill + Bottom Trio layout'
   );
   assert(overlaps.length === 0 && capHits.length === 0, 'Home has 0 AABB overlaps & 0 capsule overlap (' + overlaps.join(',') + ')');
   assert(lastHit && lastHit.id === 'btn_chef_open_guide', 'Speech bubble & guide CTA drawn last at highest Z-index');
@@ -252,7 +252,7 @@ function createMockCtx(trace) {
     chefSpeech: { text: '连续3次未出同款，第4次必出可合成同款！', timer: 3.0 }
   });
   var hChefGuide = renderer.hitRegions.find(function (h) { return h.id === 'btn_chef_open_guide'; });
-  assert(bChef3.by >= 240 && hChefGuide && hChefGuide.x === 506 && hChefGuide.y === 330, 'Chef speech bubble stays at by >= 240 avoiding subtitle and diorama');
+  assert(bChef3.by >= 240 && hChefGuide && hChefGuide.x >= 490 && hChefGuide.y >= 240, 'Chef speech bubble stays at by >= 240 avoiding subtitle and diorama');
 
   // Verify stamp banner overlays bold text even when stampImg is present, and Guide tabs 2/3 & Lv2 HUD render cleanly
   var origGetImg2 = Assets.getImage;

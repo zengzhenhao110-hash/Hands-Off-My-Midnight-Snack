@@ -8,7 +8,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function () {
   'use strict';
 
-  var APP_VERSION = 'v1.8.0';
+  var APP_VERSION = 'v1.9.0';
 
   var CANVAS = {
     WIDTH: 750,
@@ -1034,7 +1034,19 @@
         { row: 6, col: 3 }
       ],
       obstacles: [
-        { type: 'milk', x: gridPt(1, 0).x, y: gridPt(1, 0).y, w: 72, h: 72 }
+        { type: 'milk', row: 0, col: 5, x: gridPt(0, 5).x, y: gridPt(0, 5).y, w: 72, h: 72 },
+        { type: 'milk', row: 1, col: 0, x: gridPt(1, 0).x, y: gridPt(1, 0).y, w: 72, h: 72 },
+        { type: 'egg_tray', row: 1, col: 5, x: gridPt(1, 5).x, y: gridPt(1, 5).y, w: 72, h: 72 },
+        { type: 'egg_tray', row: 2, col: 0, x: gridPt(2, 0).x, y: gridPt(2, 0).y, w: 72, h: 72 },
+        { type: 'milk', row: 2, col: 5, x: gridPt(2, 5).x, y: gridPt(2, 5).y, w: 72, h: 72 },
+        { type: 'milk', row: 3, col: 0, x: gridPt(3, 0).x, y: gridPt(3, 0).y, w: 72, h: 72 },
+        { type: 'egg_tray', row: 3, col: 5, x: gridPt(3, 5).x, y: gridPt(3, 5).y, w: 72, h: 72 },
+        { type: 'egg_tray', row: 4, col: 0, x: gridPt(4, 0).x, y: gridPt(4, 0).y, w: 72, h: 72 },
+        { type: 'milk', row: 4, col: 5, x: gridPt(4, 5).x, y: gridPt(4, 5).y, w: 72, h: 72 },
+        { type: 'milk', row: 5, col: 0, x: gridPt(5, 0).x, y: gridPt(5, 0).y, w: 72, h: 72 },
+        { type: 'egg_tray', row: 5, col: 5, x: gridPt(5, 5).x, y: gridPt(5, 5).y, w: 72, h: 72 },
+        { type: 'egg_tray', row: 6, col: 0, x: gridPt(6, 0).x, y: gridPt(6, 0).y, w: 72, h: 72 },
+        { type: 'milk', row: 6, col: 5, x: gridPt(6, 5).x, y: gridPt(6, 5).y, w: 72, h: 72 }
       ]
     },
     2: {
@@ -1526,7 +1538,14 @@
       [1, 3, 2, 4, 5, 1, 5, 4], [0, 2, 2, 5, 4, 1, 4, 1], [2, 4, 1, 5, 1, 2, 5, 3],
       [0, 3, 1, 5, 2, 1, 4, 4], [1, 2, 1, 4, 5, 2, 4, 3], [0, 4, 2, 5, 2, 2, 4, 3],
       [0, 1, 2, 3, 5, 2, 4, 4], [2, 1, 1, 5, 3, 2, 5, 2], [0, 2, 1, 4, 5, 2, 5, 3],
-      [1, 0, 1, 5, 3, 1, 5, 2], [0, 3, 2, 5, 4, 1, 5, 2], [1, 4, 1, 3, 0, 2, 5, 2]
+      [1, 0, 1, 5, 3, 1, 5, 2], [0, 3, 2, 5, 4, 1, 5, 2], [1, 4, 1, 3, 0, 2, 5, 2],
+      // v1.9.0 扩充双路池，支持全8章交叉融合双路且保持80/80唯一路线签名
+      [0, 1, 1, 5, 4, 2, 5, 3], [0, 2, 2, 5, 3, 2, 4, 2], [1, 0, 2, 4, 5, 2, 4, 3],
+      [0, 3, 1, 5, 4, 2, 4, 2], [1, 2, 1, 5, 3, 2, 4, 2], [0, 1, 2, 4, 5, 1, 5, 3],
+      [2, 0, 1, 4, 5, 1, 4, 2], [0, 2, 3, 5, 3, 3, 5, 2], [1, 0, 1, 5, 4, 2, 5, 2],
+      [0, 1, 1, 5, 3, 1, 4, 3], [1, 2, 2, 4, 5, 2, 5, 3], [0, 2, 1, 5, 4, 2, 4, 3],
+      [2, 1, 2, 5, 4, 1, 4, 2], [0, 3, 2, 5, 4, 2, 4, 3], [1, 0, 2, 5, 3, 1, 4, 2],
+      [0, 1, 2, 5, 3, 2, 4, 3], [1, 3, 1, 5, 4, 2, 5, 2], [0, 2, 2, 4, 5, 2, 4, 2]
     ];
     for (var di = 0; di < dSpecs.length; di++) {
       var ds = dSpecs[di];
@@ -1535,7 +1554,68 @@
     return { singles: singles, duals: duals };
   }
 
-  function _compileLevelRoute(lv, ch, lanesCoords) {
+  // v1.9.0: 寻找 2~3 格连续非路径格作为《保卫萝卜》经典可拖动滑轨餐车 (sliderRail)
+  function _findSliderRail(pathMap, preferOrient) {
+    var best = null;
+    var bestScore = -9999;
+    var dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    var orients = preferOrient === 'v' ? ['v', 'h'] : ['h', 'v'];
+    for (var oi = 0; oi < orients.length; oi++) {
+      var orient = orients[oi];
+      for (var len = 3; len >= 2; len--) {
+        if (orient === 'h') {
+          for (var r = 1; r <= GRID.ROWS - 2; r++) {
+            for (var c = 0; c <= GRID.COLS - len; c++) {
+              var ok = true;
+              var adjSum = 0;
+              var nodes = [];
+              for (var k = 0; k < len; k++) {
+                if (pathMap[r + ',' + (c + k)]) { ok = false; break; }
+                nodes.push([r, c + k]);
+                for (var d = 0; d < 4; d++) {
+                  if (pathMap[(r + dirs[d][0]) + ',' + (c + k + dirs[d][1])]) adjSum++;
+                }
+              }
+              if (!ok || adjSum < 1) continue;
+              var centerDist = Math.abs(r - 3) + Math.abs((c + (len - 1) * 0.5) - 2.5);
+              var sc = len * 25 + adjSum * 8 - centerDist * 4 + (oi === 0 ? 12 : 0);
+              if (sc > bestScore) {
+                bestScore = sc;
+                best = { orientation: 'h', nodes: nodes, activeIndex: Math.floor(len / 2) };
+              }
+            }
+          }
+        } else {
+          for (var c2 = 1; c2 <= GRID.COLS - 2; c2++) {
+            for (var r2 = 1; r2 <= GRID.ROWS - len; r2++) {
+              var ok2 = true;
+              var adjSum2 = 0;
+              var nodes2 = [];
+              for (var k2 = 0; k2 < len; k2++) {
+                if (pathMap[(r2 + k2) + ',' + c2]) { ok2 = false; break; }
+                nodes2.push([r2 + k2, c2]);
+                for (var d2 = 0; d2 < 4; d2++) {
+                  if (pathMap[(r2 + k2 + dirs[d2][0]) + ',' + (c2 + dirs[d2][1])]) adjSum2++;
+                }
+              }
+              if (!ok2 || adjSum2 < 1) continue;
+              var centerDist2 = Math.abs((r2 + (len - 1) * 0.5) - 3) + Math.abs(c2 - 2.5);
+              var sc2 = len * 25 + adjSum2 * 8 - centerDist2 * 4 + (oi === 0 ? 12 : 0);
+              if (sc2 > bestScore) {
+                bestScore = sc2;
+                best = { orientation: 'v', nodes: nodes2, activeIndex: Math.floor(len / 2) };
+              }
+            }
+          }
+        }
+        if (best && len === 3) return best;
+      }
+    }
+    return best;
+  }
+
+  function _compileLevelRoute(lv, ch, lanesCoords, opts) {
+    opts = opts || {};
     var pathMap = {};
     var pathCells = [];
     for (var li = 0; li < lanesCoords.length; li++) {
@@ -1545,10 +1625,22 @@
         if (!pathMap[key]) { pathMap[key] = true; pathCells.push([r, c]); }
       }
     }
+
+    // v1.9.0: 提前引入可拖动滑轨餐车（Lv.6, Lv.10 首发，后续全章穿插）
+    var wantRail = !!opts.wantRail;
+    var sliderRail = wantRail ? _findSliderRail(pathMap, opts.railOrient || (lv % 2 === 0 ? 'h' : 'v')) : null;
+    var railNodeMap = {};
+    if (sliderRail) {
+      for (var rni = 0; rni < sliderRail.nodes.length; rni++) {
+        railNodeMap[sliderRail.nodes[rni][0] + ',' + sliderRail.nodes[rni][1]] = true;
+      }
+    }
+
     var candidates = [];
     for (var rr = 0; rr < GRID.ROWS; rr++) {
       for (var cc = 0; cc < GRID.COLS; cc++) {
-        if (pathMap[rr + ',' + cc]) continue;
+        var ck = rr + ',' + cc;
+        if (pathMap[ck] || railNodeMap[ck]) continue;
         var adj = 0;
         var dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
         for (var d = 0; d < 4; d++) {
@@ -1559,16 +1651,25 @@
     }
     candidates.sort(function (a, b) { return b.score - a.score; });
 
-    var breakTarget = lv === 1 ? 0 : (ch <= 2 ? 2 : (ch <= 4 ? 3 : (ch <= 7 ? 4 : (lv === 80 ? 5 : 4))));
-    var slotTarget = Math.min(12, Math.max(10, candidates.length - breakTarget));
     var buffTypes = ['atk', 'aspd', 'crit', 'range'];
     var buffCount = Math.min(4, Math.max(2, ch <= 2 ? 2 : (ch <= 5 ? 3 : 4)));
     var slots = [];
+    var railSlotCount = 0;
+    if (sliderRail) {
+      var activeNode = sliderRail.nodes[sliderRail.activeIndex] || sliderRail.nodes[0];
+      slots.push({ row: activeNode[0], col: activeNode[1], buffType: null, isSlider: true });
+      railSlotCount = 1;
+    }
+
+    // v1.9.0 满格保卫萝卜密度规则：10~16 盘位 + 6~10 可击碎障碍（含黄金宝箱）+ 其余非路径格全部填充场景道具
+    var desiredBreak = lv === 1 ? 0 : (opts.breakTarget || (lv === 9 ? 9 : (lv % 10 === 0 ? 8 : Math.min(9, 6 + (lv % 3)))));
+    var slotTarget = 0;
     if (lv === 2 && VARIANT_TEMPLATES.mirror_s && VARIANT_TEMPLATES.mirror_s.slots) {
+      // Lv.2 兼容老测试：保持 12 个盘位在 col∈[1..4]，其余 13 格塞满障碍物+道具
       var usedS2 = {};
       for (var ms = 0; ms < VARIANT_TEMPLATES.mirror_s.slots.length; ms++) {
         var mSlot = VARIANT_TEMPLATES.mirror_s.slots[ms];
-        if (!pathMap[mSlot.row + ',' + mSlot.col]) {
+        if (!pathMap[mSlot.row + ',' + mSlot.col] && !railNodeMap[mSlot.row + ',' + mSlot.col]) {
           slots.push({ row: mSlot.row, col: mSlot.col, buffType: mSlot.buffType || undefined });
           usedS2[mSlot.row + ',' + mSlot.col] = true;
         }
@@ -1576,6 +1677,10 @@
       candidates = candidates.filter(function (c) { return !usedS2[c.row + ',' + c.col]; });
       slotTarget = 0;
     } else {
+      var minBreak = lv === 1 ? 0 : 6;
+      var maxSlotsForNonPath = Math.max(10, Math.min(16, candidates.length + railSlotCount - minBreak));
+      var targetTotalSlots = Math.min(maxSlotsForNonPath, Math.max(10, Math.min(15, Math.round((candidates.length + railSlotCount) * 0.62))));
+      slotTarget = Math.max(0, targetTotalSlots - railSlotCount);
       for (var si = 0; si < slotTarget && si < candidates.length; si++) {
         var slotObj = { row: candidates[si].row, col: candidates[si].col };
         if (si < buffCount) slotObj.buffType = buffTypes[(si + lv) % buffTypes.length];
@@ -1584,21 +1689,42 @@
     }
 
     var obstacles = [];
-    var breakTypes = ['breakable_egg', 'breakable_ice_cube', 'breakable_spice_jar'];
+    var breakTypes = ['breakable_egg', 'breakable_ice_cube', 'breakable_spice_jar', 'breakable_vault'];
+    var remAfterSlots = candidates.length - slotTarget;
+    var breakTarget = lv === 1 ? 0 : Math.min(remAfterSlots, Math.max(Math.min(6, remAfterSlots), Math.min(10, desiredBreak)));
     var brkPlaced = 0;
     for (var bi = slotTarget; bi < candidates.length && brkPlaced < breakTarget; bi++) {
       var bc = candidates[bi];
-      var bType = brkPlaced === 0 ? 'breakable_egg' : breakTypes[(lv + brkPlaced) % breakTypes.length];
+      var bType;
+      if (lv === 4 && brkPlaced < 3) {
+        bType = 'breakable_spice_jar';
+      } else if (lv === 9 && brkPlaced < 3) {
+        bType = 'breakable_vault';
+      } else if (lv % 10 === 0 && brkPlaced < 2) {
+        bType = 'breakable_vault';
+      } else if (brkPlaced === 0) {
+        bType = 'breakable_egg';
+      } else if (brkPlaced === 1) {
+        bType = 'breakable_vault';
+      } else if (brkPlaced === 2) {
+        bType = 'breakable_ice_cube';
+      } else if (brkPlaced === 3) {
+        bType = 'breakable_spice_jar';
+      } else {
+        bType = breakTypes[(lv + brkPlaced) % breakTypes.length];
+      }
+      var isVault = bType === 'breakable_vault';
+      var hpVal = isVault ? (180 + ch * 25) : (100 + ch * 15);
       var bPt = gridPt(bc.row, bc.col);
       obstacles.push({
         type: bType,
         breakable: true,
-        hp: 100 + ch * 15,
-        maxHp: 100 + ch * 15,
-        bountyGold: 80,
+        hp: hpVal,
+        maxHp: hpVal,
+        bountyGold: isVault ? 160 : 80,
         row: bc.row,
         col: bc.col,
-        buffType: buffTypes[(lv + brkPlaced) % buffTypes.length],
+        buffType: isVault ? ((lv + brkPlaced) % 2 === 0 ? 'crit' : 'aspd') : buffTypes[(lv + brkPlaced) % buffTypes.length],
         x: bPt.x,
         y: bPt.y,
         w: 72,
@@ -1606,17 +1732,28 @@
       });
       brkPlaced++;
     }
+
+    // 剩余全部空白非路径格填充主题装饰道具（保证整盘非路径格填充率 >= 95%，空白格 <= 1）
     var decoTypes = ch === 1 ? ['milk', 'egg_tray'] : (ch === 2 ? ['pot', 'bowl'] : (ch === 3 ? ['cheese_block', 'cake_box'] : (ch === 4 ? ['locker_post'] : (ch === 5 ? ['barrel'] : (ch === 6 ? ['bbq_grill', 'beer_crate'] : (ch === 7 ? ['ice_cooler', 'lantern_post'] : ['hotpot_cauldron', 'spice_rack']))))));
     var decAdded = 0;
-    for (var oi = slotTarget + brkPlaced; oi < candidates.length && decAdded < 2; oi++) {
+    for (var oi = slotTarget + brkPlaced; oi < candidates.length; oi++) {
       var oc = candidates[oi];
       var oPt = gridPt(oc.row, oc.col);
-      obstacles.push({ type: decoTypes[(lv + decAdded) % decoTypes.length], x: oPt.x, y: oPt.y, w: 72, h: 72 });
+      obstacles.push({
+        type: decoTypes[(lv + decAdded) % decoTypes.length],
+        row: oc.row,
+        col: oc.col,
+        x: oPt.x,
+        y: oPt.y,
+        w: 72,
+        h: 72
+      });
       decAdded++;
     }
 
+    var wantTunnel = !!opts.wantTunnel || ch === 4 || (ch === 8 && (lv % 2 === 0 || lv === 80));
     var tunnel = null;
-    if (ch === 4 || (ch === 8 && lv % 2 === 0)) {
+    if (wantTunnel) {
       var tLane = lanesCoords[0];
       var midIdx = Math.max(2, Math.min(tLane.length - 4, Math.floor(tLane.length * 0.42)));
       var tCells = tLane.slice(midIdx, midIdx + 3);
@@ -1633,52 +1770,85 @@
 
     var specialTiles = [];
     var l0 = lanesCoords[0];
-    if (lv === 2) {
-      var fPt2 = gridPt(l0[Math.floor(l0.length * 0.45)][0], l0[Math.floor(l0.length * 0.45)][1]);
-      specialTiles.push({ type: 'tile_frost_pad', x: fPt2.x, y: fPt2.y, w: 74, h: 66 });
-    }
-    if (lv === 4) {
-      var sPt4 = gridPt(l0[Math.floor(l0.length * 0.5)][0], l0[Math.floor(l0.length * 0.5)][1]);
-      specialTiles.push({ type: 'tile_spice_pad', x: sPt4.x, y: sPt4.y, w: 74, h: 66 });
-    }
-    if (ch === 5 || ch === 7 || (ch === 8 && lv >= 74)) {
-      var a1 = l0[Math.min(l0.length - 5, 3)];
-      var b1 = l0[Math.min(l0.length - 2, Math.max(6, l0.length - 5))];
-      var pa1 = gridPt(a1[0], a1[1]), pb1 = gridPt(b1[0], b1[1]);
+    var usedTilePos = {};
+    var addTileUnique = function (type, idx, extra) {
+      var clamped = Math.max(1, Math.min(l0.length - 2, idx));
+      var cell = l0[clamped];
+      var k = cell[0] + ',' + cell[1];
+      if (usedTilePos[k]) return false;
+      usedTilePos[k] = true;
+      var pt = gridPt(cell[0], cell[1]);
+      var obj = { type: type, x: pt.x, y: pt.y, w: 74, h: 66 };
+      if (extra) {
+        for (var ek in extra) if (Object.prototype.hasOwnProperty.call(extra, ek)) obj[ek] = extra[ek];
+      }
+      specialTiles.push(obj);
+      return true;
+    };
+
+    var wantTeleport = !!opts.wantTeleport || ch === 5 || (ch === 7 && lv % 2 === 1) || (ch === 8 && lv >= 74);
+    if (wantTeleport && l0.length >= 8) {
+      var aIdx = Math.min(l0.length - 5, 2);
+      var bIdx = Math.min(l0.length - 2, Math.max(aIdx + 3, l0.length - 4));
+      var pa1 = gridPt(l0[aIdx][0], l0[aIdx][1]), pb1 = gridPt(l0[bIdx][0], l0[bIdx][1]);
+      usedTilePos[l0[aIdx][0] + ',' + l0[aIdx][1]] = true;
+      usedTilePos[l0[bIdx][0] + ',' + l0[bIdx][1]] = true;
       specialTiles.push({ type: 'tile_teleport_a', pairId: 0, x: pa1.x, y: pa1.y, w: 72, h: 64 });
       specialTiles.push({ type: 'tile_teleport_b', pairId: 0, x: pb1.x, y: pb1.y, w: 72, h: 64 });
-      if (ch === 5 && lv % 2 === 0 && l0.length >= 14) {
-        var a2 = l0[6], b2 = l0[l0.length - 3];
-        var pa2 = gridPt(a2[0], a2[1]), pb2 = gridPt(b2[0], b2[1]);
-        specialTiles.push({ type: 'tile_teleport_a', pairId: 1, x: pa2.x, y: pa2.y, w: 72, h: 64 });
-        specialTiles.push({ type: 'tile_teleport_b', pairId: 1, x: pb2.x, y: pb2.y, w: 72, h: 64 });
+      if ((ch === 5 || lv === 80) && lv % 2 === 0 && l0.length >= 13) {
+        var a2 = 5, b2 = l0.length - 2;
+        if (!usedTilePos[l0[a2][0] + ',' + l0[a2][1]] && !usedTilePos[l0[b2][0] + ',' + l0[b2][1]]) {
+          var pa2 = gridPt(l0[a2][0], l0[a2][1]), pb2 = gridPt(l0[b2][0], l0[b2][1]);
+          usedTilePos[l0[a2][0] + ',' + l0[a2][1]] = true;
+          usedTilePos[l0[b2][0] + ',' + l0[b2][1]] = true;
+          specialTiles.push({ type: 'tile_teleport_a', pairId: 1, x: pa2.x, y: pa2.y, w: 72, h: 64 });
+          specialTiles.push({ type: 'tile_teleport_b', pairId: 1, x: pb2.x, y: pb2.y, w: 72, h: 64 });
+        }
       }
     }
-    if (ch === 6 || ch === 8) {
-      var elemList = ['tile_oil_slick', 'tile_spice_pad', 'tile_frost_pad'];
-      var eIdxA = Math.min(l0.length - 3, 4);
-      var eIdxB = Math.min(l0.length - 2, Math.max(eIdxA + 2, Math.floor(l0.length * 0.68)));
-      var epA = gridPt(l0[eIdxA][0], l0[eIdxA][1]);
-      var epB = gridPt(l0[eIdxB][0], l0[eIdxB][1]);
-      specialTiles.push({ type: elemList[lv % 3], x: epA.x, y: epA.y, w: 74, h: 66 });
-      specialTiles.push({ type: elemList[(lv + 1) % 3], x: epB.x, y: epB.y, w: 74, h: 66 });
+
+    if (lv === 2) {
+      addTileUnique('tile_frost_pad', Math.floor(l0.length * 0.45));
     }
-    if (ch === 7 || ch === 8) {
+    if (lv === 4) {
+      addTileUnique('tile_spice_pad', Math.floor(l0.length * 0.5));
+    }
+
+    var wantElem = !!opts.wantElem || ch === 6 || ch === 8;
+    if (wantElem) {
+      var elemList = ['tile_oil_slick', 'tile_spice_pad', 'tile_frost_pad'];
+      var eIdxA = Math.min(l0.length - 3, 3);
+      var eIdxB = Math.min(l0.length - 2, Math.max(eIdxA + 2, Math.floor(l0.length * 0.68)));
+      if (!addTileUnique(elemList[lv % 3], eIdxA)) addTileUnique(elemList[lv % 3], eIdxA + 1);
+      if (!addTileUnique(elemList[(lv + 1) % 3], eIdxB)) addTileUnique(elemList[(lv + 1) % 3], Math.max(1, eIdxB - 1));
+    }
+
+    var wantConveyor = !!opts.wantConveyor || ch === 7 || ch === 8;
+    if (wantConveyor) {
       var cIdxA = Math.min(l0.length - 4, 2);
       var cIdxB = Math.min(l0.length - 2, Math.max(cIdxA + 2, Math.floor(l0.length * 0.55)));
-      var cpA = gridPt(l0[cIdxA][0], l0[cIdxA][1]);
-      var cpB = gridPt(l0[cIdxB][0], l0[cIdxB][1]);
-      specialTiles.push({ type: 'tile_conveyor', x: cpA.x, y: cpA.y, w: 74, h: 66 });
-      specialTiles.push({ type: 'tile_conveyor', x: cpB.x, y: cpB.y, w: 74, h: 66 });
+      if (!addTileUnique('tile_conveyor', cIdxA)) addTileUnique('tile_conveyor', cIdxA + 1);
+      if (!addTileUnique('tile_conveyor', cIdxB)) addTileUnique('tile_conveyor', Math.max(1, cIdxB - 1));
     }
 
     var builtLanes = [];
     for (var bl = 0; bl < lanesCoords.length; bl++) builtLanes.push(buildLane(lanesCoords[bl]));
     var chNames = ['冰箱长弯', '双路夹击', '环岛火力', '暗道突袭', '传送折跃', '冰火油滑', '夜市快攻', '终极复合'];
+    var customCh1Names = {
+      2: '冰箱冰霜初试',
+      3: '冰箱双路夹击',
+      4: '爆辣油罐连锁',
+      5: '空间传送奇袭',
+      6: '滑轨餐车首战',
+      7: '冷柜地下暗道',
+      8: '极速传送双攻',
+      9: '黄金宝箱传送阵',
+      10: '冰箱殿堂首领战'
+    };
     return {
       levelId: lv,
       chapter: ch,
-      name: lv === 80 ? '御膳金殿双核回环' : ('第' + lv + '关·' + chNames[ch - 1]),
+      name: lv === 80 ? '御膳金殿双核回环' : (customCh1Names[lv] ? ('第' + lv + '关·' + customCh1Names[lv]) : ('第' + lv + '关·' + chNames[ch - 1])),
       signature: _routeSig(lanesCoords),
       pathStyle: (CHAPTER_TERRAIN[ch] && CHAPTER_TERRAIN[ch].pathStyle) || 'fridge',
       pathSpeedScale: ch === 1 ? 1.35 : (ch === 7 ? 1.15 : 1.05),
@@ -1686,6 +1856,7 @@
       lanesCoords: lanesCoords,
       lanes: builtLanes,
       tunnel: tunnel,
+      sliderRail: sliderRail,
       slots: slots,
       obstacles: obstacles,
       specialTiles: specialTiles
@@ -1696,6 +1867,17 @@
   (function initLevelRouteLibrary() {
     var pools = _buildUniquePools();
     var sIdx = 0, dIdx = 0;
+    // v1.9.0: 第1章 10 关阶梯爆发（双路/传送门/滑轨/隧道/传送带/宝箱全登场），第2~8章交叉混搭
+    var dualLevels = {
+      3: true, 8: true, 10: true,
+      11: true, 13: true, 15: true, 17: true, 19: true, 20: true,
+      23: true, 26: true, 28: true, 30: true,
+      33: true, 36: true, 39: true, 40: true,
+      42: true, 45: true, 48: true, 50: true,
+      53: true, 56: true, 59: true, 60: true,
+      62: true, 65: true, 68: true, 70: true,
+      71: true, 73: true, 75: true, 77: true, 79: true, 80: true
+    };
     for (var lv = 1; lv <= 80; lv++) {
       var ch = Math.ceil(lv / 10);
       if (lv === 1) {
@@ -1704,15 +1886,26 @@
           levelId: 1, chapter: 1, name: base1.name, signature: _routeSig(CH1_LANES),
           pathStyle: base1.pathStyle, pathSpeedScale: 1.95,
           pathCells: base1.pathCells, lanesCoords: CH1_LANES, lanes: base1.lanes,
-          tunnel: null, slots: base1.slots, obstacles: base1.obstacles, specialTiles: base1.specialTiles || []
+          tunnel: null, sliderRail: null, slots: base1.slots, obstacles: base1.obstacles, specialTiles: base1.specialTiles || []
         };
         sIdx++;
-      } else if (ch === 2 || ch === 5 || ch === 8) {
-        LEVEL_ROUTE_LIBRARY[lv] = _compileLevelRoute(lv, ch, pools.duals[dIdx % pools.duals.length]);
-        dIdx++;
       } else {
-        LEVEL_ROUTE_LIBRARY[lv] = _compileLevelRoute(lv, ch, [pools.singles[sIdx % pools.singles.length]]);
-        sIdx++;
+        var isDual = !!dualLevels[lv];
+        var opts = {
+          wantRail: lv === 6 || lv === 10 || lv === 80 || (lv >= 12 && (lv % 3 === 0 || lv % 10 === 0)),
+          railOrient: (lv === 6 || lv === 10 || lv === 80) ? 'h' : (lv % 2 === 0 ? 'h' : 'v'),
+          wantTeleport: lv === 5 || lv === 9 || lv === 10 || lv === 16 || lv === 24 || lv === 35 || lv === 54 || lv === 64 || lv === 80,
+          wantTunnel: lv === 7 || lv === 18 || lv === 27 || lv === 46 || lv === 57 || lv === 66 || lv === 80,
+          wantConveyor: lv === 8 || lv === 19 || lv === 28 || lv === 38 || lv === 49 || lv === 58,
+          wantElem: lv === 14 || lv === 22 || lv === 34 || lv === 44 || lv === 63
+        };
+        if (isDual) {
+          LEVEL_ROUTE_LIBRARY[lv] = _compileLevelRoute(lv, ch, pools.duals[dIdx % pools.duals.length], opts);
+          dIdx++;
+        } else {
+          LEVEL_ROUTE_LIBRARY[lv] = _compileLevelRoute(lv, ch, [pools.singles[sIdx % pools.singles.length]], opts);
+          sIdx++;
+        }
       }
     }
   })();
@@ -1741,6 +1934,7 @@
         pathCells: base.pathCells,
         lanes: base.lanes,
         tunnel: base.tunnel || null,
+        sliderRail: null,
         slots: base.slots,
         obstacles: base.obstacles,
         specialTiles: base.specialTiles || []
@@ -1782,6 +1976,7 @@
         pathCells: collectPathCells(eTpl.lanesCoords),
         lanes: eLanes,
         tunnel: null,
+        sliderRail: null,
         slots: eTpl.slots,
         obstacles: eTpl.obstacles,
         specialTiles: eTpl.specialTiles || []
@@ -1804,6 +1999,7 @@
         pathCells: route.pathCells,
         lanes: route.lanes,
         tunnel: route.tunnel,
+        sliderRail: route.sliderRail || null,
         slots: route.slots,
         obstacles: route.obstacles,
         specialTiles: route.specialTiles
@@ -1824,6 +2020,7 @@
       pathCells: base.pathCells,
       lanes: base.lanes,
       tunnel: base.tunnel || null,
+      sliderRail: null,
       slots: base.slots,
       obstacles: base.obstacles,
       specialTiles: base.specialTiles || []
@@ -2384,7 +2581,7 @@
 
   var ENDLESS_AFFIXES = [
     { id: 'affix_frenzy', name: '🔥 狂热灶火', desc: '敌人移速 +15%，全队攻速 +25%', enemySpeedBonus: 0.15, teamAspdBonus: 0.25 },
-    { id: 'affix_greedy', name: '🪙 黄金夜袭', desc: '敌人血量 +20%，击退金币 +40%', enemyHpBonus: 0.20, goldGainBonus: 0.40 },
+    { id: 'affix_greedy', name: '💰 黄金夜袭', desc: '敌人血量 +20%，击退金币 +40%', enemyHpBonus: 0.20, goldGainBonus: 0.40 },
     { id: 'affix_crit', name: '⚡ 精准切配', desc: '精英怪增多，全队暴击率 +15%', enemyHpBonus: 0.15, critChanceBonus: 0.15 }
   ];
 
@@ -2450,7 +2647,7 @@
     spicy: { label: '辣味流', icon: '🌶️', iconKey: 'icon_cat_spicy', color: '#EF4444' },
     freeze: { label: '冰冻流', icon: '❄️', iconKey: 'icon_cat_frost', color: '#38BDF8' },
     crit: { label: '暴击流', icon: '⚡', iconKey: 'icon_cat_crit', color: '#F59E0B' },
-    economy: { label: '经济流', icon: '🪙', iconKey: 'icon_cat_econ', color: '#10B981' },
+    economy: { label: '经济流', icon: '💰', iconKey: 'icon_cat_econ', color: '#10B981' },
     general: { label: '通用流', icon: '🍳', iconKey: 'icon_talent_atk', color: '#8B5CF6' }
   };
 

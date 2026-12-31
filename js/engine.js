@@ -204,16 +204,49 @@
     var terrain = this.terrain;
     var slotList = (terrain && terrain.slots) ? terrain.slots : [];
     var openSlots = Math.min(slotList.length, (levelCfg.openSlots || 8) + (tBonuses.extraSlots || 0));
+    var sliderCellIdx = -1;
     for (var idx = 0; idx < slotList.length; idx++) {
       var sl = slotList[idx];
+      var isSliderSlot = !!sl.isSlider;
+      if (isSliderSlot) sliderCellIdx = idx;
       this.cells.push({
         index: idx,
         row: sl.row,
         col: sl.col,
         buffType: sl.buffType || null,
-        unlocked: idx < openSlots,
+        isSlider: isSliderSlot,
+        railAspdBonus: isSliderSlot ? 0.15 : 0,
+        unlocked: isSliderSlot ? true : (idx < openSlots),
         unit: null
       });
+    }
+    this.sliderRail = null;
+    if (terrain && terrain.sliderRail && terrain.sliderRail.nodes && terrain.sliderRail.nodes.length >= 2) {
+      var rNodes = [];
+      for (var rn = 0; rn < terrain.sliderRail.nodes.length; rn++) {
+        rNodes.push([terrain.sliderRail.nodes[rn][0], terrain.sliderRail.nodes[rn][1]]);
+      }
+      var actIdx = Math.max(0, Math.min(rNodes.length - 1, terrain.sliderRail.activeIndex || 0));
+      if (sliderCellIdx < 0) {
+        sliderCellIdx = this.cells.length;
+        this.cells.push({
+          index: sliderCellIdx,
+          row: rNodes[actIdx][0],
+          col: rNodes[actIdx][1],
+          buffType: null,
+          isSlider: true,
+          railAspdBonus: 0.15,
+          unlocked: true,
+          unit: null
+        });
+      }
+      this.sliderRail = {
+        orientation: terrain.sliderRail.orientation || 'h',
+        nodes: rNodes,
+        activeIndex: actIdx,
+        cellIndex: sliderCellIdx,
+        aspdBonus: 0.15
+      };
     }
 
     var snackNames = ['汉堡拼盘', '寿司碟', '薯条盒', '奶茶杯', '饺子碗'];
@@ -255,7 +288,7 @@
     var obsList = (terrain && terrain.obstacles) ? terrain.obstacles : [];
     for (var obIdx = 0; obIdx < obsList.length; obIdx++) {
       var ob = obsList[obIdx];
-      if (ob && (ob.breakable || ob.type === 'breakable_egg' || ob.type === 'breakable_ice_cube' || ob.type === 'breakable_spice_jar')) {
+      if (ob && (ob.breakable || ob.type === 'breakable_egg' || ob.type === 'breakable_ice_cube' || ob.type === 'breakable_spice_jar' || ob.type === 'breakable_vault')) {
         this.breakableProps.push({
           uid: this.nextUid++,
           type: ob.type || 'breakable_egg',
@@ -265,10 +298,10 @@
           h: ob.h || 72,
           row: ob.row,
           col: ob.col,
-          buffType: ob.buffType || 'atk',
-          hp: ob.hp || 120,
-          maxHp: ob.maxHp || 120,
-          bountyGold: ob.bountyGold || 80,
+          buffType: ob.buffType || (ob.type === 'breakable_vault' ? 'crit' : 'atk'),
+          hp: ob.hp || (ob.type === 'breakable_vault' ? 200 : 120),
+          maxHp: ob.maxHp || (ob.type === 'breakable_vault' ? 200 : 120),
+          bountyGold: ob.bountyGold || (ob.type === 'breakable_vault' ? 160 : 80),
           hitFlash: 0,
           shakeTimer: 0,
           broken: false
@@ -1726,6 +1759,15 @@
         this._pushEffect({ type: 'splash', x: prop.x, y: prop.y, radius: 170, timer: 0.42, maxTimer: 0.42 });
         this.addFloatingText(prop.x, prop.y - 44, '🌶️ 爆辣炸裂!', '#FB923C', 28);
         this.pushBanner('🌶️ 爆辣油罐炸裂！烈焰灼烧 5 秒', '#EF4444', 2.4);
+      } else if (pType === 'breakable_vault') {
+        var vaultGold = prop.bountyGold || 160;
+        this.gold += vaultGold;
+        this.totalGoldEarned += vaultGold;
+        if (matchedCell) matchedCell.buffType = prop.buffType || 'crit';
+        this._spawnParticles(prop.x, prop.y, '#FDE047', 18, 190, true);
+        this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_merge_ring', x: prop.x, y: prop.y, size: 132, additive: true, timer: 0.42, maxTimer: 0.42 });
+        this.addFloatingText(prop.x, prop.y - 46, '💎 黄金宝箱 +' + vaultGold + '币!', '#FACC15', 30, true, 'gold');
+        this.pushBanner('💎 轰开深夜黄金宝箱！+' + vaultGold + '币 + 黄金增益底座', '#FACC15', 2.6);
       } else {
         this.gold += bounty;
         this.totalGoldEarned += bounty;
@@ -1734,7 +1776,7 @@
       }
 
       if (NS.RenderArt && typeof NS.RenderArt.invalidateStageCache === 'function') NS.RenderArt.invalidateStageCache();
-      this.emit('propBreak', { type: pType, bountyGold: pType === 'breakable_egg' ? bounty : 0, source: source || 'tap', x: prop.x, y: prop.y });
+      this.emit('propBreak', { type: pType, bountyGold: (pType === 'breakable_egg' || pType === 'breakable_vault') ? bounty : 0, source: source || 'tap', x: prop.x, y: prop.y });
 
       if (this.initialBreakableCount > 0 && !this.allPropsCleared) {
         var allGone = true;
@@ -1756,6 +1798,48 @@
       return true;
     }
     return false;
+  };
+
+  BattleEngine.prototype.getSliderRailNodeAt = function (wx, wy) {
+    var rail = this.sliderRail;
+    if (!rail || !rail.nodes || rail.nodes.length < 2) return -1;
+    var bestIdx = -1;
+    var bestD = 56;
+    for (var i = 0; i < rail.nodes.length; i++) {
+      var pt = getCellCenter(rail.nodes[i][0], rail.nodes[i][1]);
+      var d = Math.hypot(wx - pt.x, wy - pt.y);
+      if (d < bestD) {
+        bestD = d;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
+  };
+
+  BattleEngine.prototype.slideRailTo = function (nodeIdx) {
+    var rail = this.sliderRail;
+    if (!rail || !rail.nodes || nodeIdx < 0 || nodeIdx >= rail.nodes.length) return { ok: false };
+    var cell = this.cells[rail.cellIndex];
+    if (!cell) return { ok: false };
+    if (rail.activeIndex === nodeIdx) return { ok: true, moved: false, row: cell.row, col: cell.col };
+    var fromNode = rail.activeIndex;
+    var target = rail.nodes[nodeIdx];
+    cell.row = target[0];
+    cell.col = target[1];
+    rail.activeIndex = nodeIdx;
+    var pt = getCellCenter(cell.row, cell.col);
+    if (cell.unit) {
+      cell.unit.mergeBounce = 0.24;
+      var uCfg = Config.FOODS[cell.unit.id];
+      if (uCfg && uCfg.skillCd) {
+        var isStapleAdj = uCfg.classTag === 'staple' && this._isCellAdjacentToRoad(cell);
+        cell.unit.skillMaxCd = uCfg.skillCd * (isStapleAdj ? 0.85 : 1.0);
+      }
+    }
+    this.recomputeSynergies(false);
+    this._spawnParticles(pt.x, pt.y, '#38BDF8', 7, 110, true);
+    this.addFloatingText(pt.x, pt.y - 36, '🛤️ 滑轨+15%速', '#7DD3FC', 20);
+    return { ok: true, moved: true, fromNode: fromNode, toNode: nodeIdx, row: cell.row, col: cell.col };
   };
 
   BattleEngine.prototype.tapBreakableProp = function (x, y) {
@@ -2718,6 +2802,7 @@
       }
 
       var slotAspdBonus = cell.buffType === 'aspd' ? 0.25 : 0;
+      var railAspdBonus = cell.isSlider ? (cell.railAspdBonus || 0.15) : 0;
       var uSkinId = (NS.Storage && NS.Storage.getEquippedFoodSkin) ? NS.Storage.getEquippedFoodSkin(unit.id) : 'default';
       var uSkinAspd = (Config.FOOD_SKIN_THEME_MAP && Config.FOOD_SKIN_THEME_MAP[uSkinId] && Config.FOOD_SKIN_THEME_MAP[uSkinId].aspdBonus) || 0;
       var affixAspdBonus = (this.endlessAffix && this.endlessAffix.teamAspdBonus) ? this.endlessAffix.teamAspdBonus : 0;
@@ -2727,11 +2812,13 @@
         unit.synergyAspdBonus +
         unit.cakeAspdBonus +
         slotAspdBonus +
+        railAspdBonus +
         uSkinAspd +
         (this.teamHasteTimer > 0 ? 0.15 : 0) +
         (this.wokHeiTimer > 0 ? 0.8 : 0) +
         (unit.rapidFireTimer > 0 ? 1.0 : 0) -
         (unit.webTimer > 0 ? 0.3 : 0);
+      unit.lastAspdMult = aspdMult;
       var effectiveAspd = Config.getFoodAspd(unit.id, unit.level) * Math.max(0.3, aspdMult);
 
       unit.atkTimer -= dt;
@@ -2982,7 +3069,12 @@
             }
           } else if (enemy.id === 'spider') {
             enemy.abilityCd = 8.0;
-            var colCell = this.cells[enemy.col];
+            var colCell = (this.cells[enemy.col] && this.cells[enemy.col].unit) ? this.cells[enemy.col] : null;
+            if (!colCell) {
+              for (var sci = 0; sci < this.cells.length; sci++) {
+                if (this.cells[sci] && this.cells[sci].unit) { colCell = this.cells[sci]; break; }
+              }
+            }
             var colUnit = colCell && colCell.unit;
             if (colUnit) {
               colUnit.webTimer = 3.0;
