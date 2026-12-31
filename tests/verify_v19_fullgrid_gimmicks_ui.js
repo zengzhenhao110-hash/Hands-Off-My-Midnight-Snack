@@ -109,7 +109,7 @@ function firstPkgSize(distDir) {
 console.log('=== V19 Full-Grid Gimmicks / Slider Rail / Harmonized UI / 5-Device Verification ===');
 
 // 1. Version & Pure IAA Compliance
-assert(Config.APP_VERSION === 'v1.10.0', 'Config.APP_VERSION === v1.10.0');
+assert(/^v1\.(1[0-9]|[2-9]\d)\./.test(Config.APP_VERSION), 'Config.APP_VERSION >= v1.10.0 (' + Config.APP_VERSION + ')');
 assert(Config.MonetizationConfig.ENABLE_IAP === false, 'ENABLE_IAP strictly false');
 
 // 2. Full-Grid Density (>=90%, empty <= 4) & Breakables (>=5 on Lv.2..80) & 80/80 unique routes
@@ -256,8 +256,8 @@ assert(Config.MonetizationConfig.ENABLE_IAP === false, 'ENABLE_IAP strictly fals
   renderer.render(createMockCtx(sTrace), { screen: 'HOME', save: save, settingsOpen: true, time: 1.0 });
   var sClose = renderer.hitRegions.find(function (h) { return h.id === 'btn_set_close'; });
   var sMusic = renderer.hitRegions.find(function (h) { return h.id === 'btn_set_music'; });
-  assert(sClose && sClose.h >= 72 && sMusic && sMusic.h >= 72 && sTrace.texts.some(function (t) { return t.text.indexOf('v1.10.0') !== -1; }),
-    'Settings modal buttons >= 72px & displays 当前版本：v1.10.0');
+  assert(sClose && sClose.h >= 72 && sMusic && sMusic.h >= 72 && sTrace.texts.some(function (t) { return t.text.indexOf(Config.APP_VERSION) !== -1; }),
+    'Settings modal buttons >= 72px & displays 当前版本：' + Config.APP_VERSION);
 })();
 
 // 7. All 5 Device Classes: Home Elastic Layout (TOP_GAP, BOT_GAP, Flush Dock, Chapter Stars <= 30) & Bidirectional Battle Layout

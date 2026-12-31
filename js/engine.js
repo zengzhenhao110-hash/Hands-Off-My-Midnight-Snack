@@ -109,6 +109,8 @@
     if (this.summonPool.length === 0) this.summonPool = Config.STARTER_POOL.slice();
 
     this.gold = (this.mode === 'endless' ? 140 : 60) + (tBonuses.startGold || 0);
+    this.chefAidBonusGold = 0;
+    this.brokenPropsCount = 0;
     this.summonCount = 0;
     this.runId = 'run_' + Date.now() + '_' + Math.floor(this.rng() * 1000000);
     this.totalGoldEarned = 0;
@@ -374,6 +376,17 @@
     } else if (levelCfg.hasBoss) {
       this.pushBanner('警报：章节首领正在靠近！', '#EF4444', 2.4);
     }
+
+    if (this.mode === 'campaign') {
+      var failStreak = typeof this.options.failStreak === 'number'
+        ? this.options.failStreak
+        : (NS.Storage && NS.Storage.getLevelFailStreak ? NS.Storage.getLevelFailStreak(levelCfg.id) : 0);
+      if (failStreak >= 2) {
+        this.chefAidBonusGold = 120;
+        this.gold += 120;
+        this.pushBanner('👨‍🍳 大厨暖心援助：开局赠送 +120 启动金币！', '#FACC15', 3.2);
+      }
+    }
   };
 
   var SKILL_CAST_LABELS = {
@@ -541,17 +554,21 @@
     this.waveTotalEnemies = Math.max(1, this.waveQueue.length);
     this.waveDefeatedEnemies = 0;
     this.waveSpawnElapsed = 0;
-    this.waveGuideTimer = 2.2;
+    this.waveGuideTimer = 2.8;
     var wLabel = '🐭 第' + (this.waveIndex + 1) + '波来袭';
     var wColor = '#FACC15';
     var hasFly = false, hasFast = false, hasArmor = false;
+    var primaryEnemyType = (w.spawns && w.spawns[0] && w.spawns[0].type) || 'rat';
+    var bossEnemyType = null;
     for (var wi2 = 0; wi2 < w.spawns.length; wi2++) {
       var eCfgW = Config.ENEMIES[w.spawns[wi2].type];
       if (!eCfgW) continue;
+      if (eCfgW.isBoss && !bossEnemyType) bossEnemyType = w.spawns[wi2].type;
       if (eCfgW.flying) hasFly = true;
       if ((eCfgW.speed || 0) >= 85) hasFast = true;
       if ((eCfgW.shield || 0) > 0 || eCfgW.id === 'beetle' || eCfgW.id === 'snail') hasArmor = true;
     }
+    if (bossEnemyType) primaryEnemyType = bossEnemyType;
     if (w.isBossWave) { wLabel = '👑 首领降临'; wColor = '#EF4444'; }
     else if (hasFly) { wLabel = '🦇 飞行群来袭'; wColor = '#38BDF8'; }
     else if (hasFast) { wLabel = '⚡ 极速冲锋'; wColor = '#FB923C'; }
@@ -574,7 +591,7 @@
         if (!gateSeen[gKey]) { gateSeen[gKey] = true; gateCoords.push([0, gCol]); }
       }
     }
-    this.waveWarningBubble = { timer: 2.5, maxTimer: 2.5, label: wLabel, color: wColor, gates: gateCoords.length ? gateCoords : [[0, 0]] };
+    this.waveWarningBubble = { timer: 2.8, maxTimer: 2.8, label: wLabel, color: wColor, enemyType: primaryEnemyType, gates: gateCoords.length ? gateCoords : [[0, 0]] };
 
     if (w.isBossWave) {
       var bossType = null;
@@ -624,7 +641,7 @@
     return this.phase === 'PLAYING' && this.getUnlockedEmptyCells().length > 0 && this.gold >= this.getSummonCost();
   };
 
-  BattleEngine.prototype.summon = function (forcedFoodId) {
+  BattleEngine.prototype.summon = function (forcedFoodId, preferredCellIdx) {
     if (this.phase !== 'PLAYING') return { ok: false, reason: 'NOT_PLAYING' };
     var empties = this.getUnlockedEmptyCells();
     if (empties.length === 0) {
@@ -670,7 +687,12 @@
 
     this.gold -= cost;
     this.summonCount += 1;
-    var targetCell = empties[Math.floor(this.rng() * empties.length)];
+    var targetCell = null;
+    if (typeof preferredCellIdx === 'number' && this.cells[preferredCellIdx] && this.cells[preferredCellIdx].unlocked && !this.cells[preferredCellIdx].unit) {
+      targetCell = this.cells[preferredCellIdx];
+    } else {
+      targetCell = empties[Math.floor(this.rng() * empties.length)];
+    }
     var newUnit = this._placeUnit(targetCell.index, chosenId, 1, true);
     var pos = getCellCenter(targetCell.row, targetCell.col);
     this.effects.push({ type: 'dust_ring', x: pos.x, y: pos.y + 24, timer: 0.35, maxTimer: 0.35 });
@@ -694,6 +716,22 @@
     this.recomputeSynergies(false);
     this.emit('summon', { foodId: chosenId, cellIndex: targetCell.index });
     return { ok: true, unit: newUnit, cellIndex: targetCell.index, cost: cost, guaranteed: this.noMatchStreak === 0 && hasLv1Match };
+  };
+
+  BattleEngine.prototype.summonAtCell = function (cellIdx, forcedFoodId) {
+    var cell = (typeof cellIdx === 'number') ? this.cells[cellIdx] : null;
+    if (!cell) return { ok: false, reason: 'INVALID_CELL' };
+    if (!cell.unlocked) return { ok: false, reason: 'LOCKED' };
+    if (cell.unit) return { ok: false, reason: 'OCCUPIED' };
+    var res = this.summon(forcedFoodId, cellIdx);
+    if (res.ok) {
+      cell.summonBounce = 0.18;
+      var pos = getCellCenter(cell.row, cell.col);
+      this.addFloatingText(pos.x, pos.y - 62, '上菜！', '#4ADE80', 22);
+    } else if (res.reason === 'NO_GOLD') {
+      cell.shakeTimer = 0.24;
+    }
+    return res;
   };
 
   BattleEngine.prototype.getMergeablePairs = function () {
@@ -1698,6 +1736,7 @@
     this.addFloatingText(prop.x, prop.y - 26, '-' + dealt, '#FEF08A', 22);
     if (prop.hp <= 0) {
       prop.broken = true;
+      this.brokenPropsCount = (this.brokenPropsCount || 0) + 1;
       if (this.focusedPropUid === prop.uid) this.focusedPropUid = null;
       var bounty = prop.bountyGold || 80;
       var pType = prop.type || 'breakable_egg';
@@ -2611,6 +2650,8 @@
     // Update food units
     for (var i = 0; i < this.cells.length; i++) {
       var cell = this.cells[i];
+      if (cell.summonBounce > 0) cell.summonBounce = Math.max(0, cell.summonBounce - dt);
+      if (cell.shakeTimer > 0) cell.shakeTimer = Math.max(0, cell.shakeTimer - dt);
       var unit = cell.unit;
       if (!unit) continue;
       if (unit.spawnAnim > 0) unit.spawnAnim = Math.max(0, unit.spawnAnim - dt);
@@ -3666,6 +3707,8 @@
       stars: stars,
       badges: badges,
       allPropsCleared: Boolean(this.allPropsCleared),
+      brokenPropsCount: this.brokenPropsCount || 0,
+      chefAidBonusGold: this.chefAidBonusGold || 0,
       waveReached: this.waveIndex + 1,
       intactSnacks: intact,
       elapsed: Math.round(this.elapsed),

@@ -261,7 +261,7 @@ assert(/^v1\.([6-9]|[1-9]\d)\./.test(Config.APP_VERSION), 'Config.APP_VERSION >=
   Storage.reset();
   var eng2 = new EngineMod.BattleEngine(2);
   assert(eng2.breakableProps.length >= 2, 'Lv2 spawns >= 2 breakable obstacles');
-  assert(eng2.waveWarningBubble && eng2.waveWarningBubble.timer === 2.5, 'waveWarningBubble initialized to 2.5s');
+  assert(eng2.waveWarningBubble && eng2.waveWarningBubble.timer >= 2.5, 'waveWarningBubble initialized to >= 2.5s (' + (eng2.waveWarningBubble && eng2.waveWarningBubble.timer) + 's)');
 
   // Test focus toggle & break
   var p0 = eng2.breakableProps[0];

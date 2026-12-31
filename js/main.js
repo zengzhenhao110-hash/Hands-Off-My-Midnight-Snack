@@ -59,6 +59,10 @@
     this.achieveOpen = false;
     this.offlineOpen = false;
     this.offlineCoins = 0;
+    this.shortcutModalOpen = false;
+    this.pendingShortcutPrompt = false;
+    this._lastEmptyTapToastAt = 0;
+    this._lastLockedTapToastAt = 0;
     this.legalType = null;
     this.shareCardOpen = false;
     this.shareCardCanvas = null;
@@ -711,6 +715,15 @@
           var preSave = Storage.get();
           var prevCoins = (preSave && preSave.totalCoins) || 0;
           var prevLv1Stars = (preSave && preSave.levelStars && preSave.levelStars[1]) || 0;
+          if (sum.mode === 'campaign') {
+            var nextStreak = ((preSave && preSave.winStreak) || 0) + 1;
+            var bonusPct = Storage.getWinStreakBonusPct ? Storage.getWinStreakBonusPct(nextStreak) : 0;
+            var bonusCoins = bonusPct > 0 ? Math.round((sum.rewardCoins || 0) * bonusPct / 100) : 0;
+            sum.winStreak = nextStreak;
+            sum.winStreakBonusPct = bonusPct;
+            sum.winStreakBonusCoins = bonusCoins;
+            sum.rewardCoins = (sum.rewardCoins || 0) + bonusCoins;
+          }
           Audio.setBgmMode('home', self.selectedChapter);
           Platform.recorderStop();
           if (sum.mode === 'daily') {
@@ -724,13 +737,25 @@
           } else if (sum.mode === 'campaign') {
             Storage.recordLevelWin(sum.levelId, sum.stars, sum.rewardCoins, sum.rewardIngredients, sum.allPropsCleared);
           }
+          if (Storage.recordDailyQuestProgress) {
+            Storage.recordDailyQuestProgress({
+              wins: 1,
+              merges: sum.mergeCount || 0,
+              props: sum.brokenPropsCount || 0,
+              dailyWin: sum.mode === 'daily' ? 1 : 0
+            });
+          }
           Storage.recordStats({ merges: sum.mergeCount, kills: sum.kills, wins: 1, wokHeis: sum.wokHeiCount, bossKills: sum.bossKills });
           if (Storage.recordBattleStats) Storage.recordBattleStats(sum);
           else if (Storage.recordBattleFoodStats) Storage.recordBattleFoodStats(sum.damageByFood, sum.killsByFood, sum.highestLvByFood);
           Platform.setFriendRankScore(Storage.get());
           self._initResultSeq(sum, prevCoins, sum.mode === 'campaign' && sum.levelId === 1 && prevLv1Stars === 0);
-          if (sum.mode === 'campaign' && sum.levelId === 1 && !Storage.get().hasNamedChef) {
+          var curSave = Storage.get();
+          if (sum.mode === 'campaign' && sum.levelId === 1 && !curSave.hasNamedChef) {
             self.pendingNameCeremony = true;
+          }
+          if (sum.mode === 'campaign' && sum.levelId === 2 && !curSave.shortcutPrompted && !curSave.shortcutClaimed && !curSave.miniProgramAdded) {
+            self.pendingShortcutPrompt = true;
           }
           if (NS.CloudSync && NS.CloudSync.flushNow) NS.CloudSync.flushNow('level_win');
           if (NS.Analytics) NS.Analytics.track('level_end', { levelId: sum.levelId, mode: sum.mode, result: 'win', stars: sum.stars, durationSec: sum.elapsed, maxUnitLv: sum.maxLevelReached, reviveCount: sum.reviveCount });
@@ -738,6 +763,15 @@
         fail: function (sum) {
           self.resultStampTimer = 0;
           Audio.playFail();
+          if (sum.mode === 'campaign' && Storage.recordLevelFail) {
+            Storage.recordLevelFail(sum.levelId);
+          }
+          if (Storage.recordDailyQuestProgress) {
+            Storage.recordDailyQuestProgress({
+              merges: sum.mergeCount || 0,
+              props: sum.brokenPropsCount || 0
+            });
+          }
           if (sum.mode === 'endless') {
             var d = Storage.get();
             if (sum.waveReached > d.endlessBestWave) d.endlessBestWave = sum.waveReached;
@@ -947,6 +981,7 @@
       achieveOpen: this.achieveOpen,
       offlineOpen: this.offlineOpen,
       offlineCoins: this.offlineCoins,
+      shortcutModalOpen: this.shortcutModalOpen,
       legalType: this.legalType,
       shareCardOpen: this.shareCardOpen,
       shareCardCanvas: this.shareCardCanvas,
@@ -1063,7 +1098,7 @@
   NightSnackApp.prototype._hasActiveModal = function () {
     var mockAd = Ad.getMockAdState();
     if (mockAd && mockAd.active) return true;
-    if (this.jukeboxOpen || this.dpsBoardOpen || this.guideOpen || (this.wardrobe && this.wardrobe.open) || this.gachaOpen || this.signinOpen || this.achieveOpen || this.offlineOpen || this.shareCardOpen || this.settingsOpen || this.legalType || this.pauseOpen) return true;
+    if (this.jukeboxOpen || this.dpsBoardOpen || this.guideOpen || (this.wardrobe && this.wardrobe.open) || this.gachaOpen || this.signinOpen || this.achieveOpen || this.offlineOpen || this.shortcutModalOpen || this.shareCardOpen || this.settingsOpen || this.legalType || this.pauseOpen) return true;
     if (this.screen === 'BATTLE' && this.engine && (this.engine.phase === 'ROGUELIKE' || this.engine.phase === 'WIN' || this.engine.phase === 'FAIL')) return true;
     return false;
   };
@@ -1228,9 +1263,37 @@
           }
         }
         var cIdx = this._findCellAt(x, y);
-        if (cIdx >= 0 && this.engine.cells[cIdx].unit) {
-          this.selectedCellIdx = (this.selectedCellIdx === cIdx ? -1 : cIdx);
-          Audio.playButton();
+        if (cIdx >= 0) {
+          var tappedCell = this.engine.cells[cIdx];
+          if (tappedCell && tappedCell.unit) {
+            this.selectedCellIdx = (this.selectedCellIdx === cIdx ? -1 : cIdx);
+            Audio.playButton();
+          } else if (tappedCell && tappedCell.unlocked && this.engine.summonAtCell) {
+            this.selectedCellIdx = -1;
+            var sRes = this.engine.summonAtCell(cIdx);
+            if (sRes.ok) {
+              Audio.playButton();
+              Platform.vibrateShort('light');
+            } else if (sRes.reason === 'NO_GOLD') {
+              if (Audio.playErrorBuzz) Audio.playErrorBuzz();
+              this.triggerButtonShake('btn_summon');
+              this.uiBtnFlashes.btn_summon = 0.45;
+              var nowEmpty = Date.now();
+              if (nowEmpty - (this._lastEmptyTapToastAt || 0) >= 1600) {
+                this._lastEmptyTapToastAt = nowEmpty;
+                this.showToast('金币不足（还差 ' + (sRes.need || 0) + ' 金），点障碍物可集火赚金！', '#F59E0B', 2.0);
+              }
+            }
+          } else if (tappedCell && !tappedCell.unlocked) {
+            this.selectedCellIdx = -1;
+            var nowLock = Date.now();
+            if (nowLock - (this._lastLockedTapToastAt || 0) >= 1400) {
+              this._lastLockedTapToastAt = nowLock;
+              this.showToast('🔒 击碎附近障碍物或推进波次自动解锁该餐盘！', '#38BDF8', 2.0);
+            }
+          } else {
+            this.selectedCellIdx = -1;
+          }
         } else {
           this.selectedCellIdx = -1;
         }
@@ -1887,13 +1950,84 @@
       case 'btn_pause_resume': this.pauseOpen = false; break;
       case 'btn_pause_retry': this.startLevel(this.engine.levelId, this.engine.mode); break;
       case 'btn_pause_settings': this.settingsOpen = true; break;
-      case 'btn_pause_home': this.pauseOpen = false; this.resultSeq = null; this.screen = 'HOME'; if (Audio.setAdaptiveIntensity) Audio.setAdaptiveIntensity(0); Audio.setBgmMode('home', this.selectedChapter); break;
+      case 'btn_pause_home':
+        this.pauseOpen = false;
+        this.resultSeq = null;
+        this.screen = 'HOME';
+        if (Audio.setAdaptiveIntensity) Audio.setAdaptiveIntensity(0);
+        Audio.setBgmMode('home', this.selectedChapter);
+        if (this.pendingShortcutPrompt) {
+          this.pendingShortcutPrompt = false;
+          var spSave1 = Storage.get();
+          if (!spSave1.shortcutPrompted && !spSave1.shortcutClaimed && !spSave1.miniProgramAdded) {
+            spSave1.shortcutPrompted = true;
+            Storage.save();
+            this.shortcutModalOpen = true;
+          }
+        }
+        break;
+      case 'btn_home_offline_pot':
+        var potC = Storage.getOfflineCoins ? Storage.getOfflineCoins() : 0;
+        if (potC > 0) {
+          this.offlineCoins = potC;
+          this.offlineOpen = true;
+        } else {
+          this.showToast('🍲 夜宵锅正在慢炖中，离线满 15 分钟即可领金币！', '#FDE047', 2.2);
+        }
+        break;
+      case 'btn_dq_claim':
+        var dqRes = Storage.claimDailyQuest ? Storage.claimDailyQuest(data) : { ok: false };
+        if (dqRes.ok) {
+          if (Audio.playChest) Audio.playChest();
+          Platform.vibrateShort('light');
+          this.spawnShopBurst('vfx_shop_burst', tapPos.x, tapPos.y, 150);
+          this.spawnCoinFlight(tapPos.x, tapPos.y, 44, 51, 10);
+          this.showToast('✅ 已领取任务奖励：' + dqRes.quest.rewardLabel + '！', '#4ADE80', 2.2);
+        }
+        break;
+      case 'btn_dq_chest':
+        var dqcRes = Storage.claimDailyQuestChest ? Storage.claimDailyQuestChest() : { ok: false };
+        if (dqcRes.ok) {
+          if (Audio.playChest) Audio.playChest();
+          Platform.vibrateShort('medium');
+          this.spawnShopBurst('vfx_chest_open_glow', tapPos.x, tapPos.y, 175);
+          this.spawnCoinFlight(tapPos.x, tapPos.y, 44, 51, 14);
+          this.showToast('🎁 今日全勤宝箱：碎片×' + dqcRes.shards + ' + 金币×' + dqcRes.coins + '！', '#FACC15', 2.6);
+        }
+        break;
+      case 'btn_shortcut_claim':
+        var scRes = Storage.claimShortcutGuideReward ? Storage.claimShortcutGuideReward() : { ok: false };
+        this.shortcutModalOpen = false;
+        if (scRes.ok) {
+          if (Audio.playShopBuy) Audio.playShopBuy();
+          this.spawnCoinFlight(375, 660, 44, 51, 12);
+          this.showToast('⭐ 收藏成功！已领 +100 金币', '#4ADE80', 2.4);
+        } else {
+          this.showToast('⭐ 点击右上角「•••」即可添加到我的小程序！', '#38BDF8', 2.2);
+        }
+        break;
+      case 'btn_shortcut_close':
+        this.shortcutModalOpen = false;
+        break;
+      case 'btn_defeat_go_upgrade':
+        this.resultSeq = null;
+        this.codexTab = 'foods';
+        this.screen = 'CODEX';
+        if (Audio.setAdaptiveIntensity) Audio.setAdaptiveIntensity(0);
+        Audio.setBgmMode('home', this.selectedChapter);
+        break;
+      case 'btn_defeat_go_decor':
+        this.resultSeq = null;
+        this.screen = 'DECOR';
+        if (Audio.setAdaptiveIntensity) Audio.setAdaptiveIntensity(0);
+        Audio.setBgmMode('home', this.selectedChapter);
+        break;
       case 'btn_speed':
         if (save.speed2xUnlocked) this.speed = this.speed === 1 ? 2 : 1;
         else {
           this.triggerButtonShake('btn_speed');
-          this.showToast('通关第2关永久解锁 2 倍速！', '#38BDF8', 2.2);
-          if (this.engine) this.engine.pushBanner('通关第2关永久解锁 2 倍速！', '#38BDF8', 2.2);
+          this.showToast('通关第 2 关即可永久免费解锁 2 倍速！', '#38BDF8', 2.2);
+          if (this.engine) this.engine.pushBanner('通关第 2 关即可永久免费解锁 2 倍速！', '#38BDF8', 2.2);
         }
         break;
       case 'btn_summon':
@@ -2019,7 +2153,20 @@
           this.showToast('📢 已发起好友求助，快喊伙伴来支招！', '#38BDF8', 2.2);
         }
         break;
-      case 'btn_res_home': this.resultSeq = null; this.screen = 'HOME'; Audio.setBgmMode('home', this.selectedChapter); break;
+      case 'btn_res_home':
+        this.resultSeq = null;
+        this.screen = 'HOME';
+        Audio.setBgmMode('home', this.selectedChapter);
+        if (this.pendingShortcutPrompt) {
+          this.pendingShortcutPrompt = false;
+          var spSave2 = Storage.get();
+          if (!spSave2.shortcutPrompted && !spSave2.shortcutClaimed && !spSave2.miniProgramAdded) {
+            spSave2.shortcutPrompted = true;
+            Storage.save();
+            this.shortcutModalOpen = true;
+          }
+        }
+        break;
     }
   };
 

@@ -998,7 +998,8 @@
     ctx.restore();
   }
 
-  function drawGridCell3D(ctx, rect, cell, isHover, canMergeHover, time, chapter) {
+  function drawGridCell3D(ctx, rect, cell, isHover, canMergeHover, time, chapter, opts) {
+    opts = opts || {};
     var ch = chapter || 1;
     var cx = rect.x + rect.w * 0.5;
     var cy = rect.y + rect.h * 0.58;
@@ -1009,71 +1010,183 @@
     var lv = cell.unit ? cell.unit.level : 0;
     var t = time || 0;
 
+    var bounceT = (cell.summonBounce && cell.summonBounce > 0) ? (cell.summonBounce / 0.18) : 0;
+    var shakeX = (cell.shakeTimer && cell.shakeTimer > 0) ? Math.sin(t * 72) * 5 * Math.min(1, cell.shakeTimer / 0.18) : 0;
+    var bScaleX = bounceT > 0 ? (1 + Math.sin(bounceT * Math.PI) * 0.10) : 1;
+    var bScaleY = bounceT > 0 ? (1 - Math.sin(bounceT * Math.PI) * 0.12) : 1;
+    var bOffsetY = bounceT > 0 ? (Math.sin(bounceT * Math.PI) * 4) : 0;
+
     if (cell.unlocked) {
       ctx.save();
+      ctx.translate(cx + shakeX, cy + bOffsetY);
+      ctx.scale(bScaleX, bScaleY);
+
       var padNormalImg = NS.Assets ? NS.Assets.getImage('props', 'slot_pad_normal') : null;
       var buffKey = cell.buffType === 'aspd' ? 'slot_buff_aspd' : (cell.buffType === 'atk' ? 'slot_buff_atk' : (cell.buffType === 'crit' ? 'slot_buff_crit' : (cell.buffType === 'range' ? 'slot_buff_range' : null)));
       var bPropImg = (buffKey && NS.Assets) ? NS.Assets.getImage('props', buffKey) : null;
 
+      var plateTiers = [
+        { wall: '#8C5A3C', rim: '#EAB308', inner: '#FEF3C7', face: '#FFFBEB', glow: null, ring: 'rgba(217, 119, 6, 0.55)' }, // Lv0/1 ivory gold
+        { wall: '#8C5A3C', rim: '#D97706', inner: '#FDE68A', face: '#FFFBEB', glow: null, ring: 'rgba(217, 119, 6, 0.65)' }, // Lv1 ivory gold
+        { wall: '#065F46', rim: '#10B981', inner: '#A7F3D0', face: '#ECFDF5', glow: 'rgba(16, 185, 129, 0.24)', ring: '#10B981' }, // Lv2 celadon jade
+        { wall: '#581C87', rim: '#C084FC', inner: '#FDE047', face: '#FAF5FF', glow: 'rgba(168, 85, 247, 0.26)', ring: '#A855F7' }, // Lv3 imperial purple-gold
+        { wall: '#7C2D12', rim: '#F59E0B', inner: '#7DD3FC', face: '#FFF7ED', glow: 'rgba(56, 189, 248, 0.28)', ring: '#F472B6' }, // Lv4 glazed rainbow
+        { wall: '#713F12', rim: '#FACC15', inner: '#FEF08A', face: '#FEF9C3', glow: 'rgba(250, 204, 21, 0.34)', ring: '#FACC15' }  // Lv5 dragon imperial gold
+      ];
+      var pt = plateTiers[Math.min(5, Math.max(0, lv))];
+
+      // 1. Contact shadow standing firmly on tabletop
+      ctx.fillStyle = 'rgba(32, 14, 5, 0.34)';
+      ctx.beginPath(); ctx.ellipse(0, 7, rx + 2, ry, 0, 0, Math.PI * 2); ctx.fill();
+
+      // 2. Lv5 slow flat golden halo underneath plate
       if (lv >= 5) {
         var mergeRingImg = NS.Assets ? NS.Assets.getImage('vfx', 'vfx_merge_ring') : null;
         if (mergeRingImg) {
           ctx.save();
-          ctx.translate(cx, cy);
-          ctx.rotate(t * 0.8);
-          drawImageContain(ctx, mergeRingImg, 0, 0, padW * 1.15, padH * 1.18);
+          ctx.globalAlpha = 0.42;
+          ctx.scale(1, 0.62);
+          ctx.rotate(t * 0.55);
+          drawImageContain(ctx, mergeRingImg, 0, 0, padW * 1.18, padW * 1.18);
+          ctx.restore();
+        } else {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.42)';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([10, 6]);
+          ctx.lineDashOffset = -t * 16;
+          ctx.beginPath(); ctx.ellipse(0, 0, rx + 6, ry + 5, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
           ctx.restore();
         }
       }
 
-      if (bPropImg) {
-        drawImageContain(ctx, bPropImg, cx, cy, padW, padH);
-      } else if (padNormalImg) {
-        drawImageContain(ctx, padNormalImg, cx, cy, padW, padH);
-      } else {
-        ctx.fillStyle = 'rgba(74, 44, 29, 0.18)';
-        ctx.beginPath(); ctx.ellipse(cx, cy + 5, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = ch === 1 ? 'rgba(255, 255, 255, 0.68)' : 'rgba(254, 243, 199, 0.88)';
-        ctx.strokeStyle = ch === 1 ? 'rgba(56, 189, 248, 0.85)' : 'rgba(180, 83, 9, 0.55)';
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // 3. Soft tier glow halo
+      if (pt.glow) {
+        ctx.fillStyle = pt.glow;
+        ctx.beginPath(); ctx.ellipse(0, 1, rx + 4, ry + 3, 0, 0, Math.PI * 2); ctx.fill();
       }
 
-      if (cell.isSlider) {
-        var slPulse = 0.65 + 0.35 * Math.sin(t * 4.2);
+      // 4. 2.5D ceramic side wall pedestal thickness
+      ctx.fillStyle = pt.wall;
+      ctx.beginPath(); ctx.ellipse(0, 4, rx, ry - 1, 0, 0, Math.PI * 2); ctx.fill();
+
+      // 5. External plate sprite OR high-craft procedural guochao ceramic plate
+      if (bPropImg) {
+        drawImageContain(ctx, bPropImg, 0, 0, padW, padH);
+      } else if (padNormalImg) {
+        drawImageContain(ctx, padNormalImg, 0, 0, padW, padH);
+      } else {
+        ctx.fillStyle = pt.face;
+        ctx.strokeStyle = pt.rim;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+
+      // 6. Tiered double ceramic rim & specular crescent sheen
+      ctx.strokeStyle = lv >= 2 ? pt.ring : (ch === 1 ? 'rgba(56, 189, 248, 0.55)' : pt.ring);
+      ctx.lineWidth = lv >= 4 ? 3.2 : (lv >= 2 ? 2.6 : 1.8);
+      ctx.beginPath(); ctx.ellipse(0, 0, rx - 1, ry - 2, 0, 0, Math.PI * 2); ctx.stroke();
+
+      if (lv >= 3) {
+        ctx.strokeStyle = pt.inner;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.ellipse(0, -1, rx - 7, ry - 6, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      // Mirror inner glaze sheen
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+      ctx.beginPath(); ctx.ellipse(-10, -8, 16, 7, -0.22, 0, Math.PI * 2); ctx.fill();
+
+      // 7. Subtle element watermark inside buff plates (keeps 9px hero bar clean)
+      if (cell.buffType) {
+        var wmSym = cell.buffType === 'aspd' ? '⚡' : (cell.buffType === 'crit' ? '✦' : (cell.buffType === 'range' ? '◎' : '🔥'));
         ctx.save();
-        fillRoundRect(ctx, cx - rx - 4, cy - ry - 2, (rx + 4) * 2, (ry + 2) * 2, 16, 'rgba(14, 116, 144, 0.36)', '#38BDF8', 3.2);
-        ctx.strokeStyle = 'rgba(254, 240, 138, ' + (0.65 * slPulse + 0.3).toFixed(2) + ')';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath(); ctx.ellipse(cx, cy, rx + 2, ry + 1, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = cell.unit ? 0.16 : 0.34;
+        drawStrokedText(ctx, wmSym, 0, -2, 'bold 22px sans-serif', '#FFFFFF', null, 0);
         ctx.restore();
       }
 
-      if (isHover || lv >= 2) {
-        ctx.strokeStyle = isHover ? (canMergeHover ? '#FACC15' : '#38BDF8') : (lv >= 5 ? '#FACC15' : (lv === 4 ? '#C084FC' : (lv === 3 ? '#6366F1' : '#10B981')));
-        ctx.lineWidth = isHover ? 4.5 : 3;
-        ctx.beginPath(); ctx.ellipse(cx, cy, rx + (isHover ? 3 : 0), ry + (isHover ? 2 : 0), 0, 0, Math.PI * 2); ctx.stroke();
+      // 8. Empty plate '+' breathing callout (prompts direct tap-to-summon)
+      if (!cell.unit && !isHover) {
+        var canAff = Boolean(opts.canAffordSummon);
+        var pAlpha = canAff ? (0.44 + 0.34 * Math.sin(t * 4.2)) : 0.24;
+        var pCol = canAff ? ('rgba(250, 204, 21, ' + pAlpha.toFixed(2) + ')') : ('rgba(255, 251, 235, ' + pAlpha.toFixed(2) + ')');
+        ctx.save();
+        ctx.strokeStyle = canAff ? ('rgba(120, 53, 15, ' + (pAlpha * 0.85).toFixed(2) + ')') : 'rgba(42, 18, 6, 0.20)';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-9, -1); ctx.lineTo(9, -1);
+        ctx.moveTo(0, -10); ctx.lineTo(0, 8);
+        ctx.stroke();
+        ctx.strokeStyle = pCol;
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(-9, -1); ctx.lineTo(9, -1);
+        ctx.moveTo(0, -10); ctx.lineTo(0, 8);
+        ctx.stroke();
+        ctx.restore();
       }
 
+      // 9. Slider rail mobile plate rim highlight
+      if (cell.isSlider) {
+        var slPulse = 0.65 + 0.35 * Math.sin(t * 4.2);
+        ctx.save();
+        fillRoundRect(ctx, -rx - 4, -ry - 2, (rx + 4) * 2, (ry + 2) * 2, 16, 'rgba(14, 116, 144, 0.26)', '#38BDF8', 3.0);
+        ctx.strokeStyle = 'rgba(254, 240, 138, ' + (0.65 * slPulse + 0.3).toFixed(2) + ')';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.ellipse(0, 0, rx + 2, ry + 1, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
+      // 10. Linked merge partner & hover double-ring highlight + mini '可合↑' pill
+      var isStrongMerge = Boolean(canMergeHover || opts.isDragMergePartner);
+      var isMildMerge = Boolean(opts.isMergePartner && !opts.isDragActive);
+      if (isStrongMerge || isMildMerge) {
+        var mPulse = 0.5 + 0.5 * Math.sin(t * (isStrongMerge ? 8 : 4.5));
+        ctx.save();
+        ctx.strokeStyle = isStrongMerge ? '#FACC15' : ('rgba(250, 204, 21, ' + (0.55 + mPulse * 0.38).toFixed(2) + ')');
+        ctx.lineWidth = isStrongMerge ? 4.2 : 2.8;
+        ctx.beginPath(); ctx.ellipse(0, 0, rx + 3, ry + 2, 0, 0, Math.PI * 2); ctx.stroke();
+        if (isStrongMerge) {
+          ctx.strokeStyle = '#FEF08A';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.ellipse(0, 0, rx + 8 + mPulse * 2, ry + 6 + mPulse * 1.5, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        var mpY = -ry - 42;
+        ctx.globalAlpha = isStrongMerge ? 1 : (0.78 + mPulse * 0.22);
+        fillRoundRect(ctx, -30, mpY, 60, 22, 9, '#78350F', '#FACC15', 2);
+        drawStrokedText(ctx, '可合↑', 0, mpY + 11, 'bold 16px sans-serif', '#FEF08A', OUTLINE, 2.2);
+        ctx.restore();
+      } else if (isHover) {
+        ctx.strokeStyle = '#38BDF8';
+        ctx.lineWidth = 4.2;
+        ctx.beginPath(); ctx.ellipse(0, 0, rx + 3, ry + 2, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      // 11. Compact bottom label tucked cleanly against plate bottom curve (w<=88, h=21)
+      var tagTopRel = (rect.y + rect.h - 21) - cy;
       if (cell.isSlider && !cell.buffType) {
-        var sTagW = Math.min(98, rect.w);
-        fillRoundRect(ctx, cx - sTagW * 0.5, rect.y + rect.h - 24, sTagW, 25, 9, '#0369A1', '#7DD3FC', 2.5);
-        drawStrokedText(ctx, '滑轨+15%速', cx, rect.y + rect.h - 11, 'bold 17px sans-serif', '#FEF08A', OUTLINE, 2.5);
+        var sTagW = Math.min(88, rect.w - 6);
+        fillRoundRect(ctx, -sTagW * 0.5, tagTopRel, sTagW, 21, 9, '#0369A1', '#7DD3FC', 2.2);
+        drawStrokedText(ctx, '滑轨+15%', 0, tagTopRel + 10.5, 'bold 16px sans-serif', '#FEF08A', OUTLINE, 2.2);
       } else if (cell.buffType) {
-        var bLabel = cell.buffType === 'aspd' ? '⚡速+25%' : (cell.buffType === 'crit' ? '✦暴+20%' : (cell.buffType === 'range' ? '◎射+25%' : '🔥攻+30%'));
+        var bLabel = cell.buffType === 'aspd' ? '速+25%' : (cell.buffType === 'crit' ? '暴+20%' : (cell.buffType === 'range' ? '射+25%' : '攻+30%'));
         var bBg = cell.buffType === 'aspd' ? '#D97706' : (cell.buffType === 'crit' ? '#7C3AED' : (cell.buffType === 'range' ? '#0284C7' : '#DC2626'));
-        var bTagW = Math.min(96, rect.w - 2);
-        fillRoundRect(ctx, cx - bTagW * 0.5, rect.y + rect.h - 24, bTagW, 25, 9, bBg, OUTLINE, 2.5);
-        drawStrokedText(ctx, bLabel, cx, rect.y + rect.h - 11, 'bold 18px sans-serif', '#FEF08A', OUTLINE, 2.5);
+        var bTagW = Math.min(88, rect.w - 6);
+        fillRoundRect(ctx, -bTagW * 0.5, tagTopRel, bTagW, 21, 9, bBg, OUTLINE, 2.2);
+        drawStrokedText(ctx, bLabel, 0, tagTopRel + 10.5, 'bold 16px sans-serif', '#FEF08A', OUTLINE, 2.2);
       }
       ctx.restore();
       return;
     }
 
+    // Locked / Frozen plate with translucent glass/ice cloche dome & golden lock
     ctx.save();
-    ctx.fillStyle = isHover ? 'rgba(239, 68, 68, 0.28)' : 'rgba(74, 44, 29, 0.18)';
+    ctx.fillStyle = isHover ? 'rgba(239, 68, 68, 0.28)' : 'rgba(74, 44, 29, 0.24)';
     ctx.beginPath();
-    ctx.ellipse(cx, cy + 8, Math.max(18, rx - 4), Math.max(12, ry - 4), 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy + 8, Math.max(20, rx - 2), Math.max(14, ry - 3), 0, 0, Math.PI * 2);
     ctx.fill();
 
     var lockImg = NS.Assets ? (ch === 1 ? (NS.Assets.getImage('props', 'slot_ice_lock') || NS.Assets.getImage('props', 'slot_pad_locked')) : NS.Assets.getImage('props', 'slot_pad_locked')) : null;
@@ -1081,20 +1194,23 @@
       drawImageContain(ctx, lockImg, cx, cy - 2, padW * 0.96, padH * 1.15);
     } else if (ch === 1) {
       var ix = cx - 36, iy = cy - 26, iw = 72, ih = 48;
-      fillRoundRect(ctx, ix, iy + 6, iw, ih - 6, 14, 'rgba(125, 211, 252, 0.62)', isHover ? '#EF4444' : '#38BDF8', 2.8);
-      fillRoundRect(ctx, ix + 4, iy, iw - 8, ih - 12, 12, 'rgba(224, 242, 254, 0.78)', 'rgba(255, 255, 255, 0.9)', 2);
-      drawSmallPadlock(ctx, cx, cy, 0.82);
+      fillRoundRect(ctx, ix, iy + 6, iw, ih - 6, 14, 'rgba(125, 211, 252, 0.56)', isHover ? '#EF4444' : '#7DD3FC', 2.8);
+      fillRoundRect(ctx, ix + 4, iy, iw - 8, ih - 12, 12, 'rgba(224, 242, 254, 0.72)', 'rgba(255, 255, 255, 0.92)', 2);
+      drawSmallPadlock(ctx, cx, cy, 0.85);
     } else {
-      ctx.fillStyle = '#E2E8F0';
-      ctx.strokeStyle = isHover ? '#EF4444' : OUTLINE;
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.82)';
+      ctx.strokeStyle = isHover ? '#EF4444' : '#FACC15';
       ctx.lineWidth = 2.6;
       ctx.beginPath(); ctx.ellipse(cx, cy + 6, 44, 16, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       var domeG = ctx.createRadialGradient(cx - 10, cy - 18, 4, cx, cy - 4, 42);
-      domeG.addColorStop(0, '#FFFFFF'); domeG.addColorStop(0.55, '#CBD5E1'); domeG.addColorStop(1, '#64748B');
+      domeG.addColorStop(0, 'rgba(255, 255, 255, 0.82)'); domeG.addColorStop(0.55, 'rgba(203, 213, 225, 0.52)'); domeG.addColorStop(1, 'rgba(100, 116, 139, 0.65)');
       ctx.fillStyle = domeG;
       ctx.beginPath(); ctx.arc(cx, cy + 4, 34, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-      drawGlossyCircle(ctx, cx, cy - 32, 6, '#FFFFFF', '#94A3B8', 2);
-      drawSmallPadlock(ctx, cx, cy - 4, 0.8);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.80)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(cx, cy + 4, 27, Math.PI * 1.15, Math.PI * 1.48); ctx.stroke();
+      drawGlossyCircle(ctx, cx, cy - 32, 6, '#FEF08A', '#B45309', 2);
+      drawSmallPadlock(ctx, cx, cy - 4, 0.85);
     }
     ctx.restore();
   }
@@ -1566,6 +1682,21 @@
       ]);
       fillRoundRect(ctx, 84, trayY + 12, 582, 78, 22, pGrad, 'rgba(120, 53, 15, 0.55)', 3);
       fillRoundRect(ctx, 94, trayY + 19, 562, 62, 16, chapter === 4 ? 'rgba(238, 242, 255, 0.88)' : '#FFFBEB', 'rgba(180, 83, 9, 0.28)', 2);
+    }
+    var intactPlatterCnt = 0;
+    for (var ipc = 0; ipc < (snacks ? snacks.length : 0); ipc++) {
+      if (snacks[ipc].state === 'intact') intactPlatterCnt++;
+    }
+    if (intactPlatterCnt > 0 && intactPlatterCnt <= 2) {
+      var hbPulse = 0.5 + 0.5 * Math.sin((time || 0) * 5.2);
+      ctx.strokeStyle = 'rgba(239, 68, 68, ' + (0.35 + hbPulse * 0.45).toFixed(2) + ')';
+      ctx.lineWidth = 5;
+      roundRectPath(ctx, 72, trayY + 6, 606, trayH - 12, 24);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(250, 204, 21, ' + (0.28 + hbPulse * 0.42).toFixed(2) + ')';
+      ctx.lineWidth = 2.5;
+      roundRectPath(ctx, 76, trayY + 10, 598, trayH - 20, 21);
+      ctx.stroke();
     }
     ctx.restore();
 
@@ -2803,46 +2934,64 @@
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
+    var isDualLane = terrain.lanes.length >= 2;
     for (var l = 0; l < terrain.lanes.length; l++) {
       var pts = terrain.lanes[l];
       if (!pts || pts.length < 2) continue;
 
-      // Pass 1: Soft translucent ground shadow (+5px Y)
+      // (a) Ground warm-brown shadow (+6px Y)
       ctx.save();
-      ctx.translate(0, 5);
+      ctx.translate(0, 6);
       traceSmoothRoadPath(ctx, pts, 32);
-      ctx.strokeStyle = 'rgba(28, 14, 6, 0.22)';
+      ctx.strokeStyle = 'rgba(30, 14, 6, 0.32)';
       ctx.lineWidth = 84;
       ctx.stroke();
       ctx.restore();
 
-      // Pass 2: Soft translucent outer bevel shoulder (no harsh black border)
+      // (b) High-contrast dark cocoa outer curb (#4A2511, 78) + chapter 3D shoulder (72)
       ctx.save();
-      ctx.globalAlpha = 0.74;
+      ctx.globalAlpha = 0.92;
+      traceSmoothRoadPath(ctx, pts, 32);
+      ctx.strokeStyle = '#4A2511';
+      ctx.lineWidth = 78;
+      ctx.stroke();
+      ctx.globalAlpha = 0.88;
       traceSmoothRoadPath(ctx, pts, 32);
       ctx.strokeStyle = rs.shoulder;
       ctx.lineWidth = 72;
       ctx.stroke();
       ctx.restore();
 
-      // Pass 3: Blended hand-painted road texture fill
+      // (c) Mid road texture / gradient fill (60)
       ctx.save();
-      ctx.globalAlpha = 0.86;
+      ctx.globalAlpha = 0.92;
       traceSmoothRoadPath(ctx, pts, 32);
       ctx.strokeStyle = texPattern || rs.fill;
-      ctx.lineWidth = 62;
+      ctx.lineWidth = 60;
       ctx.stroke();
       ctx.restore();
 
-      // Pass 4: Soft center highlight guide band
+      // (d) Center inset dashed lane groove
+      ctx.save();
       traceSmoothRoadPath(ctx, pts, 32);
-      ctx.strokeStyle = 'rgba(255, 251, 235, 0.24)';
-      ctx.lineWidth = 34;
+      ctx.strokeStyle = 'rgba(42, 20, 8, 0.24)';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([10, 14]);
       ctx.stroke();
+      // (e) Dual-lane visual distinction (main lane warm gold, secondary cyan/orange)
+      if (isDualLane) {
+        traceSmoothRoadPath(ctx, pts, 32);
+        ctx.strokeStyle = l === 0 ? 'rgba(250, 204, 21, 0.62)' : (l === 1 ? 'rgba(56, 189, 248, 0.68)' : 'rgba(251, 146, 60, 0.68)');
+        ctx.lineWidth = 4.5;
+        ctx.setLineDash([10, 14]);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
     }
     ctx.restore();
 
-    // Pass 5: Start gate(s), clean glowing destination portal ring (no clipping miniature stall!) & static obstacles
+    // Start gate(s), glowing destination ring & static obstacles
     var startGateImg = NS.Assets ? NS.Assets.getImage('props', 'road_start_gate') : null;
     var snackLineY = (Config.LAYOUT && Config.LAYOUT.SNACK_LINE_Y) || 1052;
     for (var sg = 0; sg < terrain.lanes.length; sg++) {
@@ -2874,20 +3023,59 @@
     if (terrain.specialTiles && terrain.specialTiles.length > 0) {
       for (var stIdx = 0; stIdx < terrain.specialTiles.length; stIdx++) {
         var st = terrain.specialTiles[stIdx];
+        var isTp = st.type === 'tile_teleport_a' || st.type === 'tile_teleport_b';
         var stImg = NS.Assets ? NS.Assets.getImage('props', st.type) : null;
         if (stImg) {
           ctx.save();
-          ctx.globalAlpha = 0.72;
+          ctx.globalAlpha = isTp ? 0.56 : 0.72;
           drawImageContain(ctx, stImg, st.x, st.y, st.w || 92, st.h || 74);
+          ctx.restore();
+        } else if (isTp) {
+          ctx.save();
+          ctx.fillStyle = st.type === 'tile_teleport_a' ? 'rgba(147, 51, 234, 0.24)' : 'rgba(14, 165, 233, 0.24)';
+          ctx.beginPath(); ctx.ellipse(st.x, st.y, 38, 28, 0, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
         } else {
           var stCol = st.type === 'tile_frost_pad' ? 'rgba(56, 189, 248, 0.35)' :
-            (st.type === 'tile_conveyor' ? 'rgba(34, 197, 94, 0.35)' :
-            (st.type === 'tile_teleport_a' || st.type === 'tile_teleport_b' ? 'rgba(168, 85, 247, 0.4)' : 'rgba(239, 68, 68, 0.35)'));
+            (st.type === 'tile_conveyor' ? 'rgba(34, 197, 94, 0.35)' : 'rgba(239, 68, 68, 0.35)');
           fillRoundRect(ctx, st.x - 42, st.y - 32, 84, 64, 14, stCol, '#FFFFFF', 2);
         }
       }
     }
+  }
+
+  function _sampleLanePoint(wps, prog) {
+    var clamped = Math.max(0, Math.min(0.9999, prog));
+    var segFloat = clamped * (wps.length - 1);
+    var segIdx = Math.min(wps.length - 2, Math.floor(segFloat));
+    var segT = segFloat - segIdx;
+    return {
+      x: wps[segIdx].x + (wps[segIdx + 1].x - wps[segIdx].x) * segT,
+      y: wps[segIdx].y + (wps[segIdx + 1].y - wps[segIdx].y) * segT,
+      ang: Math.atan2(wps[segIdx + 1].y - wps[segIdx].y, wps[segIdx + 1].x - wps[segIdx].x)
+    };
+  }
+
+  function _strokeDoubleChevron(ctx, x, y, ang, outerColor, outerW, innerColor, innerW, sc) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    if (sc && sc !== 1) ctx.scale(sc, sc);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = outerColor;
+    ctx.lineWidth = outerW;
+    ctx.beginPath();
+    ctx.moveTo(-9, -7); ctx.lineTo(-1, 0); ctx.lineTo(-9, 7);
+    ctx.moveTo(-1, -7); ctx.lineTo(7, 0); ctx.lineTo(-1, 7);
+    ctx.stroke();
+    ctx.strokeStyle = innerColor;
+    ctx.lineWidth = innerW;
+    ctx.beginPath();
+    ctx.moveTo(-9, -7); ctx.lineTo(-1, 0); ctx.lineTo(-9, 7);
+    ctx.moveTo(-1, -7); ctx.lineTo(7, 0); ctx.lineTo(-1, 7);
+    ctx.stroke();
+    ctx.restore();
   }
 
   function drawTerrainPathsAndObstacles(ctx, chapter, time, waveGuideTimer, quality, terrain) {
@@ -2898,39 +3086,74 @@
       drawTerrainStaticLayer(ctx, chapter, terrain);
     }
 
+    var t = time || 0;
+    var isLow = quality === 'low';
     var guideAlpha = (waveGuideTimer && waveGuideTimer > 0)
-      ? Math.min(1, waveGuideTimer / 0.5) * Math.min(1, (2.05 - waveGuideTimer) / 0.25) * 0.72
+      ? Math.min(1, waveGuideTimer / 0.45) * Math.min(1, Math.max(0.25, (2.95 - waveGuideTimer) / 0.25))
       : 0;
-    if (quality === 'low' && guideAlpha <= 0) return;
 
+    // 1. Always render lane arrows, gate alerts, and portals in ALL qualities (low/medium/high)
     ctx.save();
-    var arrowAlpha = Math.max(0.28, guideAlpha);
-    ctx.strokeStyle = 'rgba(254, 240, 138, ' + arrowAlpha.toFixed(3) + ')';
-    ctx.lineWidth = guideAlpha > 0 ? 5 : 3.5;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+    var seenGates = {};
+    var arrowCount = isLow ? 3 : 5;
     for (var l = 0; l < terrain.lanes.length; l++) {
       var wps = terrain.lanes[l];
       if (!wps || wps.length < 2) continue;
-      for (var k = 0; k < 4; k++) {
-        var prog = ((time || 0) * 0.48 + k / 4) % 1;
-        var segFloat = prog * (wps.length - 1);
-        var segIdx = Math.min(wps.length - 2, Math.floor(segFloat));
-        var segT = segFloat - segIdx;
-        var ax = wps[segIdx].x + (wps[segIdx + 1].x - wps[segIdx].x) * segT;
-        var ay = wps[segIdx].y + (wps[segIdx + 1].y - wps[segIdx].y) * segT;
-        var ang = Math.atan2(wps[segIdx + 1].y - wps[segIdx].y, wps[segIdx + 1].x - wps[segIdx].x);
+
+      // Spawn gate pulsing crimson alert ring & bouncing downward indicator
+      var g0 = wps[0];
+      var gk = Math.round(g0.x) + ',' + Math.round(g0.y);
+      if (!seenGates[gk]) {
+        seenGates[gk] = true;
+        var gPulse = 0.5 + 0.5 * Math.sin(t * 4.5);
         ctx.save();
-        ctx.translate(ax, ay);
-        ctx.rotate(ang);
-        ctx.beginPath();
-        ctx.moveTo(-7, -7); ctx.lineTo(4, 0); ctx.lineTo(-7, 7);
-        ctx.stroke();
+        ctx.fillStyle = 'rgba(220, 38, 38, ' + (0.22 + gPulse * 0.24).toFixed(2) + ')';
+        ctx.strokeStyle = 'rgba(248, 113, 113, ' + (0.55 + gPulse * 0.40).toFixed(2) + ')';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.ellipse(g0.x, g0.y + 8, 34 + gPulse * 5, 16 + gPulse * 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        var bobY = Math.sin(t * 5.5) * 3.5;
+        drawStrokedText(ctx, '▼', g0.x, g0.y + 20 + bobY, 'bold 16px sans-serif', '#FEF08A', '#7F1D1D', 3);
+        ctx.restore();
+      }
+
+      // High-contrast double-stroked '>>' directional chevrons
+      var innerBaseAlpha = guideAlpha > 0 ? Math.min(0.98, 0.78 + guideAlpha * 0.20) : 0.78;
+      var innerCol = l === 0
+        ? ('rgba(254, 240, 138, ' + innerBaseAlpha.toFixed(3) + ')')
+        : ('rgba(125, 211, 252, ' + innerBaseAlpha.toFixed(3) + ')');
+      var outerCol = 'rgba(59, 26, 8, ' + Math.min(1, 0.85 + guideAlpha * 0.15).toFixed(3) + ')';
+      for (var k = 0; k < arrowCount; k++) {
+        var prog = (t * 0.44 + k / arrowCount) % 1;
+        var sp = _sampleLanePoint(wps, prog);
+        _strokeDoubleChevron(ctx, sp.x, sp.y, sp.ang, outerCol, guideAlpha > 0 ? 6.5 : 5.5, innerCol, guideAlpha > 0 ? 3.5 : 3.0, 1);
+      }
+
+      // Opening / Pre-wave bright orange-red comet sweep guide line
+      if (waveGuideTimer && waveGuideTimer > 0) {
+        var sweep = ((2.8 - waveGuideTimer) / 1.4) % 1;
+        if (sweep < 0) sweep += 1;
+        var trailDots = isLow ? 3 : 8;
+        for (var td = trailDots; td >= 1; td--) {
+          var tp = sweep - td * 0.032;
+          if (tp < 0) continue;
+          var tsp = _sampleLanePoint(wps, tp);
+          var ratio = 1 - td / (trailDots + 1);
+          ctx.save();
+          ctx.globalAlpha = guideAlpha * ratio * 0.85;
+          ctx.fillStyle = td <= 2 ? '#FEF08A' : (td <= 5 ? '#FB923C' : '#EF4444');
+          ctx.beginPath(); ctx.arc(tsp.x, tsp.y, 4 + ratio * 6, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+        var headPt = _sampleLanePoint(wps, sweep);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, guideAlpha + 0.15);
+        _strokeDoubleChevron(ctx, headPt.x, headPt.y, headPt.ang, '#7F1D1D', 7.5, '#FEF08A', 4.0, 1.35);
         ctx.restore();
       }
     }
-    // Paired teleport rotating vortices + dashed energy arrow (tile_teleport_a -> tile_teleport_b)
-    if (terrain.specialTiles && terrain.specialTiles.length >= 2) {
+
+    // 2. Teleport vortices + '入'/'出' rounded badges + dashed glowing energy arc (ALL qualities)
+    if (terrain.specialTiles && terrain.specialTiles.length > 0) {
       var tpsA = [];
       var tpsB = [];
       for (var sti = 0; sti < terrain.specialTiles.length; sti++) {
@@ -2941,22 +3164,26 @@
       var drawVortex = function (px, py, isEntry) {
         ctx.save();
         ctx.translate(px, py);
-        var vPulse = 0.92 + Math.sin((time || 0) * 5 + (isEntry ? 0 : 2.1)) * 0.08;
+        var vPulse = 0.92 + Math.sin(t * 5 + (isEntry ? 0 : 2.1)) * 0.08;
         ctx.scale(vPulse, vPulse * 0.78);
-        ctx.fillStyle = isEntry ? 'rgba(147, 51, 234, 0.30)' : 'rgba(14, 165, 233, 0.30)';
+        ctx.fillStyle = isEntry ? 'rgba(147, 51, 234, 0.36)' : 'rgba(14, 165, 233, 0.36)';
         ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.fill();
-        ctx.rotate((time || 0) * (isEntry ? 2.4 : -2.4));
+        ctx.rotate(t * (isEntry ? 2.4 : -2.4));
         ctx.strokeStyle = isEntry ? '#D8B4FE' : '#7DD3FC';
         ctx.lineWidth = 4;
         ctx.setLineDash([12, 8]);
         ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.stroke();
         ctx.strokeStyle = '#FEF08A';
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 2.6;
         ctx.setLineDash([6, 10]);
         ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.stroke();
         ctx.setLineDash([]);
         ctx.restore();
+        // Crisp '入' / '出' top mini badge
+        fillRoundRect(ctx, px - 14, py - 42, 28, 22, 7, isEntry ? '#7E22CE' : '#0284C7', isEntry ? '#FACC15' : '#E0F2FE', 2);
+        drawStrokedText(ctx, isEntry ? '入' : '出', px, py - 31, 'bold 16px sans-serif', isEntry ? '#FEF08A' : '#FFFFFF', '#1E1B4B', 2.2);
       };
+      var drawnB = {};
       for (var tai = 0; tai < tpsA.length; tai++) {
         var ta = tpsA[tai];
         var tb = null;
@@ -2965,14 +3192,14 @@
         }
         if (!tb && tpsB[tai]) tb = tpsB[tai];
         if (!tb && tpsB[0]) tb = tpsB[0];
-        if (!tb) continue;
         drawVortex(ta.x, ta.y, true);
+        if (!tb) continue;
+        drawnB[Math.round(tb.x) + ',' + Math.round(tb.y)] = true;
         drawVortex(tb.x, tb.y, false);
         var mxTp = (ta.x + tb.x) * 0.5 + (tb.y - ta.y) * 0.16;
         var myTp = (ta.y + tb.y) * 0.5 - (tb.x - ta.x) * 0.12 - 28;
         ctx.save();
-        // Dual-layer soft outer glow underneath dashed energy arc
-        ctx.strokeStyle = 'rgba(192, 132, 252, 0.38)';
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.42)';
         ctx.lineWidth = 10;
         ctx.lineCap = 'round';
         ctx.beginPath();
@@ -2980,19 +3207,19 @@
         ctx.quadraticCurveTo(mxTp, myTp, tb.x, tb.y);
         ctx.stroke();
 
-        ctx.strokeStyle = 'rgba(233, 213, 255, 0.88)';
+        ctx.strokeStyle = 'rgba(233, 213, 255, 0.92)';
         ctx.lineWidth = 4.5;
         ctx.setLineDash([12, 8]);
-        ctx.lineDashOffset = -(time || 0) * 44;
+        ctx.lineDashOffset = -t * 44;
         ctx.beginPath();
         ctx.moveTo(ta.x, ta.y);
         ctx.quadraticCurveTo(mxTp, myTp, tb.x, tb.y);
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Two flowing energy orbs along the quadratic curve
-        for (var oiTp = 0; oiTp < 2; oiTp++) {
-          var pTp = ((time || 0) * 0.7 + oiTp * 0.5) % 1;
+        var orbCount = isLow ? 1 : 2;
+        for (var oiTp = 0; oiTp < orbCount; oiTp++) {
+          var pTp = (t * 0.7 + oiTp * 0.5) % 1;
           var invTp = 1 - pTp;
           var oxTp = invTp * invTp * ta.x + 2 * invTp * pTp * mxTp + pTp * pTp * tb.x;
           var oyTp = invTp * invTp * ta.y + 2 * invTp * pTp * myTp + pTp * pTp * tb.y;
@@ -3007,13 +3234,18 @@
         ctx.rotate(angTp);
         ctx.fillStyle = '#38BDF8';
         ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.moveTo(-16, -9); ctx.lineTo(3, 0); ctx.lineTo(-16, 9);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
         ctx.restore();
+      }
+      for (var tbo = 0; tbo < tpsB.length; tbo++) {
+        var bOnly = tpsB[tbo];
+        var bk = Math.round(bOnly.x) + ',' + Math.round(bOnly.y);
+        if (!drawnB[bk]) drawVortex(bOnly.x, bOnly.y, false);
       }
     }
     ctx.restore();

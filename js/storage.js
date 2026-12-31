@@ -109,7 +109,12 @@
       shop: { dailyFreeDate: '', adWatchMilestone: 0 },
       gacha: { day: todayStr(), freeUsed: 0, pityCounter: 0, totalPulls: 0 },
       foodSkins: { unlocked: {}, equipped: {}, adProgress: {} },
-      enemySkins: { unlocked: {}, equipped: {}, adProgress: {} }
+      enemySkins: { unlocked: {}, equipped: {}, adProgress: {} },
+      winStreak: 0,
+      levelFailStreak: {},
+      shortcutPrompted: false,
+      shortcutClaimed: false,
+      dailyQuests: { date: todayStr(), wins: 0, merges: 0, propsOrDaily: 0, claimed: {}, chestClaimed: false }
     };
   }
 
@@ -142,6 +147,17 @@
   }
 
   var _data = null;
+
+  function ensureDailyQuests(d) {
+    var today = todayStr();
+    if (!d.dailyQuests || d.dailyQuests.date !== today) {
+      d.dailyQuests = { date: today, wins: 0, merges: 0, propsOrDaily: 0, claimed: {}, chestClaimed: false };
+    }
+    if (!d.dailyQuests.claimed || typeof d.dailyQuests.claimed !== 'object') {
+      d.dailyQuests.claimed = {};
+    }
+    return d.dailyQuests;
+  }
 
   function hydrateSaveObj(p, def) {
     var merged = Object.assign({}, def, p);
@@ -192,6 +208,12 @@
     merged.enemySkins.unlocked = Object.assign({}, (p.enemySkins && p.enemySkins.unlocked) || {});
     merged.enemySkins.equipped = Object.assign({}, (p.enemySkins && p.enemySkins.equipped) || {});
     merged.enemySkins.adProgress = Object.assign({}, (p.enemySkins && p.enemySkins.adProgress) || {});
+    merged.winStreak = typeof p.winStreak === 'number' ? Math.max(0, p.winStreak) : 0;
+    merged.levelFailStreak = Object.assign({}, p.levelFailStreak || {});
+    merged.shortcutPrompted = Boolean(p.shortcutPrompted);
+    merged.shortcutClaimed = Boolean(p.shortcutClaimed || p.miniProgramAdded);
+    merged.dailyQuests = Object.assign({}, def.dailyQuests, p.dailyQuests || {});
+    merged.dailyQuests.claimed = Object.assign({}, (p.dailyQuests && p.dailyQuests.claimed) || {});
     return merged;
   }
 
@@ -228,6 +250,7 @@
       var prevTotal = (_data.gacha && _data.gacha.totalPulls) || 0;
       _data.gacha = { day: today, freeUsed: 0, pityCounter: prevPity, totalPulls: prevTotal };
     }
+    ensureDailyQuests(_data);
     return _data;
   }
 
@@ -504,9 +527,9 @@
   function getOfflineCoins(nowTs) {
     var d = get();
     var diffSec = Math.max(0, ((nowTs || Date.now()) - (d.offline.lastActiveTs || Date.now())) / 1000);
-    if (diffSec < 7200) return 0; // < 2 hours
-    var hours = Math.min(8, diffSec / 3600);
-    return Math.round(hours * 45);
+    if (diffSec < 900) return 0; // < 15 minutes
+    var mins = Math.min(480, diffSec / 60); // cap at 8 hours
+    return Math.max(12, Math.round(mins * 0.8)); // 15min=12, 60min=48, 8h=384
   }
 
   function claimOffline(mult, nowTs) {
@@ -517,6 +540,17 @@
     save();
     return coins;
   }
+
+  var DEFAULT_HERO_UNLOCKS = [
+    { level: 2, foodIds: ['food_05'] },
+    { level: 4, foodIds: ['food_06'] },
+    { level: 6, foodIds: ['food_07'] },
+    { level: 9, foodIds: ['food_08'] },
+    { level: 10, foodIds: ['food_05', 'food_06', 'food_07', 'food_08'] },
+    { level: 20, foodIds: ['food_09', 'food_10', 'food_11'] },
+    { level: 30, foodIds: ['food_13', 'food_14', 'food_15'] },
+    { level: 40, foodIds: ['food_16', 'food_17', 'food_18'] }
+  ];
 
   function recordLevelWin(levelId, stars, coins, ingredients, allPropsCleared) {
     var d = get();
@@ -530,30 +564,233 @@
     d.totalCoins += coins || 0;
     d.totalIngredients += ingredients || 0;
     if (levelId >= 2) d.speed2xUnlocked = true;
-    // Chapter unlocks
-    if (levelId >= 10) {
-      ['food_05', 'food_06', 'food_07', 'food_08'].forEach(function (fid) {
-        if (d.unlockedFoods.indexOf(fid) === -1) d.unlockedFoods.push(fid);
-      });
-    }
-    if (levelId >= 20) {
-      ['food_09', 'food_10', 'food_11'].forEach(function (fid) {
-        if (d.unlockedFoods.indexOf(fid) === -1) d.unlockedFoods.push(fid);
-      });
-    }
-    if (levelId >= 30) {
-      ['food_13', 'food_14', 'food_15'].forEach(function (fid) {
-        if (d.unlockedFoods.indexOf(fid) === -1) d.unlockedFoods.push(fid);
-      });
-    }
-    if (levelId >= 40) {
-      ['food_16', 'food_17', 'food_18'].forEach(function (fid) {
-        if (d.unlockedFoods.indexOf(fid) === -1) d.unlockedFoods.push(fid);
-      });
+    d.winStreak = (d.winStreak || 0) + 1;
+    if (!d.levelFailStreak) d.levelFailStreak = {};
+    d.levelFailStreak[levelId] = 0;
+
+    var milestones = (NS.Config && NS.Config.HERO_UNLOCK_MILESTONES) || DEFAULT_HERO_UNLOCKS;
+    if (!d.foodLevels) d.foodLevels = {};
+    for (var mi = 0; mi < milestones.length; mi++) {
+      var m = milestones[mi];
+      if (levelId >= m.level) {
+        for (var fi = 0; fi < m.foodIds.length; fi++) {
+          var fid = m.foodIds[fi];
+          if (d.unlockedFoods.indexOf(fid) === -1) d.unlockedFoods.push(fid);
+          d.foodLevels[fid] = d.foodLevels[fid] || 1;
+        }
+      }
     }
     d.offline.lastActiveTs = Date.now();
     save();
     return d;
+  }
+
+  function recordLevelFail(levelId) {
+    var d = get();
+    d.winStreak = 0;
+    if (!d.levelFailStreak) d.levelFailStreak = {};
+    d.levelFailStreak[levelId] = (d.levelFailStreak[levelId] || 0) + 1;
+    save();
+    return d.levelFailStreak[levelId];
+  }
+
+  function getLevelFailStreak(levelId) {
+    var d = get();
+    return (d.levelFailStreak && d.levelFailStreak[levelId]) || 0;
+  }
+
+  function getWinStreakBonusPct(streakOpt) {
+    var s = typeof streakOpt === 'number' ? streakOpt : ((get().winStreak) || 0);
+    return s >= 2 ? Math.min(30, 10 + (s - 2) * 5) : 0;
+  }
+
+  function getNextHeroUnlockHint(saveArg) {
+    var d = saveArg || get();
+    var milestones = (NS.Config && NS.Config.HERO_UNLOCK_MILESTONES) || DEFAULT_HERO_UNLOCKS;
+    var unlocked = d.unlockedFoods || [];
+    var clearedMax = Math.max(0, (d.unlockedLevel || 1) - 1);
+    for (var i = 0; i < milestones.length; i++) {
+      var m = milestones[i];
+      for (var j = 0; j < m.foodIds.length; j++) {
+        var fid = m.foodIds[j];
+        if (unlocked.indexOf(fid) === -1) {
+          var fCfg = NS.Config && NS.Config.FOODS && NS.Config.FOODS[fid];
+          return {
+            targetLevel: m.level,
+            remainLevels: Math.max(1, m.level - clearedMax),
+            foodId: fid,
+            foodName: (fCfg && fCfg.name) || fid
+          };
+        }
+      }
+    }
+    return null;
+  }
+
+  function getDailyQuestState() {
+    var d = get();
+    var dq = ensureDailyQuests(d);
+    var list = (NS.Config && NS.Config.DAILY_QUESTS) || [
+      { id: 'dq_win', title: '通关任意 1 关', stat: 'wins', target: 1, rewardCoins: 80, rewardLabel: '金币×80' },
+      { id: 'dq_merge', title: '局内累计合成 8 次', stat: 'merges', target: 8, rewardIngredients: 6, rewardLabel: '食材×6' },
+      { id: 'dq_prop_daily', title: '敲碎 5 个障碍或过每日挑战', stat: 'propsOrDaily', target: 5, rewardTickets: 1, rewardCoins: 120, rewardLabel: '券×1+120币' }
+    ];
+    var chestCfg = (NS.Config && NS.Config.DAILY_QUEST_CHEST) || { rewardShards: 3, rewardCoins: 150, rewardLabel: '碎片×3+150币' };
+    var quests = [];
+    var allDone = true;
+    for (var i = 0; i < list.length; i++) {
+      var cfg = list[i];
+      var cur = Math.min(cfg.target, Number(dq[cfg.stat] || 0));
+      var done = cur >= cfg.target;
+      var claimed = Boolean(dq.claimed && dq.claimed[cfg.id]);
+      if (!done) allDone = false;
+      quests.push({
+        cfg: cfg,
+        cur: cur,
+        target: cfg.target,
+        done: done,
+        claimed: claimed,
+        canClaim: done && !claimed
+      });
+    }
+    var chestClaimed = Boolean(dq.chestClaimed);
+    return {
+      quests: quests,
+      allDone: allDone,
+      chestClaimed: chestClaimed,
+      canClaimChest: allDone && !chestClaimed,
+      chestCfg: chestCfg
+    };
+  }
+
+  function recordDailyQuestProgress(delta) {
+    if (!delta) return;
+    var d = get();
+    var dq = ensureDailyQuests(d);
+    if (delta.wins) dq.wins = (dq.wins || 0) + Number(delta.wins);
+    if (delta.merges) dq.merges = (dq.merges || 0) + Number(delta.merges);
+    if (delta.props) dq.propsOrDaily = (dq.propsOrDaily || 0) + Number(delta.props);
+    if (delta.dailyWin && delta.dailyWin > 0) dq.propsOrDaily = Math.max(dq.propsOrDaily || 0, 5);
+    save();
+  }
+
+  function claimDailyQuest(questId) {
+    var d = get();
+    var dq = ensureDailyQuests(d);
+    var st = getDailyQuestState();
+    var found = null;
+    for (var i = 0; i < st.quests.length; i++) {
+      if (st.quests[i].cfg.id === questId) { found = st.quests[i]; break; }
+    }
+    if (!found) return { ok: false, reason: 'NOT_FOUND' };
+    if (found.claimed) return { ok: false, reason: 'CLAIMED' };
+    if (!found.done) return { ok: false, reason: 'NOT_DONE' };
+    dq.claimed[questId] = true;
+    var cfg = found.cfg;
+    if (cfg.rewardCoins) d.totalCoins = (d.totalCoins || 0) + cfg.rewardCoins;
+    if (cfg.rewardIngredients) d.totalIngredients = (d.totalIngredients || 0) + cfg.rewardIngredients;
+    if (cfg.rewardTickets) d.summonTickets = (d.summonTickets || 0) + cfg.rewardTickets;
+    save();
+    return { ok: true, quest: cfg };
+  }
+
+  function claimDailyQuestChest() {
+    var d = get();
+    var dq = ensureDailyQuests(d);
+    var st = getDailyQuestState();
+    if (dq.chestClaimed) return { ok: false, reason: 'CLAIMED' };
+    if (!st.allDone) return { ok: false, reason: 'NOT_DONE' };
+    dq.chestClaimed = true;
+    var shards = (st.chestCfg && st.chestCfg.rewardShards) || 3;
+    var coins = (st.chestCfg && st.chestCfg.rewardCoins) || 150;
+    d.skinShards = (d.skinShards || 0) + shards;
+    d.totalCoins = (d.totalCoins || 0) + coins;
+    save();
+    return { ok: true, shards: shards, coins: coins };
+  }
+
+  function hasClaimableDailyQuest() {
+    var st = getDailyQuestState();
+    if (st.canClaimChest) return true;
+    for (var i = 0; i < st.quests.length; i++) {
+      if (st.quests[i].canClaim) return true;
+    }
+    return false;
+  }
+
+  function getDefeatDiagnosis(saveArg) {
+    var d = saveArg || get();
+    var unlocked = (d.unlockedFoods || []).slice();
+    var fStats = d.foodStats || {};
+    unlocked.sort(function (a, b) {
+      var da = (fStats[a] && fStats[a].totalDmg) || 0;
+      var db = (fStats[b] && fStats[b].totalDmg) || 0;
+      return db - da;
+    });
+    for (var i = 0; i < unlocked.length; i++) {
+      var fid = unlocked[i];
+      var curLv = (d.foodLevels && d.foodLevels[fid]) || 1;
+      if (curLv < 10 && (d.totalIngredients || 0) >= curLv * 5) {
+        var fCfg = NS.Config && NS.Config.FOODS && NS.Config.FOODS[fid];
+        var fName = (fCfg && fCfg.name) || fid;
+        return {
+          kind: 'upgrade_food',
+          foodId: fid,
+          foodName: fName,
+          text: '💡 【' + fName + '】可升级（攻+18%）',
+          btnLabel: '去升级',
+          actionId: 'btn_defeat_go_upgrade'
+        };
+      }
+    }
+    var decorList = (NS.Config && NS.Config.DECOR_ITEMS) || [];
+    var stars = 0;
+    Object.keys(d.levelStars || {}).forEach(function (k) { stars += d.levelStars[k] || 0; });
+    for (var di = 0; di < decorList.length; di++) {
+      var it = decorList[di];
+      if (((d.decor && d.decor[it.id]) || 0) === 0 && stars >= it.starCost && (d.totalIngredients || 0) >= it.ingCost) {
+        return {
+          kind: 'decor',
+          decorId: it.id,
+          text: '💡 装修厨房可永久全队攻+5%',
+          btnLabel: '去装修',
+          actionId: 'btn_defeat_go_decor'
+        };
+      }
+    }
+    var talentList = (NS.Config && NS.Config.CHEF_TALENTS) || [];
+    for (var ti = 0; ti < talentList.length; ti++) {
+      var tl = talentList[ti];
+      var tLv = (d.talents && d.talents[tl.id]) || 0;
+      var maxLv = tl.maxLv || 10;
+      var cost = (tl.baseCost || 100) + tLv * (tl.stepCost || 80);
+      if (tLv < maxLv && (d.totalCoins || 0) >= cost) {
+        return {
+          kind: 'decor',
+          talentId: tl.id,
+          text: '💡 装修厨房可永久全队攻+5%',
+          btnLabel: '去装修',
+          actionId: 'btn_defeat_go_decor'
+        };
+      }
+    }
+    return {
+      kind: 'tip',
+      text: '💡 优先敲碎金色宝箱赚 160 金，同款拖动合成战力翻倍！',
+      btnLabel: null,
+      actionId: null
+    };
+  }
+
+  function claimShortcutGuideReward() {
+    var d = get();
+    if (d.shortcutClaimed || d.miniProgramAdded) return { ok: false, already: true };
+    d.shortcutClaimed = true;
+    d.miniProgramAdded = true;
+    d.shortcutPrompted = true;
+    d.totalCoins = (d.totalCoins || 0) + 100;
+    save({ reason: 'shortcut_guide' });
+    return { ok: true, coins: 100 };
   }
 
   function unlockAllForDebug() {
@@ -652,7 +889,7 @@
       starChest: raw.starChest,
       shop: raw.shop,
       gacha: raw.gacha,
-      daily: !(d.daily && d.daily.completed)
+      daily: !(d.daily && d.daily.completed) || hasClaimableDailyQuest()
     };
     // v1.9: 智能收敛底部 6 导航 Dock 红点，单屏最多突出 2 个高价值待领项，杜绝红点噪音
     var dockOrder = ['signin', 'daily', 'achieve', 'codex', 'shop', 'decor'];
@@ -665,7 +902,9 @@
       }
     }
     if ((d.unlockedLevel || 1) <= 3) {
-      var order = ['signin', 'gacha', 'supplyBox', 'codex', 'shop', 'starChest', 'decor', 'achieve', 'daily'];
+      var order = hasClaimableDailyQuest()
+        ? ['signin', 'daily', 'gacha', 'supplyBox', 'codex', 'shop', 'starChest', 'decor', 'achieve']
+        : ['signin', 'gacha', 'supplyBox', 'codex', 'shop', 'starChest', 'decor', 'achieve', 'daily'];
       var lit = 0;
       for (var i = 0; i < order.length; i++) {
         var k = order[i];
@@ -1583,6 +1822,17 @@
     getOfflineCoins: getOfflineCoins,
     claimOffline: claimOffline,
     recordLevelWin: recordLevelWin,
+    recordLevelFail: recordLevelFail,
+    getLevelFailStreak: getLevelFailStreak,
+    getWinStreakBonusPct: getWinStreakBonusPct,
+    getNextHeroUnlockHint: getNextHeroUnlockHint,
+    getDailyQuestState: getDailyQuestState,
+    recordDailyQuestProgress: recordDailyQuestProgress,
+    claimDailyQuest: claimDailyQuest,
+    claimDailyQuestChest: claimDailyQuestChest,
+    hasClaimableDailyQuest: hasClaimableDailyQuest,
+    getDefeatDiagnosis: getDefeatDiagnosis,
+    claimShortcutGuideReward: claimShortcutGuideReward,
     unlockAllForDebug: unlockAllForDebug,
     getRedDots: getRedDots,
     getHomeRedDots: getHomeRedDots,

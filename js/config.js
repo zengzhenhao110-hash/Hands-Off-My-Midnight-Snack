@@ -8,7 +8,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function () {
   'use strict';
 
-  var APP_VERSION = 'v1.10.0';
+  var APP_VERSION = 'v1.11.0';
 
   var CANVAS = {
     WIDTH: 750,
@@ -2467,6 +2467,24 @@
     { day: 7, label: '黄金汉堡王皮肤', shortVal: '黄金皮肤', iconGroup: 'ui', iconKey: 'icon_reward_skin_burger', isGold: true, type: 'skin', skinId: 'golden_burger', amount: 1 }
   ];
 
+  var HERO_UNLOCK_MILESTONES = [
+    { level: 2, foodIds: ['food_05'] },
+    { level: 4, foodIds: ['food_06'] },
+    { level: 6, foodIds: ['food_07'] },
+    { level: 9, foodIds: ['food_08'] },
+    { level: 10, foodIds: ['food_05', 'food_06', 'food_07', 'food_08'] },
+    { level: 20, foodIds: ['food_09', 'food_10', 'food_11'] },
+    { level: 30, foodIds: ['food_13', 'food_14', 'food_15'] },
+    { level: 40, foodIds: ['food_16', 'food_17', 'food_18'] }
+  ];
+
+  var DAILY_QUESTS = [
+    { id: 'dq_win', title: '通关任意 1 关', stat: 'wins', target: 1, rewardCoins: 80, rewardLabel: '金币×80' },
+    { id: 'dq_merge', title: '局内累计合成 8 次', stat: 'merges', target: 8, rewardIngredients: 6, rewardLabel: '食材×6' },
+    { id: 'dq_prop_daily', title: '敲碎 5 个障碍或过每日挑战', stat: 'propsOrDaily', target: 5, rewardTickets: 1, rewardCoins: 120, rewardLabel: '券×1+120币' }
+  ];
+  var DAILY_QUEST_CHEST = { rewardShards: 3, rewardCoins: 150, rewardLabel: '碎片×3+150币' };
+
   var HOME_BG_THEMES = [
     { id: 'auto', name: '随章节联动', bgKey: null, particleColor: '#FEF08A' },
     { id: 'home_kitchen', name: '温馨深夜厨房', bgKey: 'home_kitchen', particleColor: '#FDE047' },
@@ -2864,6 +2882,9 @@
     CHEF_TALENTS: CHEF_TALENTS,
     ENDLESS_AFFIXES: ENDLESS_AFFIXES,
     SIGNIN_REWARDS: SIGNIN_REWARDS,
+    HERO_UNLOCK_MILESTONES: HERO_UNLOCK_MILESTONES,
+    DAILY_QUESTS: DAILY_QUESTS,
+    DAILY_QUEST_CHEST: DAILY_QUEST_CHEST,
     BGM_CATALOG: BGM_CATALOG,
     getBgmDisplayName: getBgmDisplayName,
     CHEF_TIPS: CHEF_TIPS,
