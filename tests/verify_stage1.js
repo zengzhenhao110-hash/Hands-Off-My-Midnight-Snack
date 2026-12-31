@@ -135,10 +135,13 @@ function createSeededRng(seed) {
 function simulateLevel(levelId) {
   var eng = new EngineMod.BattleEngine(levelId, { rng: createSeededRng(20260000 + levelId) });
   var steps = 0;
-  while (eng.phase !== 'WIN' && eng.phase !== 'FAIL' && steps < 4800) {
+  while (eng.phase !== 'WIN' && eng.phase !== 'FAIL' && steps < 8000) {
     steps++;
     if (eng.phase === 'ROGUELIKE') {
       eng.pickRoguelike(0);
+    }
+    if (levelId >= 10 && eng.canCallWaveEarly && eng.canCallWaveEarly() && eng.getBoardUnits().length >= 3 && eng.waveTimer > 0.6) {
+      eng.callWaveEarly();
     }
     if (eng.canSummon()) {
       eng.summon();
@@ -146,7 +149,21 @@ function simulateLevel(levelId) {
     if (eng.getMergeablePairs().length > 0) {
       eng.mergeAll();
     }
-    if (eng.spatulaCd <= 0 && eng.enemies.length >= 3) {
+    if (levelId >= 10) {
+      var buffEmpty = eng.cells.find(function (c) { return c.unlocked && !c.unit && c.buffType; });
+      if (buffEmpty) {
+        var nonBuff = eng.cells.find(function (c) { return c.unlocked && c.unit && !c.buffType; });
+        if (nonBuff) eng.tryDropUnit(nonBuff.index, buffEmpty.index);
+      }
+      var prio = eng.enemies.find(function (e) { return !e._dead && !e.inTunnel && (e.carryingSnackIdx >= 0 || e.chargeTimer > 0 || e.isBoss); });
+      if (prio) eng.focusedEnemyUid = prio.uid;
+      if (eng.getBoardUnits().length >= 5 && eng.gold >= 120) {
+        var bestCell = eng.cells.filter(function (c) { return c.unit && (c.plateLevel || 0) < 3; })
+          .sort(function (a, b) { return b.unit.level - a.unit.level; })[0];
+        if (bestCell) eng.upgradePlate(bestCell.index);
+      }
+    }
+    if (eng.spatulaCd <= 0 && (eng.enemies.some(function (e) { return e.chargeTimer > 0; }) || eng.enemies.length >= 3)) {
       eng.triggerSpatula();
     }
     eng.update(0.05);

@@ -172,7 +172,11 @@
   }
 
   function trackOpportunity(slotId, extra) {
-    if (NS.Analytics) NS.Analytics.track('ad_opportunity', Object.assign({ slotId: slotId }, extra || {}));
+    if (NS.Analytics) {
+      var payload = Object.assign({ slotId: slotId }, extra || {});
+      NS.Analytics.track('ad_opportunity', payload);
+      NS.Analytics.track('ad_exposure', payload);
+    }
   }
 
   function showRewardedAd(slotId, callbacks) {

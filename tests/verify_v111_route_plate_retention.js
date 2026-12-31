@@ -111,7 +111,7 @@ function firstPkgSize(distDir) {
 console.log('=== V1.11.0 Route Clarity / 2.5D Ceramic Plates / Tap-to-Summon / D1-D7 Retention ===');
 
 // 1. Version & Pure IAA
-assert(Config.APP_VERSION === 'v1.11.0', 'Config.APP_VERSION === v1.11.0');
+assert(/^v1\.(1[1-9]|[2-9]\d)\./.test(Config.APP_VERSION), 'Config.APP_VERSION >= v1.11.0 (' + Config.APP_VERSION + ')');
 assert(Config.MonetizationConfig.ENABLE_IAP === false, 'ENABLE_IAP strictly false');
 
 // 2. Module 1: Low-quality route arrows & teleport vortices/badges NEVER disappear + 5-layer dual-lane road + 2.8s wave guide
@@ -334,11 +334,14 @@ assert(Config.MonetizationConfig.ENABLE_IAP === false, 'ENABLE_IAP strictly fals
     var capBad = ins.hasCapsule ? hits.filter(function (r) {
       return r.x + r.w > ins.capsuleLeftX && r.x < 750 && r.y < ins.capsuleBottomY && r.y + r.h > ins.screenTopY;
     }) : [];
-    var hasPot = hits.some(function (h) { return h.id === 'btn_home_offline_pot'; });
-    assert(hasPot && ov.length === 0 && capBad.length === 0,
-      prof.name + ' Home (with 夜宵锅 badge) 0 AABB/capsule overlap (' + ov.join(',') + ')');
+    var hasMore = hits.some(function (h) { return h.id === 'btn_home_more_welfare'; });
+    assert(hasMore && ov.length === 0 && capBad.length === 0,
+      prof.name + ' Home (with 更多福利 drawer entry) 0 AABB/capsule overlap (' + ov.join(',') + ')');
   }
   Platform.setSimulatedDevice(null);
+  renderer.render(createMockCtx({ rects: [], texts: [], strokes: [] }), { screen: 'HOME', save: save, homeMoreOpen: true, selectedChapter: 1, time: 1.0 });
+  assert(renderer.hitRegions.some(function (h) { return h.id === 'btn_home_offline_pot'; }),
+    'More Welfare drawer exposes btn_home_offline_pot');
 
   // Sign-in modal Tomorrow's Big Reward teaser
   var siTr = { texts: [], strokes: [] };

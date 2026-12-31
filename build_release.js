@@ -527,11 +527,26 @@ function safeMinifyJs(code, fileLabel) {
   return { first: stats, total: totalStats };
 }
 
+function checkAdIdsRelease(strictRelease) {
+  var adIdsPath = path.join(ROOT, 'js/ad_ids.js');
+  if (!fs.existsSync(adIdsPath)) return;
+  var raw = fs.readFileSync(adIdsPath, 'utf8');
+  if (/placeholder/i.test(raw)) {
+    var msg = '[ad_ids] Detected placeholder adUnitId(s) in js/ad_ids.js! Replace with real WeChat/Douyin adUnitIds before store submission.';
+    if (strictRelease) {
+      throw new Error(msg + ' Aborted due to --strict-release.');
+    }
+    console.warn('WARNING: ' + msg);
+  }
+}
+
 if (require.main === module) {
+  var strictRelease = process.argv.indexOf('--strict-release') >= 0;
+  checkAdIdsRelease(strictRelease);
   scanAndSyncAssets();
   ensureDir(DIST_DIR);
   buildTarget('wechat', 'WECHAT', 'project.config.json');
   buildTarget('douyin', 'DOUYIN', 'project.tt.json');
 }
 
-module.exports = { scanAndSyncAssets: scanAndSyncAssets };
+module.exports = { scanAndSyncAssets: scanAndSyncAssets, checkAdIdsRelease: checkAdIdsRelease };

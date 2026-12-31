@@ -143,6 +143,7 @@ function createMockCtx() {
   var spider = eng._spawnEnemy('spider', 1);
   spider.abilityCd = 0;
   eng.update(0.02);
+  for (var ti = 0; ti < 32; ti++) eng.update(0.05);
   var boss = eng._spawnEnemy('boss_rat', 1);
   eng._damageEnemy(boss, boss.maxHp * 0.6, {});
   eng._killEnemy(rat, 0);

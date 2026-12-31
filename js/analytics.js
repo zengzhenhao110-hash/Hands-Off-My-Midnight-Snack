@@ -15,9 +15,17 @@
     'guide_step',
     'level_start',
     'level_end',
+    'level_win_stars',
+    'level_fail_wave',
+    'manual_focus_enemy',
+    'boss_interrupt',
+    'unit_dodge',
+    'plate_upgrade',
+    'early_wave_call',
     'merge_milestone',
     'roguelike_pick',
     'ad_opportunity',
+    'ad_exposure',
     'ad_click',
     'ad_trigger',
     'ad_complete',
@@ -79,6 +87,7 @@
 
   return {
     EVENT_NAMES: EVENT_NAMES,
+    STANDARD_EVENTS: EVENT_NAMES,
     track: track,
     getEvents: getEvents,
     clearEvents: clearEvents

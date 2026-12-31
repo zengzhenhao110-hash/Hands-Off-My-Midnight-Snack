@@ -404,9 +404,8 @@
     seq.walletVisible = true;
     seq.walletCoins = seq.walletTargetCoins;
     seq.fireworks = [];
-    if (this.pendingNameCeremony) {
-      this.pendingNameCeremony = false;
-      this.nameModal = { open: true, draft: Storage.getPlayerName ? Storage.getPlayerName() : '', fromFirstWin: true, engraveAnim: 0 };
+    if (this.engine && this.engine.levelId === 1 && !(Storage.hasPlayerName && Storage.hasPlayerName())) {
+      this.pendingNameCeremony = true;
     }
   };
 
@@ -497,9 +496,8 @@
       seq.stage = 'ready';
       if (t >= 2.55) seq.fireworks = [];
       if (this.uiCoinFlights.length === 0) seq.walletCoins = seq.walletTargetCoins;
-      if (this.pendingNameCeremony) {
-        this.pendingNameCeremony = false;
-        this.nameModal = { open: true, draft: Storage.getPlayerName ? Storage.getPlayerName() : '', fromFirstWin: true, engraveAnim: 0 };
+      if (this.engine && this.engine.levelId === 1 && !(Storage.hasPlayerName && Storage.hasPlayerName())) {
+        this.pendingNameCeremony = true;
       }
     }
   };
@@ -603,6 +601,7 @@
     this.gachaAnim = { phase: 'idle', timer: 0, dur: 0.55, results: [], hasJackpot: false };
     this.achieveOpen = false;
     this.offlineOpen = false;
+    this.homeMoreOpen = false;
     this.nameModal.open = false;
     this.screen = 'BATTLE';
 
@@ -684,6 +683,28 @@
         oilSplash: function () { if (Audio.playOilSplash) Audio.playOilSplash(); },
         portalWarp: function () { if (Audio.playPortalWarp) Audio.playPortalWarp(); },
         frogBoing: function () { if (Audio.playFrogBoing) Audio.playFrogBoing(); },
+        focusEnemy: function (d) { if (NS.Analytics) NS.Analytics.track('manual_focus_enemy', d || {}); },
+        bossInterrupt: function (d) {
+          if (Audio.duckBgm) Audio.duckBgm(0.65, 6);
+          if (Audio.playCrit) Audio.playCrit({ x: d && d.x });
+          Platform.vibrateShort('heavy');
+          if (NS.Analytics) NS.Analytics.track('boss_interrupt', d || {});
+        },
+        unitDodge: function (d) {
+          if (Audio.playTutorialDing) Audio.playTutorialDing();
+          Platform.vibrateShort('light');
+          if (NS.Analytics) NS.Analytics.track('unit_dodge', d || {});
+        },
+        plateUpgrade: function (d) {
+          if (Audio.playShopBuy) Audio.playShopBuy();
+          Platform.vibrateShort('light');
+          if (NS.Analytics) NS.Analytics.track('plate_upgrade', d || {});
+        },
+        earlyWaveCall: function (d) {
+          if (Audio.playComboTier) Audio.playComboTier();
+          Platform.vibrateShort('light');
+          if (NS.Analytics) NS.Analytics.track('early_wave_call', d || {});
+        },
         roguelikeOpen: function () {
           if (Audio.playCardElement) Audio.playCardElement();
           else if (Audio.playCardFlip) Audio.playCardFlip();
@@ -758,7 +779,10 @@
             self.pendingShortcutPrompt = true;
           }
           if (NS.CloudSync && NS.CloudSync.flushNow) NS.CloudSync.flushNow('level_win');
-          if (NS.Analytics) NS.Analytics.track('level_end', { levelId: sum.levelId, mode: sum.mode, result: 'win', stars: sum.stars, durationSec: sum.elapsed, maxUnitLv: sum.maxLevelReached, reviveCount: sum.reviveCount });
+          if (NS.Analytics) {
+            NS.Analytics.track('level_win_stars', { levelId: sum.levelId, mode: sum.mode, stars: sum.stars, durationSec: sum.elapsed });
+            NS.Analytics.track('level_end', { levelId: sum.levelId, mode: sum.mode, result: 'win', stars: sum.stars, durationSec: sum.elapsed, maxUnitLv: sum.maxLevelReached, reviveCount: sum.reviveCount });
+          }
         },
         fail: function (sum) {
           self.resultStampTimer = 0;
@@ -784,7 +808,10 @@
           if (Storage.recordBattleStats) Storage.recordBattleStats(sum);
           else if (Storage.recordBattleFoodStats) Storage.recordBattleFoodStats(sum.damageByFood, sum.killsByFood, sum.highestLvByFood);
           self._initResultSeq(sum, Storage.get().totalCoins, false);
-          if (NS.Analytics) NS.Analytics.track('level_end', { levelId: sum.levelId, mode: sum.mode, result: 'fail', stars: 0, durationSec: sum.elapsed, maxUnitLv: sum.maxLevelReached, reviveCount: sum.reviveCount });
+          if (NS.Analytics) {
+            NS.Analytics.track('level_fail_wave', { levelId: sum.levelId, mode: sum.mode, wave: sum.waveReached || 1, durationSec: sum.elapsed });
+            NS.Analytics.track('level_end', { levelId: sum.levelId, mode: sum.mode, result: 'fail', stars: 0, durationSec: sum.elapsed, maxUnitLv: sum.maxLevelReached, reviveCount: sum.reviveCount });
+          }
         }
       }
     });
@@ -982,6 +1009,7 @@
       offlineOpen: this.offlineOpen,
       offlineCoins: this.offlineCoins,
       shortcutModalOpen: this.shortcutModalOpen,
+      homeMoreOpen: this.homeMoreOpen,
       legalType: this.legalType,
       shareCardOpen: this.shareCardOpen,
       shareCardCanvas: this.shareCardCanvas,
@@ -1098,9 +1126,51 @@
   NightSnackApp.prototype._hasActiveModal = function () {
     var mockAd = Ad.getMockAdState();
     if (mockAd && mockAd.active) return true;
-    if (this.jukeboxOpen || this.dpsBoardOpen || this.guideOpen || (this.wardrobe && this.wardrobe.open) || this.gachaOpen || this.signinOpen || this.achieveOpen || this.offlineOpen || this.shortcutModalOpen || this.shareCardOpen || this.settingsOpen || this.legalType || this.pauseOpen) return true;
+    if (this.jukeboxOpen || this.dpsBoardOpen || this.guideOpen || (this.wardrobe && this.wardrobe.open) || this.gachaOpen || this.signinOpen || this.achieveOpen || this.offlineOpen || this.shortcutModalOpen || this.homeMoreOpen || this.shareCardOpen || this.settingsOpen || this.legalType || this.pauseOpen || (this.nameModal && this.nameModal.open)) return true;
     if (this.screen === 'BATTLE' && this.engine && (this.engine.phase === 'ROGUELIKE' || this.engine.phase === 'WIN' || this.engine.phase === 'FAIL')) return true;
     return false;
+  };
+
+  NightSnackApp.prototype._isMandatoryModal = function () {
+    var mockAd = Ad.getMockAdState();
+    if (mockAd && mockAd.active) return true;
+    if (this.pauseOpen || (this.nameModal && this.nameModal.open)) return true;
+    if (this.screen === 'BATTLE' && this.engine && (this.engine.phase === 'ROGUELIKE' || this.engine.phase === 'WIN' || this.engine.phase === 'FAIL')) return true;
+    return false;
+  };
+
+  NightSnackApp.prototype._closeTopDismissibleModal = function () {
+    if (this.legalType) { this.legalType = null; return true; }
+    if (this.shareCardOpen) { this.shareCardOpen = false; return true; }
+    if (this.wardrobe && this.wardrobe.open) { this.wardrobe.open = false; return true; }
+    if (this.guideOpen) {
+      this.guideOpen = false;
+      if (this.guidePausedBattle && this.engine) this.engine.paused = false;
+      this.guidePausedBattle = false;
+      return true;
+    }
+    if (this.settingsOpen) { this.settingsOpen = false; return true; }
+    if (this.jukeboxOpen) { this.jukeboxOpen = false; return true; }
+    if (this.dpsBoardOpen) { this.dpsBoardOpen = false; return true; }
+    if (this.gachaOpen) { this.gachaOpen = false; return true; }
+    if (this.signinOpen) { this.signinOpen = false; return true; }
+    if (this.achieveOpen) { this.achieveOpen = false; return true; }
+    if (this.offlineOpen) { this.offlineOpen = false; return true; }
+    if (this.shortcutModalOpen) { this.shortcutModalOpen = false; return true; }
+    if (this.homeMoreOpen) { this.homeMoreOpen = false; return true; }
+    return false;
+  };
+
+  NightSnackApp.prototype._isHitInTopModalLayer = function (hit) {
+    if (!hit || !this.renderer || !this.renderer.hitRegions) return false;
+    var regions = this.renderer.hitRegions;
+    var lastBdIdx = -1;
+    for (var i = regions.length - 1; i >= 0; i--) {
+      if (regions[i].id === 'modal_backdrop') { lastBdIdx = i; break; }
+    }
+    if (lastBdIdx < 0) return true;
+    var hitIdx = regions.indexOf(hit);
+    return hitIdx > lastBdIdx;
   };
 
   NightSnackApp.prototype._onPointerDown = function (x, y) {
@@ -1114,7 +1184,8 @@
     }
 
     var hit = this.renderer.hitTest(x, y);
-    if (this.wardrobe && this.wardrobe.open && hit && hit.id === 'btn_wardrobe_preview') {
+    var modalOpen = this._hasActiveModal();
+    if (this.wardrobe && this.wardrobe.open && hit && hit.id === 'btn_wardrobe_preview' && this._isHitInTopModalLayer(hit)) {
       this.wardrobe.dragging = true;
       this.wardrobe.dragMoved = false;
       this.wardrobe.startX = x;
@@ -1122,12 +1193,12 @@
       this.wardrobe.velYaw = 0;
       return;
     }
-    if (hit && hit.id !== 'modal_backdrop') {
+    if (hit && hit.id !== 'modal_backdrop' && (!modalOpen || this._isHitInTopModalLayer(hit))) {
       this.pressedHit = { id: hit.id, data: hit.data };
       this.btnPressTime = 0;
     }
 
-    if (!this._hasActiveModal() && this.screen === 'BATTLE' && this.engine && this.engine.phase === 'PLAYING') {
+    if (!modalOpen && this.screen === 'BATTLE' && this.engine && this.engine.phase === 'PLAYING') {
       var cellIdx = this._findCellAt(x, y);
       var downCell = cellIdx >= 0 ? this.engine.cells[cellIdx] : null;
       if (downCell && (downCell.unit || downCell.isSlider)) {
@@ -1159,6 +1230,7 @@
       }
       return;
     }
+    if (this._hasActiveModal()) return;
     if (!this.drag.pending && !this.drag.active) return;
     var wpMove = this.logicalToBattleWorld(x, y);
     this.drag.x = wpMove.x;
@@ -1215,7 +1287,8 @@
     this._resetDrag();
     this.pressedHit = null;
 
-    if (wasDragging && this.engine && this.engine.phase === 'PLAYING') {
+    var modalOpen = this._hasActiveModal();
+    if (wasDragging && !modalOpen && this.engine && this.engine.phase === 'PLAYING') {
       var wpUp = this.logicalToBattleWorld(x, y);
       if (wasSliderDrag && this.engine.sliderRail && this.engine.getSliderRailNodeAt) {
         var upRailNode = this.engine.getSliderRailNodeAt(wpUp.x, wpUp.y);
@@ -1238,15 +1311,34 @@
       return;
     }
 
-    if (this.screen === 'BATTLE' && this.engine && this.engine.phase === 'WIN' && this.resultSeq && this.resultSeq.stage !== 'ready' && !this.pauseOpen && !this.settingsOpen && !this.shareCardOpen && !this.legalType) {
+    if (this.screen === 'BATTLE' && this.engine && this.engine.phase === 'WIN' && this.resultSeq && this.resultSeq.stage !== 'ready' && !this.pauseOpen && !this.settingsOpen && !this.shareCardOpen && !this.legalType && !(this.nameModal && this.nameModal.open)) {
       if (this.resultSeq.elapsed >= 0.6) this.fastForwardResultSeq();
       return;
     }
 
     var hit = this.renderer.hitTest(x, y);
+    if (modalOpen) {
+      if (!hit || hit.id === 'modal_backdrop' || !this._isHitInTopModalLayer(hit)) {
+        if (!this._isMandatoryModal() && this._closeTopDismissibleModal()) {
+          Audio.playButton();
+        }
+        return;
+      }
+      this._handleButton(hit.id, hit.data);
+      return;
+    }
+
     if (!hit || hit.id === 'modal_backdrop') {
-      if (!this._hasActiveModal() && this.screen === 'BATTLE' && this.engine && this.engine.phase === 'PLAYING') {
+      if (this.screen === 'BATTLE' && this.engine && this.engine.phase === 'PLAYING') {
         var wpTap = this.logicalToBattleWorld(x, y);
+        if (this.engine.tapEnemyAt) {
+          var eTap = this.engine.tapEnemyAt(wpTap.x, wpTap.y);
+          if (eTap && eTap.hit) {
+            this.selectedCellIdx = -1;
+            Audio.playButton();
+            return;
+          }
+        }
         if (this.engine.sliderRail && this.engine.getSliderRailNodeAt) {
           var tapRailNode = this.engine.getSliderRailNodeAt(wpTap.x, wpTap.y);
           if (tapRailNode >= 0 && tapRailNode !== this.engine.sliderRail.activeIndex) {
@@ -1258,6 +1350,7 @@
         if (this.engine.tapBreakableProp) {
           var propHit = this.engine.tapBreakableProp(wpTap.x, wpTap.y);
           if (propHit && propHit.hit) {
+            this.selectedCellIdx = -1;
             Audio.playButton();
             return;
           }
@@ -1458,14 +1551,20 @@
         if (nameRes.ok) {
           if (Audio.playNameEngrave) Audio.playNameEngrave();
           this.spawnShopBurst('vfx_shop_burst', 375, 422, 180);
+          var nextLvAfterName = this.nameModal.nextLevelId || null;
           this.nameModal.open = false;
+          this.nameModal.nextLevelId = null;
           this.showToast('👑 厨神大名「' + nameRes.name + '」已刻上牌匾！', '#FACC15', 2.2);
+          if (nextLvAfterName) this.startLevel(nextLvAfterName, 'campaign');
         } else {
           this.showToast('请输入有效大名或摇个骰子！', '#F59E0B', 1.8);
         }
         break;
       case 'btn_name_close':
+        var nextLvSkip = this.nameModal.nextLevelId || null;
         this.nameModal.open = false;
+        this.nameModal.nextLevelId = null;
+        if (nextLvSkip) this.startLevel(nextLvSkip, 'campaign');
         break;
       case 'btn_tut_skip':
         if (this.engine && this.engine.skipTutorialV14) this.engine.skipTutorialV14();
@@ -1811,7 +1910,14 @@
           onReward: function () { self.startLevel(901, 'daily'); }
         });
         break;
+      case 'btn_home_more_welfare':
+        this.homeMoreOpen = true;
+        break;
+      case 'btn_home_more_close':
+        this.homeMoreOpen = false;
+        break;
       case 'btn_rank':
+        this.homeMoreOpen = false;
         if (NS.Assets && NS.Assets.loadSubpackage) NS.Assets.loadSubpackage('chapter_expand');
         this.screen = 'RANK';
         break;
@@ -1887,6 +1993,7 @@
         });
         break;
       case 'btn_supply_box':
+        this.homeMoreOpen = false;
         Ad.showRewardedAd('AD_07', {
           onReward: function () {
             var d = Storage.get();
@@ -1967,6 +2074,7 @@
         }
         break;
       case 'btn_home_offline_pot':
+        this.homeMoreOpen = false;
         var potC = Storage.getOfflineCoins ? Storage.getOfflineCoins() : 0;
         if (potC > 0) {
           this.offlineCoins = potC;
@@ -2054,6 +2162,44 @@
         }
         break;
       case 'btn_rg_pick': if (this.engine) this.engine.pickRoguelike(data); break;
+      case 'btn_plate_upgrade':
+        if (this.engine && this.engine.upgradePlate) {
+          var upIdx = (typeof data === 'number') ? data : this.selectedCellIdx;
+          var upRes = this.engine.upgradePlate(upIdx);
+          if (!upRes.ok && upRes.reason === 'NO_GOLD') {
+            if (Audio.playErrorBuzz) Audio.playErrorBuzz();
+            this.showToast('金币不足（需 ' + upRes.cost + ' 金强化本位）', '#F59E0B', 1.8);
+          } else if (upRes.ok) {
+            this.selectedCellIdx = upIdx;
+          }
+        }
+        break;
+      case 'btn_unit_recycle':
+        if (this.engine && this.engine.recycleUnit) {
+          var rcIdx = (typeof data === 'number') ? data : this.selectedCellIdx;
+          var rcRes = this.engine.recycleUnit(rcIdx);
+          if (rcRes.ok) {
+            this.selectedCellIdx = -1;
+            Audio.playButton();
+          }
+        }
+        break;
+      case 'btn_early_wave':
+        if (this.engine && this.engine.callWaveEarly) {
+          this.engine.callWaveEarly();
+        }
+        break;
+      case 'btn_rg_gold_refresh':
+        if (this.engine && this.engine.refreshRoguelikeWithGold) {
+          var rgRes = this.engine.refreshRoguelikeWithGold();
+          if (rgRes.ok) {
+            if (Audio.playCardElement) Audio.playCardElement();
+          } else {
+            if (Audio.playErrorBuzz) Audio.playErrorBuzz();
+            this.showToast('金币不足（需 ' + (rgRes.cost || 80) + ' 金换一批）', '#F59E0B', 1.8);
+          }
+        }
+        break;
       case 'btn_rg_refresh':
         if (this.engine) {
           Ad.showRewardedAd('AD_03', {
@@ -2145,7 +2291,20 @@
           });
         }
         break;
-      case 'btn_res_next': if (this.engine) this.startLevel(Math.min(80, this.engine.levelId + 1), 'campaign'); break;
+      case 'btn_res_next':
+        if (this.engine) {
+          var nextLvTarget = Math.min(80, this.engine.levelId + 1);
+          if (this.pendingNameCeremony && !(Storage.hasPlayerName && Storage.hasPlayerName())) {
+            this.pendingNameCeremony = false;
+            this.resultSeq = null;
+            this.screen = 'HOME';
+            Audio.setBgmMode('home', this.selectedChapter);
+            this.nameModal = { open: true, draft: Storage.getPlayerName ? Storage.getPlayerName() : '', fromFirstWin: true, nextLevelId: nextLvTarget, engraveAnim: 0 };
+          } else {
+            this.startLevel(nextLvTarget, 'campaign');
+          }
+        }
+        break;
       case 'btn_res_retry': if (this.engine) this.startLevel(this.engine.levelId, this.engine.mode); break;
       case 'btn_res_help_share':
         if (this.engine) {
@@ -2157,7 +2316,10 @@
         this.resultSeq = null;
         this.screen = 'HOME';
         Audio.setBgmMode('home', this.selectedChapter);
-        if (this.pendingShortcutPrompt) {
+        if (this.pendingNameCeremony && !(Storage.hasPlayerName && Storage.hasPlayerName())) {
+          this.pendingNameCeremony = false;
+          this.nameModal = { open: true, draft: Storage.getPlayerName ? Storage.getPlayerName() : '', fromFirstWin: true, nextLevelId: null, engraveAnim: 0 };
+        } else if (this.pendingShortcutPrompt) {
           this.pendingShortcutPrompt = false;
           var spSave2 = Storage.get();
           if (!spSave2.shortcutPrompted && !spSave2.shortcutClaimed && !spSave2.miniProgramAdded) {

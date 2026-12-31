@@ -152,11 +152,11 @@ assert(Config.MonetizationConfig.ENABLE_IAP === false, 'ENABLE_IAP strictly fals
     'Home Golden Trio row is horizontally centered and symmetrically aligned'
   );
 
-  var sideIds = ['btn_supply_box', 'btn_home_guide', 'btn_gacha', 'btn_rank'];
+  var sideIds = ['btn_home_guide', 'btn_gacha', 'btn_home_more_welfare'];
   var sideBtns = sideIds.map(function (id) { return hits.find(function (h) { return h.id === id; }); });
   var themePill = hits.find(function (h) { return h.id === 'btn_home_theme'; });
   var allUniform = sideBtns.every(function (b) { return b && Math.abs(b.w - sideBtns[0].w) <= 1 && Math.abs(b.h - sideBtns[0].h) <= 1; }) && Boolean(themePill);
-  assert(allUniform, 'All 4 symmetrical Home side buttons share uniform 94x94 dimensions + theme pill');
+  assert(allUniform, 'All 3 decluttered Home side buttons share uniform 94x94 dimensions + theme pill');
 
   var overlaps = [];
   for (var i = 0; i < hits.length; i++) {
@@ -230,10 +230,11 @@ assert(Config.MonetizationConfig.ENABLE_IAP === false, 'ENABLE_IAP strictly fals
     var bl = renderer.getBattleLayout(vp, ins, eng);
     var gap = bl.dockTopY - bl.snackBottomScreenY;
     assert(gap >= 66 && gap <= 88, prof.name + ' snack-to-dock gap <= 88px (gap=' + gap.toFixed(1) + 'px, tacticalBarH=' + bl.tacticalBarH + ')');
+    eng.waveIndex = 2;
     renderer.render(bCtx, { screen: 'BATTLE', save: save, engine: eng, speed: 1, time: 1.0 });
     var trialHit = renderer.hitRegions.find(function (h) { return h.id === 'btn_trial_durian'; });
-    assert(Boolean(trialHit && trialHit.h === 52 && trialHit.y >= bl.tacticalBarY && trialHit.y + trialHit.h <= bl.dockTopY),
-      prof.name + ' Trial Durian capsule aligned cleanly inside 66px tactical bar');
+    assert(Boolean(trialHit && trialHit.w === 58 && trialHit.h === 58 && trialHit.x >= 650 && trialHit.y + trialHit.h <= bl.tacticalBarY + 2),
+      prof.name + ' Trial Durian contextual circular badge sits cleanly above tactical bar');
     assert(bTrace.texts.some(function (t) { return t.text === '🔒 2x' && t.fill === '#F3F4F6'; }),
       prof.name + ' locked 2x button uses crisp high-contrast dark_locked styling');
   });

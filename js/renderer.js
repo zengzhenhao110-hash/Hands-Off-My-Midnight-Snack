@@ -215,6 +215,16 @@
     };
   };
 
+  Renderer.prototype.battleWorldToLogical = function (wx, wy, layout) {
+    var sc = (layout && layout.battleScale) || 1;
+    var wcY = (layout && typeof layout.worldCenterY === 'number') ? layout.worldCenterY : 651;
+    var scY = (layout && typeof layout.screenCenterY === 'number') ? layout.screenCenterY : 651;
+    return {
+      x: 375 + (wx - 375) * sc,
+      y: scY + (wy - wcY) * sc
+    };
+  };
+
   Renderer.prototype.clearHitRegions = function () { this.hitRegions = []; };
   Renderer.prototype.addHit = function (id, x, y, w, h, data) {
     this.hitRegions.push({ id: id, x: x, y: y, w: w, h: h, data: data !== undefined ? data : null });
@@ -262,6 +272,7 @@
     if (state.achieveOpen) this._renderAchieveModal(ctx, state);
     if (state.offlineOpen) this._renderOfflineModal(ctx, state);
     if (state.shortcutModalOpen) this._renderShortcutModal(ctx, state);
+    if (state.homeMoreOpen) this._renderHomeMoreModal(ctx, state);
     if (state.shareCardOpen) this._renderShareCardModal(ctx, state);
     if (state.settingsOpen && !state.legalType) this._renderSettingsModal(ctx, state);
     if (state.legalType) this._renderLegalModal(ctx, state.legalType);
@@ -633,18 +644,8 @@
     Art.drawStrokedText(ctx, '🎨 换景', themePillX + themePillW * 0.5, themePillY + themePillH * 0.5 + (themePressed ? 2 : 0), 'bold 18px sans-serif', '#FEF3C7', '#2A1205', 3);
     this.addHit('btn_home_theme', themePillX, themePillY, themePillW, themePillH);
 
-    // Upper-left Midnight Snack Pot offline revenue badge (15-min threshold)
-    var potX = 22, potY = hl.stageTopY + 52, potW = 96, potH = 58;
     var potCoins = (NS.Storage && NS.Storage.getOfflineCoins) ? NS.Storage.getOfflineCoins() : 0;
     var potReady = potCoins >= 10;
-    var potPressed = this.isPressed('btn_home_offline_pot');
-    var potDy = potPressed ? 2 : 0;
-    var potRim = potReady ? ('rgba(250, 204, 21, ' + (0.72 + 0.28 * Math.sin(t * 4.5)).toFixed(2) + ')') : '#B45309';
-    Art.fillRoundRect(ctx, potX, potY + potDy, potW, potH, 14, potReady ? 'rgba(120, 53, 15, 0.94)' : 'rgba(58, 30, 14, 0.88)', potRim, potReady ? 2.8 : 2.2);
-    Art.drawStrokedText(ctx, '🍲 夜宵锅', potX + potW * 0.5, potY + 19 + potDy, 'bold 16px sans-serif', '#FEF3C7', '#2A1205', 2.5);
-    Art.drawStrokedText(ctx, potReady ? ('+' + potCoins + '币') : '炖煮中', potX + potW * 0.5, potY + 41 + potDy, 'bold 16px sans-serif', potReady ? '#FEF08A' : '#FDE68A', '#2A1205', 2.5);
-    this.addHit('btn_home_offline_pot', potX, potY, potW, potH);
-    if (potReady) Art.drawRedDot(ctx, potX + potW - 6, potY + 6, t);
 
     // Upper-right Slim Chef Girl with generous headroom for single-line speech bubble
     var chefTopY = hl.stageTopY + 56;
@@ -655,25 +656,12 @@
     if (chefHomeImg) Art.drawImageContain(ctx, chefHomeImg, 680, chefTopY + chefH * 0.5, 92, chefH);
     this.addHit('btn_home_chef', 634, chefTopY, 94, chefH);
 
-    // Symmetrical Side Columns (Left 2: 补给 / 攻略; Right 2: 扭蛋 / 排行 — ALL 94x94!)
+    // Decluttered v1.12 Side Columns (Left: 攻略; Right: 扭蛋 + 更多福利 drawer — ALL 94x94!)
     var sideW = 94, sideH = 94;
     var sideY1 = Math.max(chefTopY + chefH + 14, Math.min(hl.dpsY - sideH * 2 - 28, Math.round(podY - sideH - 10)));
     var sideY2 = sideY1 + sideH + 16;
 
-    // Left Column (x=22)
-    var boxLeft = NS.Ad.getLimit('AD_07') - NS.Ad.getUsedCount('AD_07');
-    var extSupplyImg = NS.Assets ? NS.Assets.getImage('ui', 'supply_box') : null;
-    Art.drawGuochaoButton(ctx, 22, sideY1, sideW, sideH, {
-      theme: 'wood_sq', label: extSupplyImg ? '' : '🎁',
-      subLabel: boxLeft > 0 ? ('补给' + boxLeft) : '已领完',
-      subFont: 'bold 19px sans-serif',
-      pressed: this.isPressed('btn_supply_box'),
-      bounceScale: this.getBtnScale('btn_supply_box')
-    });
-    if (extSupplyImg) ctx.drawImage(extSupplyImg, 44, sideY1 + 6, 50, 48);
-    this.addHit('btn_supply_box', 22, sideY1, sideW, sideH);
-    if (dots.supplyBox) Art.drawRedDot(ctx, 108, sideY1 + 6, t);
-
+    // Left Column (x=22): Guide only for airy symmetry
     var guideNavImg = NS.Assets ? NS.Assets.getImage('ui', 'icon_nav_guide') : null;
     Art.drawGuochaoButton(ctx, 22, sideY2, sideW, sideH, {
       theme: 'wood_sq', label: guideNavImg ? '' : '📖',
@@ -684,7 +672,7 @@
     if (guideNavImg) Art.drawImageContain(ctx, guideNavImg, 69, sideY2 + 30, 46, 44);
     this.addHit('btn_home_guide', 22, sideY2, sideW, sideH);
 
-    // Right Column (x=634, mirror-aligned with Left Column!)
+    // Right Column (x=634): Gacha + More Welfare drawer (supply box / offline pot / rank)
     var gachaNavImg = NS.Assets ? NS.Assets.getImage('ui', 'icon_nav_gacha') : null;
     Art.drawGuochaoButton(ctx, 634, sideY1, sideW, sideH, {
       theme: 'wood_sq', label: gachaNavImg ? '' : '🎰',
@@ -696,13 +684,17 @@
     this.addHit('btn_gacha', 634, sideY1, sideW, sideH);
     if (dots.gacha) Art.drawRedDot(ctx, 720, sideY1 + 6, t);
 
+    var hasMoreDot = Boolean(dots.supplyBox || potReady);
+    var extSupplyImg = NS.Assets ? NS.Assets.getImage('ui', 'supply_box') : null;
     Art.drawGuochaoButton(ctx, 634, sideY2, sideW, sideH, {
-      theme: 'wood_sq', label: '🏆', font: 'bold 30px sans-serif',
-      subLabel: '排行', subFont: 'bold 19px sans-serif',
-      pressed: this.isPressed('btn_rank'),
-      bounceScale: this.getBtnScale('btn_rank')
+      theme: 'wood_sq', label: extSupplyImg ? '' : '🎁',
+      subLabel: '更多福利', subFont: 'bold 17px sans-serif',
+      pressed: this.isPressed('btn_home_more_welfare'),
+      bounceScale: this.getBtnScale('btn_home_more_welfare')
     });
-    this.addHit('btn_rank', 634, sideY2, sideW, sideH);
+    if (extSupplyImg) ctx.drawImage(extSupplyImg, 656, sideY2 + 6, 50, 46);
+    this.addHit('btn_home_more_welfare', 634, sideY2, sideW, sideH);
+    if (hasMoreDot) Art.drawRedDot(ctx, 720, sideY2 + 6, t);
 
     // DPS King Nine-Slice Banner directly below showcase
     var lvHist = (NS.Storage && NS.Storage.getLevelDpsHistory) ? NS.Storage.getLevelDpsHistory() : [];
@@ -1055,16 +1047,19 @@
       if (cardBgImg) {
         ctx.drawImage(cardBgImg, x, y, cardW, cardH);
       } else {
-        Art.fillRoundRect(ctx, x, y, cardW, cardH, 20, unlocked ? (lv.hasBoss ? '#FEE2E2' : '#FEF3C7') : '#78716C', unlocked ? OUTLINE : '#44403C', 4.5);
+        Art.fillRoundRect(ctx, x, y, cardW, cardH, 20, unlocked ? (lv.hasBoss ? '#FEE2E2' : '#FEF3C7') : '#57534E', unlocked ? OUTLINE : '#292524', 4.5);
+      }
+      if (!unlocked) {
+        Art.fillRoundRect(ctx, x + 4, y + 4, cardW - 8, cardH - 8, 18, 'rgba(24, 12, 6, 0.52)', null, 0);
       }
       Art.drawStrokedText(ctx, (lv.hasBoss ? '👑 ' : '') + lv.name, x + cardW * 0.5 + (lv.hasBoss ? 4 : 0), y + (lv.hasBoss ? 48 : 38), lv.hasBoss ? 'bold 19px sans-serif' : 'bold 23px sans-serif', unlocked ? (lv.hasBoss ? '#FFFBEB' : '#4A2C1D') : '#FFFBEB', unlocked && !lv.hasBoss ? null : '#1C1917', unlocked && !lv.hasBoss ? 0 : 4.2);
       if (lv.hasBoss && unlocked) {
         Art.fillRoundRect(ctx, x + 22, y + 65, cardW - 44, 34, 10, 'rgba(42, 18, 6, 0.82)', null, 0);
       }
-      Art.drawWrappedText(ctx, lv.hint, x + cardW * 0.5, y + (lv.hasBoss ? 82 : 78), cardW - 46, 21, 'bold 18px sans-serif', unlocked ? (lv.hasBoss ? '#FEF08A' : '#4A2C1D') : '#FFFBEB', 'center', false, unlocked ? null : '#1C1917', unlocked ? 0 : 3.2);
+      Art.drawWrappedText(ctx, lv.hint, x + cardW * 0.5, y + (lv.hasBoss ? 82 : 78), cardW - 46, 21, 'bold 18px sans-serif', unlocked ? (lv.hasBoss ? '#FEF08A' : '#4A2C1D') : '#FDE68A', 'center', false, unlocked ? null : '#1C1917', unlocked ? 0 : 3.2);
       var starStr = '';
       for (var s = 0; s < 3; s++) starStr += s < stars ? '★' : '☆';
-      Art.drawStrokedText(ctx, unlocked ? starStr : '🔒 未解锁', x + cardW * 0.5, y + 122, 'bold 22px sans-serif', unlocked ? '#FACC15' : '#FEF3C7', '#1C1917', 3.4);
+      Art.drawStrokedText(ctx, unlocked ? starStr : ('🔒 通关第' + Math.max(1, lv.id - 1) + '关解锁'), x + cardW * 0.5, y + 122, unlocked ? 'bold 22px sans-serif' : 'bold 18px sans-serif', unlocked ? '#FACC15' : '#FEF08A', '#1A0B04', unlocked ? 3.4 : 3.6);
       if (unlocked && save.levelAllClear && save.levelAllClear[lv.id]) {
         Art.fillRoundRect(ctx, x + cardW - 64, y + 104, 52, 26, 8, '#78350F', '#FACC15', 2);
         Art.drawStrokedText(ctx, '🏆全清', x + cardW - 38, y + 117, 'bold 16px sans-serif', '#FEF08A', null, 0);
@@ -1901,9 +1896,21 @@
       Art.drawMiniBun(ctx, eng.minions[mIdx], this.time);
     }
 
+    if (eng.hazardTelegraphs && eng.hazardTelegraphs.length > 0 && Art.drawHazardTelegraph) {
+      for (var hti = 0; hti < eng.hazardTelegraphs.length; hti++) {
+        var htObj = eng.hazardTelegraphs[hti];
+        var htCell = eng.cells[htObj.cellIdx];
+        if (htCell && htCell.unit) {
+          Art.drawHazardTelegraph(ctx, EngineMod.getCellRect(htCell.row, htCell.col), htObj, this.time);
+        }
+      }
+    }
+
     for (var eIdx = 0; eIdx < eng.enemies.length; eIdx++) {
-      if (eng.enemies[eIdx].inTunnel) continue;
-      Art.drawEnemy(ctx, eng.enemies[eIdx], this.time);
+      var eCur = eng.enemies[eIdx];
+      if (eCur.inTunnel) continue;
+      eCur.isFocused = Boolean(eng.focusedEnemyUid && eng.focusedEnemyUid === eCur.uid);
+      Art.drawEnemy(ctx, eCur, this.time);
     }
 
     if (terrain && terrain.tunnel && Art.drawTunnelArch) {
@@ -2401,19 +2408,18 @@
       Art.drawStrokedText(ctx, cMeta.icon + seenCat[catList[cIdx]], ix + 24, iy + 22, 'bold 18px sans-serif', '#FFFFFF', TEXT_STROKE, 2.5);
     }
 
-    // Right side of tactical bar: sleek Trial Lv.3 Durian capsule (h=52) or intact snack status pill
+    // Right side of tactical bar: Early Wave Call (+45g) or clean focus/snack status pill
     var tx = 504, ty = tacY + 7, tw = 230, th = 52;
-    if (!eng.trialUsed && eng.phase === 'PLAYING' && eng.getUnlockedEmptyCells().length > 0 && NS.Ad.canWatch('AD_05')) {
-      var tPressed = this.isPressed('btn_trial_durian');
-      var tDy = tPressed ? 2 : 0;
-      Art.fillRoundRect(ctx, tx, ty + 3, tw, th, 15, '#365314', null, 0);
-      var tGrad = ctx.createLinearGradient(tx, ty, tx, ty + th);
-      tGrad.addColorStop(0, '#84CC16');
-      tGrad.addColorStop(1, '#4D7C0F');
-      Art.fillRoundRect(ctx, tx, ty + tDy, tw, th, 15, tGrad, '#FEF08A', 2.5);
-      Art.fillRoundRect(ctx, tx + 8, ty + 4 + tDy, tw - 16, 15, 7, 'rgba(236, 252, 203, 0.25)', null, 0);
-      Art.drawStrokedText(ctx, '🎬 试用 Lv.3 榴莲重炮', tx + tw * 0.5, ty + th * 0.5 + tDy, 'bold 18px sans-serif', '#FFFBEB', '#1A2E05', 3.2);
-      this.addHit('btn_trial_durian', tx, ty, tw, th);
+    if (eng.canCallWaveEarly && eng.canCallWaveEarly()) {
+      var ewPressed = this.isPressed('btn_early_wave');
+      var ewDy = ewPressed ? 2 : 0;
+      Art.fillRoundRect(ctx, tx, ty + 3, tw, th, 15, '#7C2D12', null, 0);
+      Art.fillRoundRect(ctx, tx, ty + ewDy, tw, th, 15, '#F59E0B', '#FEF08A', 2.6);
+      Art.drawStrokedText(ctx, '⚡ 提前开波 +45金', tx + tw * 0.5, ty + th * 0.5 + ewDy, 'bold 18px sans-serif', '#FFFBEB', '#451A03', 3.2);
+      this.addHit('btn_early_wave', tx, ty, tw, th);
+    } else if (eng.focusedEnemyUid) {
+      Art.fillRoundRect(ctx, tx, ty + 2, tw, th - 4, 14, 'rgba(127, 29, 29, 0.90)', '#FCA5A5', 2.2);
+      Art.drawStrokedText(ctx, '🎯 集火点杀中 +15%', tx + tw * 0.5, ty + th * 0.5, 'bold 18px sans-serif', '#FEF08A', '#2A0F08', 3);
     } else {
       var intactCnt = 0;
       for (var snIdx = 0; snIdx < (eng.snacks ? eng.snacks.length : 0); snIdx++) {
@@ -2421,6 +2427,27 @@
       }
       Art.fillRoundRect(ctx, tx, ty + 2, tw, th - 4, 14, 'rgba(30, 14, 6, 0.80)', '#92400E', 2);
       Art.drawStrokedText(ctx, '🛡️ 夜宵完好 ' + intactCnt + '/' + ((eng.snacks && eng.snacks.length) || 5), tx + tw * 0.5, ty + th * 0.5, 'bold 18px sans-serif', '#FEF3C7', '#2A1205', 3);
+    }
+
+    // Contextual right-edge floating circular Durian trial badge (only when wave>=2, Boss active, or <=3 snacks!)
+    var showDurianBadge = Boolean(
+      !eng.trialUsed && eng.phase === 'PLAYING' && eng.getUnlockedEmptyCells().length > 0 && NS.Ad.canWatch('AD_05') &&
+      (eng.waveIndex >= 2 || Boolean(eng.getBossEnemy && eng.getBossEnemy()) || (eng.getIntactSnackCount && eng.getIntactSnackCount() <= 3))
+    );
+    if (showDurianBadge) {
+      var dbX = 680, dbY = tacY - 68, dbSz = 58;
+      var dbCx = dbX + dbSz * 0.5, dbCy = dbY + dbSz * 0.5;
+      var dbDy = this.isPressed('btn_trial_durian') ? 2 : 0;
+      ctx.save();
+      ctx.fillStyle = '#365314';
+      ctx.beginPath(); ctx.arc(dbCx, dbCy + 3, dbSz * 0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#84CC16';
+      ctx.strokeStyle = '#FEF08A';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(dbCx, dbCy + dbDy, dbSz * 0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      Art.drawStrokedText(ctx, '试用', dbCx, dbCy + dbDy, 'bold 17px sans-serif', '#FFFBEB', '#1A2E05', 3.0);
+      ctx.restore();
+      this.addHit('btn_trial_durian', dbX, dbY, dbSz, dbSz);
     }
 
     // Banners cleanly pushed below tutorial bar when tutorialV14 is active; compact 34px pill at hudH+4 otherwise (zero gate overlap!)
@@ -2567,16 +2594,62 @@
       this.addHit('btn_ad09_lv5boost', 26, dockTopY - 54, 256, 44);
     }
 
+    // Screen-space floating 2-button tactical bar for selected unit cell
+    if (eng.phase === 'PLAYING' && typeof state.selectedCellIdx === 'number' && state.selectedCellIdx >= 0) {
+      var selCell = eng.cells[state.selectedCellIdx];
+      if (selCell && selCell.unit) {
+        var selWorld = EngineMod.getCellCenter(selCell.row, selCell.col);
+        var selScr = this.battleWorldToLogical(selWorld.x, selWorld.y, layout);
+        var barW = 356, barH = 54;
+        var barX = Math.max(18, Math.min(W - barW - 18, Math.round(selScr.x - barW * 0.5)));
+        var barY = Math.round(selScr.y - 98);
+        if (barY < hudH + 10) barY = Math.min(tacY - barH - 8, Math.round(selScr.y + 56));
+        var upCost = eng.getPlateUpgradeCost ? eng.getPlateUpgradeCost(selCell.index) : null;
+        var rcGold = eng.getRecycleRefund ? eng.getRecycleRefund(selCell.index) : 0;
+        var upW = 204, rcW = 142;
+        Art.fillRoundRect(ctx, barX - 6, barY - 6, barW + 12, barH + 12, 16, 'rgba(30, 14, 6, 0.90)', '#FACC15', 2.4);
+        if (upCost !== null) {
+          Art.drawGuochaoButton(ctx, barX, barY, upW, barH, {
+            theme: eng.gold >= upCost ? 'gold' : 'wood_pill',
+            label: '⬆️ 强化 · ' + upCost + '金',
+            font: 'bold 17px sans-serif',
+            textColor: eng.gold >= upCost ? '#FFFBEB' : '#FDE68A',
+            lightStyle: eng.gold < upCost,
+            pressed: this.isPressed('btn_plate_upgrade')
+          });
+          this.addHit('btn_plate_upgrade', barX, barY, upW, barH, selCell.index);
+        } else {
+          Art.fillRoundRect(ctx, barX, barY, upW, barH, 14, '#78350F', '#FEF08A', 2.2);
+          Art.drawStrokedText(ctx, '✨ 已满阶 ★★★', barX + upW * 0.5, barY + barH * 0.5, 'bold 17px sans-serif', '#FEF08A', '#2A1205', 2.5);
+        }
+        Art.drawGuochaoButton(ctx, barX + upW + 10, barY, rcW, barH, {
+          theme: 'crimson',
+          label: '♻️ +' + rcGold + '金',
+          font: 'bold 17px sans-serif',
+          pressed: this.isPressed('btn_unit_recycle')
+        });
+        this.addHit('btn_unit_recycle', barX + upW + 10, barY, rcW, barH, selCell.index);
+      }
+    }
+
     if (eng.phase === 'ROGUELIKE') this._renderRoguelikeModal(ctx, eng);
     else if (eng.phase === 'WIN' || eng.phase === 'FAIL') this._renderResultModal(ctx, eng, state);
   };
 
   // ==================== MODALS ====================
+  Renderer.prototype._addModalBackdrop = function (ctx, alpha) {
+    var vp = getViewport();
+    if (alpha !== null && alpha !== undefined) {
+      ctx.fillStyle = 'rgba(12, 6, 2, ' + alpha + ')';
+      ctx.fillRect(vp.viewLeft - 24, vp.viewTop - 24, vp.viewW + 48, vp.viewH + 48);
+    }
+    this.addHit('modal_backdrop', vp.viewLeft - 24, vp.viewTop - 24, vp.viewW + 48, vp.viewH + 48);
+  };
+
   Renderer.prototype._renderRoguelikeModal = function (ctx, eng) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
     var quality = (NS.Storage && NS.Storage.get().settings && NS.Storage.get().settings.quality) || 'high';
-    this.addHit('modal_backdrop', 0, 0, W, H);
-    var _mvp = getViewport(); ctx.fillStyle = 'rgba(20, 10, 5, 0.78)'; ctx.fillRect(_mvp.viewLeft, _mvp.viewTop, _mvp.viewW, _mvp.viewH);
+    this._addModalBackdrop(ctx, 0.78);
     Art.drawStrokedText(ctx, '夜宵流派 · 三选一', 375, 198, 'bold 44px sans-serif', '#FACC15', TEXT_STROKE, 7);
     Art.drawStrokedText(ctx, '点击选择一项强化（数值立刻生效）', 375, 250, 'bold 22px sans-serif', '#FFFBEB', TEXT_STROKE, 4);
 
@@ -2663,17 +2736,28 @@
 
     var canRefresh = NS.Ad.canWatch('AD_03');
     var canTakeAll = eng.hasLegendaryChoice() && !eng.roguelikeTakeAllUsed && NS.Ad.canWatch('AD_04');
+    var gRefCost = eng.getRoguelikeGoldRefreshCost ? eng.getRoguelikeGoldRefreshCost() : 80;
+    var gRefAffordable = eng.gold >= gRefCost;
     if (canRefresh && canTakeAll) {
-      Art.drawGuochaoButton(ctx, 42, 800, 236, 78, { theme: 'azure', vectorIcon: 'refresh', iconSize: 22, label: '刷新 (' + (2 - eng.roguelikeRefreshes) + ')', font: 'bold 20px sans-serif', pressed: this.isPressed('btn_rg_refresh'), btnKey: 'btn_rg_refresh' });
-      this.addHit('btn_rg_refresh', 42, 800, 236, 78);
-      Art.drawGuochaoButton(ctx, 296, 800, 412, 78, { theme: 'gold', label: '🎬  传说福利：全员都要', font: 'bold 23px sans-serif', pressed: this.isPressed('btn_rg_takeall') });
-      this.addHit('btn_rg_takeall', 296, 800, 412, 78);
+      Art.drawGuochaoButton(ctx, 36, 800, 214, 74, { theme: 'azure', vectorIcon: 'refresh', iconSize: 20, label: '刷新(' + (2 - eng.roguelikeRefreshes) + ')', font: 'bold 18px sans-serif', pressed: this.isPressed('btn_rg_refresh'), btnKey: 'btn_rg_refresh' });
+      this.addHit('btn_rg_refresh', 36, 800, 214, 74);
+      Art.drawGuochaoButton(ctx, 260, 800, 214, 74, { theme: gRefAffordable ? 'gold' : 'wood_pill', label: gRefCost + '金换一批', font: 'bold 18px sans-serif', textColor: gRefAffordable ? '#FFFBEB' : '#FDE68A', lightStyle: !gRefAffordable, pressed: this.isPressed('btn_rg_gold_refresh') });
+      this.addHit('btn_rg_gold_refresh', 260, 800, 214, 74);
+      Art.drawGuochaoButton(ctx, 484, 800, 230, 74, { theme: 'gold', label: '🎬 全员都要', font: 'bold 19px sans-serif', pressed: this.isPressed('btn_rg_takeall') });
+      this.addHit('btn_rg_takeall', 484, 800, 230, 74);
     } else if (canRefresh) {
-      Art.drawGuochaoButton(ctx, 235, 800, 280, 74, { theme: 'azure', vectorIcon: 'refresh', iconSize: 22, label: '刷新 (' + (2 - eng.roguelikeRefreshes) + ')', font: 'bold 22px sans-serif', pressed: this.isPressed('btn_rg_refresh'), btnKey: 'btn_rg_refresh' });
-      this.addHit('btn_rg_refresh', 235, 800, 280, 74);
+      Art.drawGuochaoButton(ctx, 108, 800, 256, 74, { theme: 'azure', vectorIcon: 'refresh', iconSize: 20, label: '刷新 (' + (2 - eng.roguelikeRefreshes) + ')', font: 'bold 20px sans-serif', pressed: this.isPressed('btn_rg_refresh'), btnKey: 'btn_rg_refresh' });
+      this.addHit('btn_rg_refresh', 108, 800, 256, 74);
+      Art.drawGuochaoButton(ctx, 386, 800, 256, 74, { theme: gRefAffordable ? 'gold' : 'wood_pill', label: gRefCost + '金换一批', font: 'bold 20px sans-serif', textColor: gRefAffordable ? '#FFFBEB' : '#FDE68A', lightStyle: !gRefAffordable, pressed: this.isPressed('btn_rg_gold_refresh') });
+      this.addHit('btn_rg_gold_refresh', 386, 800, 256, 74);
     } else if (canTakeAll) {
-      Art.drawGuochaoButton(ctx, 145, 800, 460, 82, { theme: 'gold', label: '🎬  传说福利：全员都要', font: 'bold 24px sans-serif', pressed: this.isPressed('btn_rg_takeall') });
-      this.addHit('btn_rg_takeall', 145, 800, 460, 82);
+      Art.drawGuochaoButton(ctx, 84, 800, 252, 78, { theme: gRefAffordable ? 'gold' : 'wood_pill', label: gRefCost + '金换一批', font: 'bold 20px sans-serif', textColor: gRefAffordable ? '#FFFBEB' : '#FDE68A', lightStyle: !gRefAffordable, pressed: this.isPressed('btn_rg_gold_refresh') });
+      this.addHit('btn_rg_gold_refresh', 84, 800, 252, 78);
+      Art.drawGuochaoButton(ctx, 354, 800, 312, 78, { theme: 'gold', label: '🎬 传说福利：全员都要', font: 'bold 21px sans-serif', pressed: this.isPressed('btn_rg_takeall') });
+      this.addHit('btn_rg_takeall', 354, 800, 312, 78);
+    } else {
+      Art.drawGuochaoButton(ctx, 235, 800, 280, 74, { theme: gRefAffordable ? 'gold' : 'wood_pill', label: gRefCost + '金换一批', font: 'bold 20px sans-serif', textColor: gRefAffordable ? '#FFFBEB' : '#FDE68A', lightStyle: !gRefAffordable, pressed: this.isPressed('btn_rg_gold_refresh') });
+      this.addHit('btn_rg_gold_refresh', 235, 800, 280, 74);
     }
   };
 
@@ -2710,13 +2794,14 @@
       } else {
         Art.drawStrokedText(ctx, '🎉 守夜胜利！', 375, 286, 'bold 44px sans-serif', '#FACC15', TEXT_STROKE, 7);
       }
+      this._addModalBackdrop(ctx, null);
       if (seq.elapsed >= 0.6) {
         Art.drawStrokedText(ctx, '轻触任意位置跳过演出 ▶', 375, 1180, 'bold 18px sans-serif', '#FEF08A', TEXT_STROKE, 3);
       }
       return;
     }
 
-    this.addHit('modal_backdrop', 0, 0, W, H);
+    this._addModalBackdrop(ctx, null);
     var isDoubled = Boolean((state && state.doubleClaimed) || (NS.Storage && NS.Storage.isRunDoubled && NS.Storage.isRunDoubled(eng.runId)));
     var mult = isDoubled ? ((state && state.doubleMult) || 2) : 1;
     var dispCoins = sum.rewardCoins * mult;
@@ -3006,7 +3091,7 @@
 
   Renderer.prototype._renderJukeboxModal = function (ctx, state) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
-    this.addHit('modal_backdrop', 0, 0, W, H);
+    this._addModalBackdrop(ctx, null);
     var curSetting = (state.save && state.save.settings && state.save.settings.bgmTrack) || 'auto';
     var playingTrack = (NS.Audio && NS.Audio.getTargetBgmTrack) ? NS.Audio.getTargetBgmTrack() : 'bgm_home';
     var playingName = (Config.getBgmDisplayName ? Config.getBgmDisplayName(playingTrack) : '深夜厨房序曲');
@@ -3087,7 +3172,7 @@
 
   Renderer.prototype._renderDpsBoardModal = function (ctx, state) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
-    this.addHit('modal_backdrop', 0, 0, W, H);
+    this._addModalBackdrop(ctx, null);
     var tab = state.dpsBoardTab || 'levels';
     var lvHistory = (NS.Storage && NS.Storage.getLevelDpsHistory) ? NS.Storage.getLevelDpsHistory() : [];
     var list = (NS.Storage && NS.Storage.getFoodDpsRanking) ? NS.Storage.getFoodDpsRanking(tab === 'last' ? 'last' : 'total') : [];
@@ -3204,7 +3289,7 @@
 
   Renderer.prototype._renderSigninModal = function (ctx, state) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
-    this.addHit('modal_backdrop', 0, 0, W, H);
+    this._addModalBackdrop(ctx, null);
     var si = state.save.signin;
     var today = new Date().toISOString().slice(0, 10);
     var canClaim = si.lastClaimDate !== today && si.daysClaimed < 7;
@@ -3264,16 +3349,15 @@
     var anim = state.gachaAnim || { phase: 'idle', timer: 0, dur: 0.55, results: [], hasJackpot: false };
     var t = this.time;
 
-    this.addHit('modal_backdrop', 0, 0, W, H);
-    var _mvp = getViewport(); ctx.fillStyle = 'rgba(12, 6, 2, 0.88)'; ctx.fillRect(_mvp.viewLeft, _mvp.viewTop, _mvp.viewW, _mvp.viewH);
+    this._addModalBackdrop(ctx, 0.88);
     this._drawScrollPanel(ctx, 48, 86, 654, 1148, '#FFFBEB');
 
     var hdrImg = NS.Assets ? NS.Assets.getImage('ui', 'ui_guide_header') : null;
-    if (hdrImg) ctx.drawImage(hdrImg, 158, 120, 350, 52);
-    else Art.fillRoundRect(ctx, 158, 120, 350, 52, 16, '#B91C1C', '#FACC15', 3);
-    Art.drawStrokedText(ctx, '🎰 深夜美食扭蛋机', 333, 146, 'bold 22px sans-serif', '#FFFBEB', '#2A1205', 3.8);
-    Art.drawGuochaoButton(ctx, 514, 122, 80, 48, { theme: 'crimson', label: '关闭', font: 'bold 17px sans-serif' });
-    this.addHit('btn_gacha_close', 514, 122, 80, 48);
+    if (hdrImg) ctx.drawImage(hdrImg, 156, 120, 322, 52);
+    else Art.fillRoundRect(ctx, 156, 120, 322, 52, 16, '#B91C1C', '#FACC15', 3);
+    Art.drawStrokedText(ctx, '🎰 深夜美食扭蛋机', 317, 146, 'bold 21px sans-serif', '#FFFBEB', '#2A1205', 3.8);
+    Art.drawGuochaoButton(ctx, 486, 120, 104, 52, { theme: 'crimson', label: '关闭', font: 'bold 20px sans-serif' });
+    this.addHit('btn_gacha_close', 476, 110, 124, 72);
 
     // Resource + Hard Pity Gauge strictly inside SCROLL_INNER (x=156, w=438)
     Art.fillRoundRect(ctx, SCROLL_INNER.x, 182, SCROLL_INNER.w, 60, 14, '#2D180C', '#D97706', 2.8);
@@ -3422,7 +3506,7 @@
 
   Renderer.prototype._renderAchieveModal = function (ctx, state) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
-    this.addHit('modal_backdrop', 0, 0, W, H);
+    this._addModalBackdrop(ctx, null);
     var achState = state.save.achievements;
     var _mvp = getViewport(); ctx.fillStyle = 'rgba(16, 8, 4, 0.86)'; ctx.fillRect(_mvp.viewLeft, _mvp.viewTop, _mvp.viewW, _mvp.viewH);
     this._drawScrollPanel(ctx, 48, 118, 654, 1110, '#FFFBEB');
@@ -3465,8 +3549,7 @@
 
   Renderer.prototype._renderShareCardModal = function (ctx, state) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
-    this.addHit('modal_backdrop', 0, 0, W, H);
-    var _mvp = getViewport(); ctx.fillStyle = 'rgba(15, 23, 42, 0.85)'; ctx.fillRect(_mvp.viewLeft, _mvp.viewTop, _mvp.viewW, _mvp.viewH);
+    this._addModalBackdrop(ctx, 0.85);
     Art.drawStrokedText(ctx, '专属守夜战报', 375, 110, 'bold 38px sans-serif', '#FACC15', TEXT_STROKE, 6);
 
     if (state.shareCardCanvas && typeof ctx.drawImage === 'function' && !state.shareCardCanvas.mock) {
@@ -3487,7 +3570,7 @@
 
   Renderer.prototype._renderOfflineModal = function (ctx, state) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
-    this.addHit('modal_backdrop', 0, 0, W, H);
+    this._addModalBackdrop(ctx, null);
     var coins = state.offlineCoins || 0;
     var _mvp = getViewport(); ctx.fillStyle = 'rgba(20, 10, 5, 0.72)'; ctx.fillRect(_mvp.viewLeft, _mvp.viewTop, _mvp.viewW, _mvp.viewH);
     this._drawScrollPanel(ctx, 95, 330, 560, 560, '#FFFBEB');
@@ -3503,8 +3586,7 @@
 
   Renderer.prototype._renderShortcutModal = function (ctx) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
-    this.addHit('modal_backdrop', 0, 0, W, H);
-    var _mvp = getViewport(); ctx.fillStyle = 'rgba(16, 8, 4, 0.80)'; ctx.fillRect(_mvp.viewLeft, _mvp.viewTop, _mvp.viewW, _mvp.viewH);
+    this._addModalBackdrop(ctx, 0.80);
     this._drawScrollPanel(ctx, 72, 340, 606, 520, '#FFFBEB');
     this._drawScrollHeader(ctx, '⭐ 添加到我的小程序', 378, 'bold 26px sans-serif');
     Art.drawWrappedText(ctx, '下次秒开不迷路，随时回来守夜宵！\n首次收藏立领 100 启动金币！', 375, 488, 410, 32, 'bold 22px sans-serif', '#78350F');
@@ -3515,10 +3597,54 @@
     this.addHit('btn_shortcut_close', 255, 774, 240, 56);
   };
 
+  Renderer.prototype._renderHomeMoreModal = function (ctx, state) {
+    this._addModalBackdrop(ctx, 0.56);
+    var boxLeft = NS.Ad ? Math.max(0, NS.Ad.getLimit('AD_07') - NS.Ad.getUsedCount('AD_07')) : 0;
+    var potCoins = (NS.Storage && NS.Storage.getOfflineCoins) ? NS.Storage.getOfflineCoins() : 0;
+    var potReady = potCoins >= 10;
+    this._drawScrollPanel(ctx, 48, 286, 654, 520, '#FFFBEB');
+    var hdrImg = NS.Assets ? NS.Assets.getImage('ui', 'ui_guide_header') : null;
+    if (hdrImg) ctx.drawImage(hdrImg, 156, 322, 322, 52);
+    else Art.fillRoundRect(ctx, 156, 322, 322, 52, 16, '#B91C1C', '#FACC15', 3);
+    Art.drawStrokedText(ctx, '🎁 更多福利与排行', 317, 348, 'bold 21px sans-serif', '#FFFBEB', '#2A1205', 3.8);
+    Art.drawGuochaoButton(ctx, 486, 322, 104, 52, { theme: 'crimson', label: '关闭', font: 'bold 20px sans-serif', pressed: this.isPressed('btn_home_more_close') });
+    this.addHit('btn_home_more_close', 476, 312, 124, 72);
+
+    var bx = SCROLL_INNER.x + 12, bw = SCROLL_INNER.w - 24;
+    Art.drawGuochaoButton(ctx, bx, 404, bw, 84, {
+      theme: boxLeft > 0 ? 'gold' : 'wood_pill',
+      label: boxLeft > 0 ? ('🎁 免费补给箱（剩 ' + boxLeft + ' 次）') : '🎁 今日补给箱已领完',
+      font: 'bold 22px sans-serif',
+      textColor: boxLeft > 0 ? '#FFFBEB' : '#4A2C1D',
+      lightStyle: boxLeft <= 0,
+      pressed: this.isPressed('btn_supply_box')
+    });
+    this.addHit('btn_supply_box', bx, 404, bw, 84);
+    if (boxLeft > 0) Art.drawRedDot(ctx, bx + bw - 14, 416, this.time);
+
+    Art.drawGuochaoButton(ctx, bx, 510, bw, 84, {
+      theme: potReady ? 'jade' : 'wood_pill',
+      label: potReady ? ('🍲 夜宵聚宝盆（可领 +' + potCoins + '金）') : '🍲 夜宵聚宝盆（慢炖中）',
+      font: 'bold 22px sans-serif',
+      textColor: potReady ? '#FFFBEB' : '#4A2C1D',
+      lightStyle: !potReady,
+      pressed: this.isPressed('btn_home_offline_pot')
+    });
+    this.addHit('btn_home_offline_pot', bx, 510, bw, 84);
+    if (potReady) Art.drawRedDot(ctx, bx + bw - 14, 522, this.time);
+
+    Art.drawGuochaoButton(ctx, bx, 616, bw, 84, {
+      theme: 'azure',
+      label: '🏆 深夜厨神排行榜',
+      font: 'bold 22px sans-serif',
+      pressed: this.isPressed('btn_rank')
+    });
+    this.addHit('btn_rank', bx, 616, bw, 84);
+  };
+
   Renderer.prototype._renderPauseModal = function (ctx) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
-    this.addHit('modal_backdrop', 0, 0, W, H);
-    var _mvp = getViewport(); ctx.fillStyle = 'rgba(16, 8, 4, 0.82)'; ctx.fillRect(_mvp.viewLeft, _mvp.viewTop, _mvp.viewW, _mvp.viewH);
+    this._addModalBackdrop(ctx, 0.82);
     this._lastPauseScrollRect = { x: 48, y: 276, w: 654, h: 584 };
     this._drawScrollPanel(ctx, 48, 276, 654, 584, '#FFFBEB');
     this._drawScrollHeader(ctx, '游戏暂停', 332, 'bold 30px sans-serif', { vectorIcon: 'pause' });
@@ -3544,18 +3670,19 @@
 
   Renderer.prototype._renderNameModal = function (ctx, state) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
-    this.addHit('modal_backdrop', 0, 0, W, H);
+    this._addModalBackdrop(ctx, null);
     var nm = state.nameModal || {};
     var draft = nm.draft || (state.save && state.save.playerName) || '';
     var _mvp = getViewport(); ctx.fillStyle = 'rgba(16, 8, 4, 0.86)'; ctx.fillRect(_mvp.viewLeft, _mvp.viewTop, _mvp.viewW, _mvp.viewH);
     this._drawScrollPanel(ctx, 48, 176, 654, 860, '#FFFBEB');
-    this._drawScrollHeader(ctx, '🏆 厨神留名仪式', 214, 'bold 28px sans-serif');
-    Art.drawWrappedText(ctx, nm.fromFirstWin ? '首战告捷！请留下您的守护大名，刻上深夜厨房荣誉牌匾！' : '修改你的厨神大名，每次通关都将获得专属花式表扬！', 375, 308, 410, 28, 'bold 20px sans-serif', '#78350F');
+    this._drawScrollHeader(ctx, '🏆 厨神留名仪式', 210, 'bold 28px sans-serif');
+    Art.fillRoundRect(ctx, SCROLL_INNER.x + 12, 292, SCROLL_INNER.w - 24, 64, 14, '#FFFBEB', '#D97706', 2.5);
+    Art.drawWrappedText(ctx, nm.fromFirstWin ? '首战告捷！留下守护大名刻上荣誉牌匾！' : '修改厨神大名，通关享专属花式表扬！', 375, 324, SCROLL_INNER.w - 48, 26, 'bold 19px sans-serif', '#78350F');
 
     var pImg = NS.Assets ? NS.Assets.getImage('ui', 'ui_name_plaque') : null;
-    if (pImg) ctx.drawImage(pImg, SCROLL_INNER.x + 14, 366, SCROLL_INNER.w - 28, 68);
-    else Art.fillRoundRect(ctx, SCROLL_INNER.x + 14, 366, SCROLL_INNER.w - 28, 68, 16, '#4A2812', '#FACC15', 3);
-    Art.drawStrokedText(ctx, draft ? ('👑 ' + draft) : '点击下方输入大名或摇骰子', 375, 400, 'bold 22px sans-serif', '#FEF08A', '#2A1205', 3.5);
+    if (pImg) ctx.drawImage(pImg, SCROLL_INNER.x + 14, 374, SCROLL_INNER.w - 28, 68);
+    else Art.fillRoundRect(ctx, SCROLL_INNER.x + 14, 374, SCROLL_INNER.w - 28, 68, 16, '#4A2812', '#FACC15', 3);
+    Art.drawStrokedText(ctx, draft ? ('👑 ' + draft) : '点击下方输入大名或摇骰子', 375, 408, 'bold 22px sans-serif', '#FEF08A', '#2A1205', 3.5);
 
     Art.drawGuochaoButton(ctx, SCROLL_INNER.x + 14, 456, SCROLL_INNER.w - 28, 74, {
       theme: 'wood_pill', label: draft ? ('✏️ 改名：' + draft) : '✏️ 输入厨神大名（1~8字）', font: 'bold 21px sans-serif', textColor: '#4A2C1D', lightStyle: true
@@ -3580,7 +3707,7 @@
 
   Renderer.prototype._renderSettingsModal = function (ctx, state) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
-    this.addHit('modal_backdrop', 0, 0, W, H);
+    this._addModalBackdrop(ctx, null);
     var st = state.save.settings;
     var _mvp = getViewport(); ctx.fillStyle = 'rgba(16, 8, 4, 0.86)'; ctx.fillRect(_mvp.viewLeft, _mvp.viewTop, _mvp.viewW, _mvp.viewH);
     this._drawScrollPanel(ctx, 48, 128, 654, 1036, '#FFFBEB');
@@ -3615,7 +3742,7 @@
 
   Renderer.prototype._renderLegalModal = function (ctx, legalType) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
-    this.addHit('modal_backdrop', 0, 0, W, H);
+    this._addModalBackdrop(ctx, null);
     var isPrivacy = legalType === 'privacy';
     var _mvp = getViewport(); ctx.fillStyle = 'rgba(16, 8, 4, 0.88)'; ctx.fillRect(_mvp.viewLeft, _mvp.viewTop, _mvp.viewW, _mvp.viewH);
     this._drawScrollPanel(ctx, 48, 170, 654, 940, '#FFFBEB');
@@ -3644,8 +3771,7 @@
 
   Renderer.prototype._renderMockAdModal = function (ctx, mockAd) {
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
-    this.addHit('modal_backdrop', 0, 0, W, H);
-    var _mvp = getViewport(); ctx.fillStyle = 'rgba(15, 23, 42, 0.9)'; ctx.fillRect(_mvp.viewLeft, _mvp.viewTop, _mvp.viewW, _mvp.viewH);
+    this._addModalBackdrop(ctx, 0.90);
     Art.fillRoundRect(ctx, 75, 340, 600, 560, 28, '#1E293B', '#FACC15', 5);
     Art.drawStrokedText(ctx, '📺 激励视频试玩模拟', 375, 444, 'bold 34px sans-serif', '#FACC15', TEXT_STROKE, 5);
     Art.drawStrokedText(ctx, mockAd.title, 375, 506, 'bold 30px sans-serif', '#FFFFFF', null, 0);
@@ -3670,16 +3796,15 @@
     var save = state.save;
     var quality = (save && save.settings && save.settings.quality) || 'high';
 
-    this.addHit('modal_backdrop', 0, 0, W, H);
-    var _mvp = getViewport(); ctx.fillStyle = 'rgba(12, 6, 2, 0.88)'; ctx.fillRect(_mvp.viewLeft, _mvp.viewTop, _mvp.viewW, _mvp.viewH);
+    this._addModalBackdrop(ctx, 0.88);
     this._drawScrollPanel(ctx, 48, 86, 654, 1148, '#FFFBEB');
 
     var wHeaderImg = NS.Assets ? NS.Assets.getImage('ui', 'ui_guide_header') : null;
-    if (wHeaderImg) ctx.drawImage(wHeaderImg, 158, 122, 350, 52);
-    else Art.fillRoundRect(ctx, 158, 122, 350, 52, 16, '#B91C1C', '#FACC15', 3);
-    Art.drawStrokedText(ctx, '3D赏析 · ' + (info.name || wSt.id), 333, 148, 'bold 21px sans-serif', '#FFFBEB', '#2A1205', 3.8);
-    Art.drawGuochaoButton(ctx, 514, 124, 80, 48, { theme: 'crimson', label: '关闭', font: 'bold 17px sans-serif' });
-    this.addHit('btn_wardrobe_close', 514, 124, 80, 48);
+    if (wHeaderImg) ctx.drawImage(wHeaderImg, 156, 120, 322, 52);
+    else Art.fillRoundRect(ctx, 156, 120, 322, 52, 16, '#B91C1C', '#FACC15', 3);
+    Art.drawStrokedText(ctx, '3D赏析 · ' + (info.name || wSt.id), 317, 146, 'bold 20px sans-serif', '#FFFBEB', '#2A1205', 3.8);
+    Art.drawGuochaoButton(ctx, 486, 120, 104, 52, { theme: 'crimson', label: '关闭', font: 'bold 20px sans-serif' });
+    this.addHit('btn_wardrobe_close', 476, 110, 124, 72);
 
     // Interactive 2.5D/3D Turntable Showcase strictly inside SCROLL_INNER
     if (Art.drawModelViewerStage) {
@@ -3773,16 +3898,15 @@
     var tab = state.guideTab || 'synergy';
     var save = state.save || { unlockedFoods: [] };
 
-    this.addHit('modal_backdrop', 0, 0, W, H);
-    var _mvp = getViewport(); ctx.fillStyle = 'rgba(12, 6, 2, 0.86)'; ctx.fillRect(_mvp.viewLeft, _mvp.viewTop, _mvp.viewW, _mvp.viewH);
+    this._addModalBackdrop(ctx, 0.86);
     this._drawScrollPanel(ctx, 48, 86, 654, 1162, '#FFFBEB');
 
     var hdrImg = NS.Assets ? NS.Assets.getImage('ui', 'ui_guide_header') : null;
-    if (hdrImg) ctx.drawImage(hdrImg, 158, 120, 350, 52);
-    else Art.fillRoundRect(ctx, 158, 120, 350, 52, 16, '#B91C1C', '#FACC15', 3);
-    Art.drawStrokedText(ctx, '📖 深夜厨房攻略宝典', 333, 146, 'bold 22px sans-serif', '#FFFBEB', '#2A1205', 3.8);
-    Art.drawGuochaoButton(ctx, 514, 122, 80, 48, { theme: 'crimson', label: '关闭', font: 'bold 17px sans-serif' });
-    this.addHit('btn_guide_close', 514, 122, 80, 48);
+    if (hdrImg) ctx.drawImage(hdrImg, 156, 120, 322, 52);
+    else Art.fillRoundRect(ctx, 156, 120, 322, 52, 16, '#B91C1C', '#FACC15', 3);
+    Art.drawStrokedText(ctx, '📖 深夜厨房攻略宝典', 317, 146, 'bold 21px sans-serif', '#FFFBEB', '#2A1205', 3.8);
+    Art.drawGuochaoButton(ctx, 486, 120, 104, 52, { theme: 'crimson', label: '关闭', font: 'bold 20px sans-serif' });
+    this.addHit('btn_guide_close', 476, 110, 124, 72);
 
     var gTabs = [
       { k: 'synergy', l: '套餐配方' },

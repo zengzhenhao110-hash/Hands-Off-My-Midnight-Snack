@@ -130,9 +130,10 @@ function createMockCtx() {
   assert(renderOk, 'Lv1-Lv5 evolutions, all 12 classes, Ch1-5 paths/tunnel, and range preview render with 0 errors');
 
   var eng1 = new EngineMod.BattleEngine(1);
+  eng1.waveIndex = 2;
   renderer.render(ctx, { screen: 'BATTLE', time: 1.0, save: save, engine: eng1, speed: 1 });
   var durianHit = renderer.hitRegions.filter(function (r) { return r.id === 'btn_trial_durian'; })[0];
-  assert(Boolean(durianHit && durianHit.x >= 490 && (durianHit.x + durianHit.w) >= 710 && durianHit.y >= 940), 'btn_trial_durian sits cleanly on the right side of the tactical bar above dock without overlapping snack platter');
+  assert(Boolean(durianHit && durianHit.x >= 650 && durianHit.w === 58 && durianHit.h === 58 && durianHit.y >= 900), 'btn_trial_durian sits cleanly as a right-edge circular badge at wave>=2 without overlapping snack platter');
 })();
 
 console.log('\nSummary: ' + passed + ' passed, ' + failed + ' failed.');

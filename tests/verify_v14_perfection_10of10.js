@@ -129,9 +129,11 @@ function createMockCtx(trace) {
   app.startLevel(1, 'campaign');
   app.engine.phase = 'WIN';
   app.engine.emit('win', app.engine.getSummary());
-  assert(app.pendingNameCeremony === true && app.nameModal.open === false, 'First Lv1 win queues name ceremony until resultSeq ready');
+  assert(app.pendingNameCeremony === true && app.nameModal.open === false, 'First Lv1 win queues name ceremony until leaving result modal');
   app._update(2.6);
-  assert(app.nameModal.open === true && app.nameModal.fromFirstWin === true, 'Result ready opens Chef Name Ceremony after first Lv1 win');
+  assert(app.nameModal.open === false && app.pendingNameCeremony === true, 'Result ready keeps Chef Name Ceremony deferred so it never overlaps victory modal');
+  app._handleButton('btn_res_home');
+  assert(app.nameModal.open === true && app.nameModal.fromFirstWin === true && app.screen === 'HOME', 'Leaving victory modal opens standalone Chef Name Ceremony after first Lv1 win');
 
   app._handleButton('btn_name_dice');
   app._handleButton('btn_name_confirm');

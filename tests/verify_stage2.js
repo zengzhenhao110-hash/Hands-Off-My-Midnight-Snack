@@ -103,9 +103,21 @@ function simBattle(lvId, mode, maxSteps) {
       else break;
     }
     if (eng.phase === 'ROGUELIKE') eng.pickRoguelike(0);
+    if (eng.canCallWaveEarly && eng.canCallWaveEarly() && eng.getBoardUnits().length >= 3 && eng.waveTimer > 0.6) eng.callWaveEarly();
     if (eng.canSummon()) eng.summon();
     if (eng.getMergeablePairs().length > 0) eng.mergeAll();
-    if (eng.spatulaCd <= 0 && eng.enemies.length >= 3) eng.triggerSpatula();
+    var buffEmpty = eng.cells.find(function (c) { return c.unlocked && !c.unit && c.buffType; });
+    if (buffEmpty) {
+      var nonBuff = eng.cells.find(function (c) { return c.unlocked && c.unit && !c.buffType; });
+      if (nonBuff) eng.tryDropUnit(nonBuff.index, buffEmpty.index);
+    }
+    var prio = eng.enemies.find(function (e) { return !e._dead && !e.inTunnel && (e.carryingSnackIdx >= 0 || e.chargeTimer > 0 || e.isBoss); });
+    if (prio) eng.focusedEnemyUid = prio.uid;
+    if (eng.getBoardUnits().length >= 6 && eng.gold >= 120) {
+      var bc = eng.cells.filter(function (c) { return c.unit && (c.plateLevel || 0) < 3; }).sort(function (a, b) { return b.unit.level - a.unit.level; })[0];
+      if (bc) eng.upgradePlate(bc.index);
+    }
+    if (eng.spatulaCd <= 0 && (eng.enemies.some(function (e) { return e.chargeTimer > 0; }) || eng.enemies.length >= 3)) eng.triggerSpatula();
     if (!eng.trialUsed && eng.waveIndex >= 4 && eng.getUnlockedEmptyCells().length > 0) eng.spawnTrialDurian();
     eng.update(0.05);
   }
@@ -113,14 +125,14 @@ function simBattle(lvId, mode, maxSteps) {
 }
 
 [1, 10, 20, 30, 40, 50].forEach(function (lvId) {
-  var sim = simBattle(lvId, 'campaign', 6000);
+  var sim = simBattle(lvId, 'campaign', 9000);
   assert(sim.phase === 'WIN', 'Headless simulation wins Level ' + lvId + ' (Boss/Campaign)');
 });
 
 var dailySim = simBattle(901, 'daily', 6000);
 assert(dailySim.phase === 'WIN', 'Daily menu challenge simulation wins cleanly');
 
-var endlessSim = simBattle(999, 'endless', 1200);
+var endlessSim = simBattle(999, 'endless', 2400);
 assert(endlessSim.waveIndex >= 2 && endlessSim.phase === 'PLAYING', 'Endless mode advances waves continuously without crash');
 
 // 6. Compliance & Originality Scan

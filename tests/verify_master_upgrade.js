@@ -61,9 +61,17 @@ function createSeededRng(seed) {
   var steps = 0;
   while (eng.phase !== 'WIN' && eng.phase !== 'FAIL' && steps < 4000) {
     steps++;
+    if (eng.phase === 'ROGUELIKE') eng.pickRoguelike(0);
     if (eng.canSummon()) eng.summon();
     if (eng.getMergeablePairs().length > 0) eng.mergeAll();
-    if (eng.spatulaCd <= 0 && eng.enemies.length >= 4) eng.triggerSpatula();
+    var be = eng.cells.find(function (c) { return c.unlocked && !c.unit && c.buffType; });
+    if (be) {
+      var nb = eng.cells.find(function (c) { return c.unlocked && c.unit && !c.buffType; });
+      if (nb) eng.tryDropUnit(nb.index, be.index);
+    }
+    var th = eng.enemies.find(function (e) { return !e._dead && e.carryingSnackIdx >= 0; });
+    if (th) eng.focusedEnemyUid = th.uid;
+    if (eng.spatulaCd <= 0 && eng.enemies.length >= 3) eng.triggerSpatula();
     eng.update(0.05);
   }
   var sum = eng.getSummary();

@@ -80,6 +80,46 @@
     }
   }
 
+  var _enemyOutlineCache = {};
+  var _enemyOutlineCount = 0;
+
+  function getEnemyOutlineSprite(img, cacheKey, strokeColor) {
+    if (!img) return null;
+    var col = strokeColor || '#2A0F08';
+    var fullKey = (cacheKey || 'eo') + ':' + col;
+    if (_enemyOutlineCache[fullKey]) return _enemyOutlineCache[fullKey];
+    var sz = 104;
+    var off = createStageOffscreen(sz, sz);
+    var sil = createStageOffscreen(sz, sz);
+    if (!off || !off.ctx || !sil || !sil.ctx) return null;
+    try {
+      var sctx = sil.ctx;
+      sctx.clearRect(0, 0, sz, sz);
+      drawImageContain(sctx, img, sz * 0.5, sz * 0.5, 88, 88);
+      sctx.save();
+      sctx.globalCompositeOperation = 'source-in';
+      sctx.fillStyle = col;
+      sctx.fillRect(0, 0, sz, sz);
+      sctx.restore();
+      var octx = off.ctx;
+      octx.clearRect(0, 0, sz, sz);
+      var r = 3.5;
+      var dirs = [[r,0],[-r,0],[0,r],[0,-r],[r*0.7,r*0.7],[-r*0.7,r*0.7],[r*0.7,-r*0.7],[-r*0.7,-r*0.7]];
+      for (var i = 0; i < dirs.length; i++) {
+        octx.drawImage(sil.canvas, dirs[i][0], dirs[i][1]);
+      }
+      if (_enemyOutlineCount >= 64) {
+        _enemyOutlineCache = {};
+        _enemyOutlineCount = 0;
+      }
+      _enemyOutlineCache[fullKey] = off.canvas;
+      _enemyOutlineCount++;
+      return off.canvas;
+    } catch (e) {
+      return null;
+    }
+  }
+
   function isCleanVfxMode() {
     if (!NS.Storage || !NS.Storage.get) return true;
     var st = NS.Storage.get().settings;
@@ -1098,6 +1138,18 @@
       ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
       ctx.beginPath(); ctx.ellipse(-10, -8, 16, 7, -0.22, 0, Math.PI * 2); ctx.fill();
 
+      // v1.12 Plate upgrade golden trim & stars
+      var pUpLv = cell.plateLevel || 0;
+      if (pUpLv > 0) {
+        ctx.save();
+        ctx.strokeStyle = pUpLv >= 3 ? '#FEF08A' : '#FACC15';
+        ctx.lineWidth = 2.6 + pUpLv * 0.6;
+        ctx.beginPath(); ctx.ellipse(0, 0, rx + 2, ry + 1, 0, 0, Math.PI * 2); ctx.stroke();
+        var starTxt = pUpLv === 1 ? '★' : (pUpLv === 2 ? '★★' : '★★★');
+        drawStrokedText(ctx, starTxt, 0, ry - 4, 'bold 16px sans-serif', '#FEF08A', '#2A1205', 3.0);
+        ctx.restore();
+      }
+
       // 7. Subtle element watermark inside buff plates (keeps 9px hero bar clean)
       if (cell.buffType) {
         var wmSym = cell.buffType === 'aspd' ? '⚡' : (cell.buffType === 'crit' ? '✦' : (cell.buffType === 'range' ? '◎' : '🔥'));
@@ -1233,13 +1285,13 @@
         ctx.fillRect(vp.viewLeft - 16, vp.viewTop - 16, vp.viewW + 32, vp.viewH + 32);
       }
       // Subtle focus mask: quiet vignette around edges so foreground units & enemies pop
-      ctx.fillStyle = 'rgba(20, 10, 4, 0.14)';
+      ctx.fillStyle = 'rgba(20, 10, 4, 0.20)';
       ctx.fillRect(vp.viewLeft - 16, vp.viewTop - 16, vp.viewW + 32, vp.viewH + 32);
       if (typeof ctx.createRadialGradient === 'function') {
         var focusG = getCachedRadialGradient(ctx, 'battle_focus_' + Math.round(vp.viewH), W * 0.5, H * 0.48, 120, W * 0.5, H * 0.48, Math.max(W, vp.viewH) * 0.72, [
           [0, 'rgba(255, 251, 235, 0.08)'],
           [0.62, 'rgba(24, 12, 6, 0.02)'],
-          [1, 'rgba(18, 9, 4, 0.36)']
+          [1, 'rgba(18, 9, 4, 0.42)']
         ]);
         ctx.fillStyle = focusG;
         ctx.fillRect(vp.viewLeft - 16, vp.viewTop - 16, vp.viewW + 32, vp.viewH + 32);
@@ -2370,6 +2422,9 @@
       var eDrawImg = (eTheme && eTheme.color)
         ? getTintedSkinSprite(extImg, 'enemy:' + e.id, eTheme.color, 0.18)
         : extImg;
+      var eoCol = (e.isBoss || e.isElite) ? '#991B1B' : '#2A0F08';
+      var eoImg = getEnemyOutlineSprite(eDrawImg, 'eo:' + e.id + ':' + (skinId || 'default'), eoCol);
+      if (eoImg) drawImageContain(ctx, eoImg, 0, -r * 0.1, r * 2.83, r * 2.83);
       drawImageContain(ctx, eDrawImg, 0, -r * 0.1, r * 2.4, r * 2.4);
       if (flash) {
         var silImg = getWhiteSilhouetteSprite(eDrawImg, 'enemy_sil:' + e.id + ':' + (skinId || 'default'));
@@ -2496,9 +2551,61 @@
       }
       if (shRatio > 0.01) {
         ctx.fillStyle = '#7DD3FC';
-        ctx.fillRect(barX + 1, barY + 1, Math.max(2, (barW - 2) * shRatio), 3);
+        ctx.fillRect(barX + 1, barY + 1, Math.max(2, (barW - 2) * shRatio), 4);
       }
     }
+
+    if (e.isFocused) {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+      var fRad = Math.max(30, r * 1.15);
+      ctx.rotate((time || 0) * 2.8);
+      ctx.strokeStyle = '#EF4444';
+      ctx.lineWidth = 3.5;
+      ctx.setLineDash([12, 8]);
+      ctx.beginPath(); ctx.arc(0, 0, fRad, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(-fRad - 6, 0); ctx.lineTo(-fRad + 8, 0);
+      ctx.moveTo(fRad - 8, 0); ctx.lineTo(fRad + 6, 0);
+      ctx.moveTo(0, -fRad - 6); ctx.lineTo(0, -fRad + 8);
+      ctx.moveTo(0, fRad - 8); ctx.lineTo(0, fRad + 6);
+      ctx.stroke();
+      ctx.restore();
+      fillRoundRect(ctx, e.x - 38, e.y - r - 48, 76, 22, 9, '#991B1B', '#FEF08A', 2);
+      drawStrokedText(ctx, '🎯 集火', e.x, e.y - r - 37, 'bold 16px sans-serif', '#FEF08A', '#2A0F08', 2.2);
+    }
+
+    if (e.chargeTimer > 0) {
+      var cMax = Math.max(0.1, e.chargeMax || 2.2);
+      var cRatio = Math.max(0, Math.min(1, 1 - e.chargeTimer / cMax));
+      var cw = Math.max(96, r * 2.2);
+      var cxBar = e.x - cw * 0.5;
+      var cyBar = e.y - r - (e.isBoss ? 36 : 42);
+      ctx.save();
+      fillRoundRect(ctx, cxBar, cyBar, cw, 12, 5, '#1C0A06', '#FEF08A', 2);
+      if (cRatio > 0.01) fillRoundRect(ctx, cxBar + 2, cyBar + 2, Math.max(4, (cw - 4) * cRatio), 8, 4, '#EF4444', null, 0);
+      fillRoundRect(ctx, e.x - 86, cyBar - 26, 172, 22, 8, 'rgba(153, 27, 27, 0.94)', '#FEF08A', 2);
+      drawStrokedText(ctx, '⚠️ 蓄力 · 拍锅铲!', e.x, cyBar - 15, 'bold 16px sans-serif', '#FEF08A', '#2A0F08', 2.2);
+      ctx.restore();
+    }
+  }
+
+  function drawHazardTelegraph(ctx, rect, tele, time) {
+    if (!rect || !tele) return;
+    var cx = rect.x + rect.w * 0.5;
+    var cy = rect.y + rect.h * 0.5;
+    var p = Math.max(0, Math.min(1, 1 - tele.timer / Math.max(0.1, tele.maxTimer || 1.5)));
+    var pulse = 0.55 + 0.45 * Math.sin((time || 0) * 14);
+    ctx.save();
+    ctx.strokeStyle = tele.kind === 'web' ? 'rgba(192, 132, 252, ' + pulse.toFixed(2) + ')' : 'rgba(244, 63, 94, ' + pulse.toFixed(2) + ')';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath(); ctx.ellipse(cx, cy + 8, 46, 28, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = tele.kind === 'web' ? 'rgba(168, 85, 247, 0.22)' : 'rgba(239, 68, 68, 0.24)';
+    ctx.beginPath(); ctx.ellipse(cx, cy + 8, 44 * p, 26 * p, 0, 0, Math.PI * 2); ctx.fill();
+    fillRoundRect(ctx, cx - 44, cy - 58, 88, 22, 9, '#991B1B', '#FEF08A', 2);
+    drawStrokedText(ctx, '⚠️ 快拖走!', cx, cy - 47, 'bold 16px sans-serif', '#FEF08A', '#2A0F08', 2.2);
+    ctx.restore();
   }
 
   function drawFleeingEnemy(ctx, fl, time) {
@@ -4545,6 +4652,8 @@
     drawLogoTitle: drawLogoTitle,
     drawWoodShelfBackdrop: drawWoodShelfBackdrop,
     getWhiteSilhouetteSprite: getWhiteSilhouetteSprite,
+    getEnemyOutlineSprite: getEnemyOutlineSprite,
+    drawHazardTelegraph: drawHazardTelegraph,
     isCleanVfxMode: isCleanVfxMode,
     computeUnitTransform: computeUnitTransform
   };

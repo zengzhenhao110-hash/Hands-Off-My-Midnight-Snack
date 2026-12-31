@@ -76,11 +76,10 @@ function createMockCtx(trace) {
   });
 
   var catHit = hits.find(function (h) { return h.id === 'btn_home_cat'; });
-  var supplyHit = hits.find(function (h) { return h.id === 'btn_supply_box'; });
+  var moreHit = hits.find(function (h) { return h.id === 'btn_home_more_welfare'; });
   var levelHit = hits.find(function (h) { return h.id === 'btn_level_select'; });
   var guideHit = hits.find(function (h) { return h.id === 'btn_home_guide'; });
   var endlessHit = hits.find(function (h) { return h.id === 'btn_start_endless'; });
-  var rankHit = hits.find(function (h) { return h.id === 'btn_rank'; });
   var lastHit = hits[hits.length - 1];
 
   assert(!catHit, 'Home removes btn_home_cat / greedy_cat from lower-left');
@@ -88,15 +87,14 @@ function createMockCtx(trace) {
   var gachaHit = hits.find(function (h) { return h.id === 'btn_gacha'; });
   var startHit = hits.find(function (h) { return h.id === 'btn_start_current'; });
   assert(
-    supplyHit && supplyHit.x === 22 && supplyHit.w === 94 && supplyHit.h === 94 &&
     guideHit && guideHit.x === 22 && guideHit.w === 94 && guideHit.h === 94 &&
     themeHit && themeHit.x === 22 && themeHit.w === 96 && themeHit.h === 38 &&
     gachaHit && gachaHit.x === 634 && gachaHit.w === 94 && gachaHit.h === 94 &&
-    rankHit && rankHit.x === 634 && rankHit.w === 94 && rankHit.h === 94 &&
+    moreHit && moreHit.x === 634 && moreHit.w === 94 && moreHit.h === 94 &&
     levelHit && levelHit.x === 22 && levelHit.w === 156 && levelHit.h === 118 &&
     startHit && startHit.x === 192 && startHit.w === 366 && startHit.h === 128 &&
     endlessHit && endlessHit.x === 572 && endlessHit.w === 156 && endlessHit.h === 118,
-    'Home has uniform Left-2 (supply/guide) + Right-2 (gacha/rank) + Theme pill + Bottom Trio layout'
+    'Home has decluttered Left (guide + theme pill) + Right (gacha + more welfare drawer) + Bottom Trio layout'
   );
   assert(overlaps.length === 0 && capHits.length === 0, 'Home has 0 AABB overlaps & 0 capsule overlap (' + overlaps.join(',') + ')');
   assert(lastHit && lastHit.id === 'btn_chef_open_guide', 'Speech bubble & guide CTA drawn last at highest Z-index');
