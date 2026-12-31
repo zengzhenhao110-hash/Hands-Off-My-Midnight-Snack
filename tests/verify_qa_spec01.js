@@ -132,7 +132,7 @@ function createMockCtx() {
   var eng1 = new EngineMod.BattleEngine(1);
   renderer.render(ctx, { screen: 'BATTLE', time: 1.0, save: save, engine: eng1, speed: 1 });
   var durianHit = renderer.hitRegions.filter(function (r) { return r.id === 'btn_trial_durian'; })[0];
-  assert(Boolean(durianHit && durianHit.x >= 640 && durianHit.y >= 940), 'btn_trial_durian sits cleanly on the right edge above dock without overlapping snack platter');
+  assert(Boolean(durianHit && durianHit.x >= 490 && (durianHit.x + durianHit.w) >= 710 && durianHit.y >= 940), 'btn_trial_durian sits cleanly on the right side of the tactical bar above dock without overlapping snack platter');
 })();
 
 console.log('\nSummary: ' + passed + ' passed, ' + failed + ' failed.');

@@ -333,9 +333,100 @@
     return { pressed: pressed, pressEase: pressEase, scale: scale, flashAlpha: flashAlpha };
   }
 
+  var ICON_MEDALLION_THEMES = {
+    wood: { bgTop: '#5C3218', bgBot: '#2E160A', borderColor: '#F59E0B', innerBorderColor: 'rgba(254, 240, 138, 0.48)', bevel: '#1C0D05' },
+    jade: { bgTop: '#22C55E', bgBot: '#15803D', borderColor: '#FACC15', innerBorderColor: 'rgba(220, 252, 231, 0.50)', bevel: '#0F4D26' },
+    crimson: { bgTop: '#EF4444', bgBot: '#991B1B', borderColor: '#FCA5A5', innerBorderColor: 'rgba(254, 226, 226, 0.45)', bevel: '#5C0E0E' },
+    gold: { bgTop: '#F59E0B', bgBot: '#B45309', borderColor: '#FEF08A', innerBorderColor: 'rgba(255, 251, 235, 0.55)', bevel: '#6B2F04' },
+    dark_locked: { bgTop: '#3E2314', bgBot: '#231108', borderColor: '#D97706', innerBorderColor: 'rgba(254, 240, 138, 0.35)', bevel: '#140904' }
+  };
+
+  function drawIconMedallion(ctx, x, y, w, h, opts) {
+    opts = opts || {};
+    var themeCfg = ICON_MEDALLION_THEMES[opts.theme || 'wood'] || ICON_MEDALLION_THEMES.wood;
+    var phys = resolveBtnPhysics(opts);
+    var pressed = phys.pressed;
+    var disabled = Boolean(opts.disabled);
+    var cx = x + w * 0.5;
+    var cy = y + h * 0.5 + (pressed ? (3 * phys.pressEase) : 0);
+    var textVal = (opts.icon !== undefined && opts.icon !== '') ? opts.icon : (opts.label || '');
+    var labelColor = opts.labelColor || '#FEF08A';
+    var font = opts.font || 'bold 22px sans-serif';
+    var strokeColor = opts.strokeColor || '#2A1205';
+
+    ctx.save();
+    if (disabled) ctx.globalAlpha = 0.72;
+    ctx.translate(cx, cy);
+    ctx.scale(phys.scale, phys.scale);
+
+    if (opts.circle) {
+      var r = Math.min(w, h) * 0.5 - 1;
+      // Drop shadow
+      ctx.fillStyle = themeCfg.bevel;
+      ctx.beginPath(); ctx.arc(0, 2.5, r, 0, Math.PI * 2); ctx.fill();
+      // Gradient medallion body
+      var cg = ctx.createLinearGradient(0, -r, 0, r);
+      cg.addColorStop(0, themeCfg.bgTop);
+      cg.addColorStop(1, themeCfg.bgBot);
+      ctx.fillStyle = cg;
+      ctx.strokeStyle = themeCfg.borderColor;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Inner warm rim
+      ctx.strokeStyle = themeCfg.innerBorderColor;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(0, 0, Math.max(4, r - 3.5), 0, Math.PI * 2); ctx.stroke();
+      // Top specular arc highlight
+      ctx.fillStyle = 'rgba(255, 251, 235, 0.22)';
+      ctx.beginPath(); ctx.ellipse(0, -r * 0.42, r * 0.56, r * 0.26, 0, 0, Math.PI * 2); ctx.fill();
+      if (opts.img) {
+        var cImgSz = opts.imgSize || Math.round(r * 1.25);
+        drawImageContain(ctx, opts.img, 0, 0, cImgSz, cImgSz);
+      } else if (textVal) {
+        drawStrokedText(ctx, textVal, 0, 0.5, font, labelColor, strokeColor, 3.2);
+      }
+      if (phys.flashAlpha > 0.01) {
+        ctx.fillStyle = 'rgba(255, 255, 245, ' + phys.flashAlpha.toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+      }
+    } else {
+      var hw = w * 0.5, hh = h * 0.5;
+      var rad = opts.radius || Math.min(16, Math.round(Math.min(w, h) * 0.30));
+      // Bottom 3D bevel lip
+      fillRoundRect(ctx, -hw, -hh + 3, w, h, rad, themeCfg.bevel, null, 0);
+      // Body gradient
+      var rg = ctx.createLinearGradient(0, -hh, 0, hh);
+      rg.addColorStop(0, themeCfg.bgTop);
+      rg.addColorStop(1, themeCfg.bgBot);
+      fillRoundRect(ctx, -hw, -hh, w, h, rad, rg, themeCfg.borderColor, 2.8);
+      // Inner highlight rim
+      roundRectPath(ctx, -hw + 3, -hh + 3, w - 6, h - 6, Math.max(4, rad - 3));
+      ctx.strokeStyle = themeCfg.innerBorderColor;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      // Top glossy highlight band (top 36%)
+      fillRoundRect(ctx, -hw + 5, -hh + 4, w - 10, Math.max(6, Math.round(h * 0.34)), Math.max(4, rad - 4), 'rgba(255, 251, 235, 0.18)', null, 0);
+      if (opts.img) {
+        var rImgSz = opts.imgSize || Math.round(Math.min(w, h) * 0.64);
+        drawImageContain(ctx, opts.img, 0, 0, rImgSz, rImgSz);
+      } else if (textVal) {
+        drawStrokedText(ctx, textVal, 0, 0.5, font, labelColor, strokeColor, 3.2);
+      }
+      if (phys.flashAlpha > 0.01) {
+        fillRoundRect(ctx, -hw + 1, -hh + 1, w - 2, h - 2, rad, 'rgba(255, 255, 245, ' + phys.flashAlpha.toFixed(3) + ')', null, 0);
+      }
+    }
+    ctx.restore();
+  }
+
   function drawGuochaoButton(ctx, x, y, w, h, opts) {
     opts = opts || {};
     var theme = opts.theme || 'jade';
+    // Guard against squashing wide-banner sprites (2.5:1) into narrow square buttons (< 1.3 ratio)
+    if (theme !== 'wood_sq' && theme !== 'arrow_l' && theme !== 'arrow_r' && (w / Math.max(1, h) < 1.3)) {
+      drawIconMedallion(ctx, x, y, w, h, Object.assign({}, opts, { icon: opts.label || opts.icon }));
+      return;
+    }
     var phys = resolveBtnPhysics(opts);
     var pressed = phys.pressed;
     var disabled = Boolean(opts.disabled);
@@ -718,6 +809,14 @@
       offsetY -= Math.sin(rAng) * rPow * rCurve;
       scaleX *= (1 - 0.10 * rpNorm);
       scaleY *= (1 + 0.10 * rpNorm);
+    }
+
+    if (anim && anim.skillCastFlash > 0) {
+      var sfP = Math.min(1, anim.skillCastFlash / 0.55);
+      var sfHop = Math.sin(sfP * Math.PI);
+      offsetY -= sfHop * 7;
+      scaleX *= (1 + sfHop * 0.08);
+      scaleY *= (1 + sfHop * 0.08);
     }
 
     return { scaleX: scaleX, scaleY: scaleY, offsetX: offsetX, offsetY: offsetY, rotation: rotation, facingDir: facingDir };
@@ -1859,8 +1958,47 @@
       var badgeColor = lv >= 5 ? '#F59E0B' : (lv === 4 ? '#C026D3' : (lv === 3 ? '#7C3AED' : (lv === 2 ? '#10B981' : '#3B82F6')));
       var badgeText = lv >= 5 ? '👑Lv5' : (lv === 4 ? '✦Lv4' : (lv === 3 ? '⚡Lv3' : 'Lv' + lv));
       var badgeW = lv >= 3 ? 64 : 50;
-      fillRoundRect(ctx, x + 8 * bs, y + 18 * bs, badgeW, 26, 9, badgeColor, OUTLINE, 2.8);
-      drawStrokedText(ctx, badgeText, x + 8 * bs + badgeW * 0.5, y + 18 * bs + 13, 'bold 19px sans-serif', '#FFFFFF', TEXT_STROKE, 3);
+      var badgeY = y + 6 * bs;
+      fillRoundRect(ctx, x + 8 * bs, badgeY, badgeW, 24, 9, badgeColor, OUTLINE, 2.8);
+      drawStrokedText(ctx, badgeText, x + 8 * bs + badgeW * 0.5, badgeY + 12, 'bold 19px sans-serif', '#FFFFFF', TEXT_STROKE, 3);
+
+      // v18: Ultra-slim hero foot skill charge bar (clear of character face, Lv badge, and slot buff tag)
+      if (anim && typeof anim.skillMaxCd === 'number' && anim.skillMaxCd > 0) {
+        var chargeRatio = Math.max(0, Math.min(1,
+          typeof anim.skillChargeRatio === 'number'
+            ? anim.skillChargeRatio
+            : (1 - Math.max(0, anim.skillTimer || 0) / Math.max(0.1, anim.skillMaxCd))
+        ));
+        var castFlash = anim.skillCastFlash > 0 ? Math.min(1, anim.skillCastFlash / 0.55) : 0;
+        if (castFlash > 0) {
+          ctx.save();
+          ctx.translate(x, footY + 4);
+          ctx.scale(1, 0.42);
+          ctx.globalAlpha = castFlash * 0.65;
+          ctx.strokeStyle = '#FEF08A';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(0, 0, 26 + (1 - castFlash) * 28, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+        var barW = 58, barH = 7;
+        var barX = Math.round(x - 29);
+        var barY = Math.round(footY + 6);
+        fillRoundRect(ctx, barX, barY, barW, barH, 3.5, 'rgba(30, 14, 6, 0.82)', castFlash > 0 ? '#FEF08A' : '#F59E0B', 1.5);
+        var effRatio = castFlash > 0 ? 1 : chargeRatio;
+        var fillW = Math.round((barW - 3) * effRatio);
+        if (fillW >= 2) {
+          var readyPulse = chargeRatio >= 0.85 ? (0.5 + 0.5 * Math.sin(t * 10)) : 0;
+          var barFill = castFlash > 0
+            ? '#FFFBEB'
+            : (chargeRatio >= 0.85 ? '#FACC15' : '#38BDF8');
+          fillRoundRect(ctx, barX + 1.5, barY + 1.5, fillW, barH - 3, 2, barFill, null, 0);
+          var sheenColor = castFlash > 0
+            ? 'rgba(254, 240, 138, 0.90)'
+            : (chargeRatio >= 0.85 ? ('rgba(254, 240, 138, ' + (0.45 + 0.45 * readyPulse).toFixed(2) + ')') : '#7DD3FC');
+          ctx.fillStyle = sheenColor;
+          ctx.fillRect(barX + 2, barY + 1.5, Math.max(1, fillW - 1), 2);
+        }
+      }
     }
   }
 
@@ -3763,6 +3901,7 @@
     drawWrappedText: drawWrappedText,
     setButtonFeedbackState: setButtonFeedbackState,
     drawCandyButton: drawCandyButton,
+    drawIconMedallion: drawIconMedallion,
     drawGuochaoButton: drawGuochaoButton,
     drawRewardSlot: drawRewardSlot,
     drawNineSlice: drawNineSlice,

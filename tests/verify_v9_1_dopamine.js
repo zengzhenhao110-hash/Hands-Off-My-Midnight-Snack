@@ -84,13 +84,19 @@ function createMockCtx(trace) {
   var lastHit = hits[hits.length - 1];
 
   assert(!catHit, 'Home removes btn_home_cat / greedy_cat from lower-left');
+  var themeHit = hits.find(function (h) { return h.id === 'btn_home_theme'; });
+  var gachaHit = hits.find(function (h) { return h.id === 'btn_gacha'; });
+  var startHit = hits.find(function (h) { return h.id === 'btn_start_current'; });
   assert(
-    supplyHit && supplyHit.x === 20 && supplyHit.y === 338 &&
-    levelHit && levelHit.x === 20 && levelHit.y === 454 &&
-    guideHit && guideHit.x === 20 && guideHit.y === 570 &&
-    endlessHit && endlessHit.x === 622 && endlessHit.y === 476 &&
-    rankHit && rankHit.x === 622 && rankHit.y === 578,
-    'Home has symmetrical Left-3 (supply/level/guide) + Right-2 (endless/rank) layout'
+    supplyHit && supplyHit.x === 22 && supplyHit.w === 100 && supplyHit.h === 92 &&
+    guideHit && guideHit.x === 22 && guideHit.w === 100 && guideHit.h === 92 &&
+    themeHit && themeHit.x === 22 && themeHit.w === 100 && themeHit.h === 92 &&
+    gachaHit && gachaHit.x === 628 && gachaHit.w === 100 && gachaHit.h === 92 &&
+    rankHit && rankHit.x === 628 && rankHit.w === 100 && rankHit.h === 92 &&
+    levelHit && levelHit.x === 22 && levelHit.w === 156 && levelHit.h === 118 &&
+    startHit && startHit.x === 192 && startHit.w === 366 && startHit.h === 128 &&
+    endlessHit && endlessHit.x === 572 && endlessHit.w === 156 && endlessHit.h === 118,
+    'Home has uniform Left-3 (supply/guide/theme) + Right-2 (gacha/rank) + Bottom Trio (level/start/endless) layout'
   );
   assert(overlaps.length === 0 && capHits.length === 0, 'Home has 0 AABB overlaps & 0 capsule overlap (' + overlaps.join(',') + ')');
   assert(lastHit && lastHit.id === 'btn_chef_open_guide', 'Speech bubble & guide CTA drawn last at highest Z-index');

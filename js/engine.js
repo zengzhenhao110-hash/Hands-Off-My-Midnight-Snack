@@ -343,10 +343,47 @@
     }
   };
 
+  var SKILL_CAST_LABELS = {
+    food_01: '全队加速!',
+    food_02: '急速连射!',
+    food_03: '珍珠破甲!',
+    food_04: '包子军团!',
+    food_05: '烈焰清场!',
+    food_06: '冰封风暴!',
+    food_07: '飞盘风暴!',
+    food_08: '影分身斩!',
+    food_09: '齐射狂潮!',
+    food_10: '拉面横扫!',
+    food_11: '甜心治愈!',
+    food_12: '榴莲核爆!',
+    food_13: '虾兵冲锋!',
+    food_14: '铁板回旋!',
+    food_15: '烈火三签!',
+    food_16: '秘制毒阵!',
+    food_17: '冰晶折射!',
+    food_18: '破甲激光!'
+  };
+
+  BattleEngine.prototype.getUnitSkillMaxCd = function (cell, unit) {
+    var foodId = (unit && unit.id) || 'food_01';
+    var cfg = Config.FOODS[foodId] || Config.FOODS.food_01;
+    var baseCd = cfg.skillCd || 12;
+    var tankNear = Boolean(cell && cfg.culinaryRole === 'staple_tank' && this.isCellNearPath(cell.row, cell.col));
+    return Math.max(0.1, tankNear ? baseCd * 0.85 : baseCd);
+  };
+
+  BattleEngine.prototype.getUnitSkillChargeRatio = function (unit) {
+    if (!unit) return 0;
+    var cfg = Config.FOODS[unit.id] || Config.FOODS.food_01;
+    var maxCd = Math.max(0.1, unit.skillMaxCd || cfg.skillCd || 12);
+    return Math.max(0, Math.min(1, 1 - Math.max(0, unit.skillTimer || 0) / maxCd));
+  };
+
   BattleEngine.prototype._placeUnit = function (cellIdx, foodId, level, withAnim) {
     var cell = this.cells[cellIdx];
     if (!cell || !cell.unlocked) return null;
     var cfg = Config.FOODS[foodId] || Config.FOODS.food_01;
+    var initMaxCd = this.getUnitSkillMaxCd(cell, { id: foodId });
     var unit = {
       uid: this.nextUid++,
       id: foodId,
@@ -354,7 +391,10 @@
       hp: cfg.hp * (level || 1),
       maxHp: cfg.hp * (level || 1),
       atkTimer: 0.25,
-      skillTimer: cfg.skillCd * 0.5,
+      skillMaxCd: initMaxCd,
+      skillTimer: initMaxCd * 0.5,
+      skillChargeRatio: 0.5,
+      skillCastFlash: 0,
       rapidFireTimer: 0,
       idlePhase: this.rng() * Math.PI * 2,
       spawnAnim: withAnim ? 0.45 : 0,
@@ -761,7 +801,15 @@
     toCell.unit = fromCell.unit;
     fromCell.unit = temp;
     toCell.unit.spawnAnim = 0.22;
-    if (fromCell.unit) fromCell.unit.spawnAnim = 0.22;
+    toCell.unit.skillMaxCd = this.getUnitSkillMaxCd(toCell, toCell.unit);
+    toCell.unit.skillTimer = Math.min(toCell.unit.skillTimer || 0, toCell.unit.skillMaxCd);
+    toCell.unit.skillChargeRatio = this.getUnitSkillChargeRatio(toCell.unit);
+    if (fromCell.unit) {
+      fromCell.unit.spawnAnim = 0.22;
+      fromCell.unit.skillMaxCd = this.getUnitSkillMaxCd(fromCell, fromCell.unit);
+      fromCell.unit.skillTimer = Math.min(fromCell.unit.skillTimer || 0, fromCell.unit.skillMaxCd);
+      fromCell.unit.skillChargeRatio = this.getUnitSkillChargeRatio(fromCell.unit);
+    }
     if (this.isCellNearPath(toCell.row, toCell.col)) {
       var toCfg = Config.FOODS[toCell.unit.id] || {};
       var toPos = getCellCenter(toCell.row, toCell.col);
@@ -1532,6 +1580,30 @@
         age: 0,
         timer: 0.9,
         maxTimer: 0.9
+      });
+      return;
+    }
+    if (kind === 'skill') {
+      if (this.floatingTexts.length >= ftCap) this.floatingTexts.shift();
+      var skillNear = 0;
+      for (var si = 0; si < this.floatingTexts.length; si++) {
+        var sft = this.floatingTexts[si];
+        if (sft.kind === 'skill' && distSq(sft.x, sft.y, x, y) < 60 * 60) skillNear++;
+      }
+      this.floatingTexts.push({
+        x: x,
+        y: Math.max(120, Math.min(y - skillNear * 24, 920)),
+        vx: (this.rng() - 0.5) * 18,
+        vy: -56,
+        gravity: 16,
+        text: text,
+        color: color || '#FEF08A',
+        size: size || 20,
+        isCrit: false,
+        kind: 'skill',
+        age: 0,
+        timer: 0.65,
+        maxTimer: 0.65
       });
       return;
     }
@@ -2471,6 +2543,7 @@
       }
       if (unit.muzzleFlash > 0) unit.muzzleFlash = Math.max(0, unit.muzzleFlash - dt);
       if (unit.recoilTimer > 0) unit.recoilTimer = Math.max(0, unit.recoilTimer - dt);
+      if (unit.skillCastFlash > 0) unit.skillCastFlash = Math.max(0, unit.skillCastFlash - dt);
       if (unit.rapidFireTimer > 0) unit.rapidFireTimer = Math.max(0, unit.rapidFireTimer - dt);
       if (unit.stunTimer > 0) { unit.stunTimer = Math.max(0, unit.stunTimer - dt); continue; }
       if (unit.webTimer > 0) unit.webTimer = Math.max(0, unit.webTimer - dt);
@@ -2479,15 +2552,20 @@
         unit.hp = Math.min(unit.maxHp, unit.hp + unit.maxHp * unit.synergyRegenPct * dt);
       }
 
-      unit.skillTimer -= dt;
+      unit.skillMaxCd = this.getUnitSkillMaxCd(cell, unit);
+      unit.skillTimer = Math.max(0, (unit.skillTimer || 0) - dt);
+      unit.skillChargeRatio = this.getUnitSkillChargeRatio(unit);
       if (unit.skillTimer <= 0 && this.enemies.length > 0) {
         var cfg = Config.FOODS[unit.id];
         var tankNear = cfg.culinaryRole === 'staple_tank' && this.isCellNearPath(cell.row, cell.col);
-        unit.skillTimer = tankNear ? cfg.skillCd * 0.85 : cfg.skillCd;
+        unit.skillTimer = unit.skillMaxCd;
+        unit.skillCastFlash = 0.55;
+        unit.skillChargeRatio = 1.0;
         var skillCcMult = cfg.culinaryRole === 'flavor_support' ? 1.15 : 1.0;
+        var sPos = getCellCenter(cell.row, cell.col);
+        this.addFloatingText(sPos.x, sPos.y - 54, SKILL_CAST_LABELS[unit.id] || '大招释放!', '#FEF08A', 20, false, 'skill');
         if (this.skillSpeechCooldown <= 0 && cfg.lines && cfg.lines.length > 0) {
           this.skillSpeechCooldown = 4.0;
-          var sPos = getCellCenter(cell.row, cell.col);
           this.addSpeechBubble(sPos.x, sPos.y - 46, cfg.lines[Math.floor(this.rng() * cfg.lines.length)], 1.2);
         }
         if (unit.id === 'food_01') {
@@ -2603,6 +2681,39 @@
           this.effects.push({ type: 'heart_wave', x: posC.x, y: posC.y, radius: 130, timer: 0.45, maxTimer: 0.45 });
           this._pushEffect({ type: 'vfx_sprite', imgKey: 'vfx_heal_heart', x: posC.x, y: posC.y - 18, size: 54, vy: -50, timer: 0.65, maxTimer: 0.65 });
           this.getBoardUnits().forEach(function (bu) { bu.unit.hp = Math.min(bu.unit.maxHp, bu.unit.hp + 30); });
+        } else if (unit.id === 'food_13' && this.minions.length < 12) {
+          var posSh = getCellCenter(cell.row, cell.col);
+          var tDataSh = this.terrain || (Config.CHAPTER_TERRAIN && Config.CHAPTER_TERRAIN[this.chapter]);
+          var tLanesSh = (tDataSh && tDataSh.lanes) ? tDataSh.lanes : null;
+          var shLane = tLanesSh ? tLanesSh[0] : null;
+          var shHp = Math.round((50 + unit.level * 22) * (1 + this.buffs.minionBoostPct) * (tankNear ? 1.25 : 1.0));
+          this.minions.push({
+            x: posSh.x,
+            y: posSh.y - 24,
+            waypoints: shLane,
+            wpIndex: 0,
+            hp: shHp,
+            maxHp: shHp,
+            atk: 8 + unit.level * 5,
+            speed: Math.round(92 * (1 + this.buffs.minionBoostPct)),
+            atkCd: 0,
+            sourceFoodId: 'food_13',
+            walkPhase: this.rng() * 6
+          });
+        } else if (unit.id === 'food_18' && this.enemies.length > 0) {
+          var posOy = getCellCenter(cell.row, cell.col);
+          this.laserBeams.push({
+            x: posOy.x, y: posOy.y - 30, col: cell.col,
+            width: 38,
+            timer: 0.45, maxTimer: 0.45
+          });
+          for (var oyIdx = 0; oyIdx < this.enemies.length; oyIdx++) {
+            var oye = this.enemies[oyIdx];
+            if (Math.abs(oye.x - posOy.x) < 95) {
+              var oyMult = (oye.isBoss || oye.shield > 0) ? 1.45 : 1.0;
+              this._damageEnemy(oye, Config.getFoodAtk('food_18', unit.level) * 1.35 * oyMult, { sourceFoodId: 'food_18' });
+            }
+          }
         }
       }
 

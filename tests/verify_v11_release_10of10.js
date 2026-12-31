@@ -66,7 +66,7 @@ function createSeededRng(seed) {
   var tracks = Audio.getTrackList ? Audio.getTrackList() : [];
   assert(diskImg >= 333 && idle.length === 0, 'All ' + diskImg + ' disk images registered (0 idle)');
   assert(diskMp3.length >= 82 && tracks.length >= 82, 'All ' + diskMp3.length + ' MP3 tracks wired (' + tracks.length + ')');
-  assert(/^v1\.[1-7]\./.test(Config.APP_VERSION), 'Config.APP_VERSION is v1.1.0+ (' + Config.APP_VERSION + ')');
+  assert(/^v1\.[1-8]\./.test(Config.APP_VERSION), 'Config.APP_VERSION is v1.1.0+ (' + Config.APP_VERSION + ')');
 
   // Verify loadWebBuffer single-load lock on HTTP failure
   var fetchCalls = 0;

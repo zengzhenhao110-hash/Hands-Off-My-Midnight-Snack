@@ -1404,6 +1404,7 @@
         if (data) this.openModelViewer('food', data);
         break;
       case 'btn_start_endless': this.startLevel(999, 'endless'); break;
+      case 'btn_chapter_ribbon':
       case 'btn_level_select':
         if (NS.Assets && NS.Assets.loadSubpackage) NS.Assets.loadSubpackage('chapter_expand');
         this.selectedChapter = Math.ceil(save.unlockedLevel / 10);

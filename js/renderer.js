@@ -81,19 +81,24 @@
     var dockBtnH = 128;
     var dockBtnY = Math.round(safeBottomY - dockBtnH - 14);
     var dockTopY = dockBtnY - 18;
+    var tacticalBarH = 66;
+    var tacticalBarY = dockTopY - tacticalBarH;
     var isTutOrBoss = Boolean(eng && ((eng.tutorialV14 && eng.tutorialV14.active && eng.phase === 'PLAYING') || (eng.getBossEnemy && eng.getBossEnemy())));
     var availTop = hudBottomY + (isTutOrBoss ? 52 : 12);
-    var availBottom = dockTopY - 12;
+    var availBottom = tacticalBarY - 4;
     var availH = Math.max(520, availBottom - availTop);
     var arenaTop = Config.GRID.START_Y - 18;
-    var arenaBottom = Config.LAYOUT.SNACK_LINE_Y + 76;
+    var arenaBottom = Config.LAYOUT.SNACK_LINE_Y + 82;
     var arenaH = arenaBottom - arenaTop;
     var battleScale = Math.min(1.0, Math.max(0.82, availH / arenaH));
     var worldCenterY = (arenaTop + arenaBottom) * 0.5;
     var surplus = Math.max(0, availH - arenaH * battleScale);
-    var screenCenterY = availTop + surplus * 0.35 + (arenaH * battleScale) * 0.5;
+    var bottomPad = Math.min(6, Math.round(surplus * 0.10));
+    var screenCenterY = availBottom - bottomPad - (arenaH * battleScale) * 0.5;
     var battleOffsetY = Math.round(screenCenterY - worldCenterY);
     var dockTopWorldY = worldCenterY + (dockTopY - screenCenterY) / battleScale;
+    var tacticalTopWorldY = worldCenterY + (tacticalBarY - screenCenterY) / battleScale;
+    var snackBottomScreenY = screenCenterY + (arenaBottom - worldCenterY) * battleScale;
     return {
       hasCap: hasCap,
       safeTopY: safeTopY,
@@ -104,6 +109,10 @@
       dockTopY: dockTopY,
       dockBtnY: dockBtnY,
       dockBtnH: dockBtnH,
+      tacticalBarY: tacticalBarY,
+      tacticalBarH: tacticalBarH,
+      tacticalTopWorldY: tacticalTopWorldY,
+      snackBottomScreenY: snackBottomScreenY,
       availTop: availTop,
       availBottom: availBottom,
       availH: availH,
@@ -259,24 +268,30 @@
     var capsuleBottomY = (insets && typeof insets.capsuleBottomY === 'number') ? insets.capsuleBottomY : ((insets && insets.capsuleBottom) || 0);
     var safeBottomY = (insets && typeof insets.safeBottomY === 'number') ? insets.safeBottomY : vp.viewBottom;
     var isTallOrWide = (vp.viewBottom > 1340 || vp.viewTop < -10 || vp.deviceClass === 'wide');
-    var topY, dockY, midScale, midOffsetY;
+    var topY, dockY, midScale, midOffsetY, stageGapY, chapterGapY, hubGapY;
     if (isTallOrWide) {
       topY = hasCap
         ? Math.max(Math.round(safeTopY) + 6, Math.round(capsuleBottomY) - 46)
         : Math.max(Math.round(vp.viewTop) + 14, Math.round(safeTopY) + 8);
       dockY = Math.round(safeBottomY - 122);
-      var midTop = topY + 64;
-      var midBot = dockY - 18;
+      var midTop = topY + 52 + 18;
+      var midBot = dockY - 26;
       var availMidH = Math.max(760, midBot - midTop);
-      midScale = Math.min(1.0, Math.max(0.84, availMidH / 948));
-      midOffsetY = availMidH >= 948
-        ? Math.round((midTop - 88) + (availMidH - 948) * 0.45)
-        : Math.round(midTop - 88 * midScale);
+      var designTop = 94, designBot = 1025, designH = designBot - designTop;
+      midScale = Math.min(1.0, Math.max(0.84, availMidH / designH));
+      midOffsetY = Math.round(midTop - designTop * midScale);
+      var extraH = Math.max(0, availMidH - designH * midScale) / midScale;
+      hubGapY = Math.round(extraH);
+      chapterGapY = hubGapY - Math.min(18, Math.round(extraH * 0.08));
+      stageGapY = Math.round(chapterGapY * 0.48);
     } else {
       topY = Math.max(24, (insets.top || 0) + 6);
       dockY = 1094 - Math.min(28, Math.round((insets.bottom || 0) * 0.55));
       midScale = 1.0;
-      midOffsetY = 0;
+      midOffsetY = Math.max(0, (topY + 52 + 16) - 94);
+      stageGapY = 0;
+      chapterGapY = 0;
+      hubGapY = 0;
     }
     var dots = NS.Storage ? (NS.Storage.getHomeRedDots ? NS.Storage.getHomeRedDots() : NS.Storage.getRedDots()) : {};
     var t = this.time;
@@ -332,14 +347,15 @@
 
     // Top bar (strictly left of capsuleLeft - 10 -> 0 capsule overlap on all devices!)
     var isMuted = Boolean(save && save.settings && save.settings.muted);
+    var topBarH = 52;
     var barMaxR = hasCap ? Math.min(542, Math.floor(insets.capsuleLeft) - 10) : 730;
-    var jukeW = hasCap ? 48 : 54;
-    var quickNextW = hasCap ? 46 : 50;
-    var muteW = hasCap ? 48 : 54;
-    var setTargetW = hasCap ? 80 : 88;
-    var fixedBtnW = jukeW + quickNextW + muteW + setTargetW + 20;
-    var resW = Math.max(180, Math.min(hasCap ? 268 : 350, barMaxR - 18 - fixedBtnW));
-    Art.fillRoundRect(ctx, 18, topY, resW, 54, 20, 'rgba(45, 22, 11, 0.88)', '#FBBF24', 3);
+    var jukeW = hasCap ? 50 : 52;
+    var quickNextW = hasCap ? 44 : 46;
+    var muteW = hasCap ? 50 : 52;
+    var setTargetW = hasCap ? 78 : 82;
+    var fixedBtnW = jukeW + quickNextW + muteW + setTargetW + 22;
+    var resW = Math.max(180, Math.min(hasCap ? 276 : 368, barMaxR - 18 - fixedBtnW));
+    Art.fillRoundRect(ctx, 18, topY, resW, topBarH, 20, 'rgba(45, 22, 11, 0.88)', '#FBBF24', 3);
     var icCoin = NS.Assets ? NS.Assets.getImage('ui', 'icon_top_coin') : null;
     var icStar = NS.Assets ? NS.Assets.getImage('ui', 'icon_top_star') : null;
     var icMeat = NS.Assets ? NS.Assets.getImage('ui', 'icon_top_meat') : null;
@@ -356,58 +372,51 @@
       var iconSc = iconPop > 0 ? (1 + 0.22 * Math.sin(Math.min(1, iconPop / 0.24) * Math.PI)) : 1;
       if (resVals[ri].img) {
         ctx.save();
-        ctx.translate(rx + 14, topY + 27);
+        ctx.translate(rx + 14, topY + 26);
         ctx.scale(iconSc, iconSc);
         ctx.drawImage(resVals[ri].img, -14, -14, 28, 28);
         ctx.restore();
       } else {
-        Art.drawStrokedText(ctx, resVals[ri].emo, rx + 14, topY + 27, 'bold 20px sans-serif', '#FACC15', null, 0);
+        Art.drawStrokedText(ctx, resVals[ri].emo, rx + 14, topY + 26, 'bold 20px sans-serif', '#FACC15', null, 0);
       }
       var popSc = resVals[ri].pop > 0 ? (1 + 0.18 * Math.sin((resVals[ri].pop / 0.35) * Math.PI)) : 1;
       ctx.save();
-      ctx.translate(rx + 30, topY + 27);
+      ctx.translate(rx + 30, topY + 26);
       ctx.scale(popSc, popSc);
       Art.drawStrokedText(ctx, String(resVals[ri].val), 0, 0, 'bold 20px sans-serif', resVals[ri].pop > 0 ? '#FACC15' : '#FFFBEB', '#2A1205', 3, 'left');
       ctx.restore();
     }
 
-    var jukeX = 18 + resW + 5;
+    var jukeX = 18 + resW + 6;
     var jukeImg = NS.Assets ? NS.Assets.getImage('ui', 'icon_music_jukebox') : null;
-    Art.drawGuochaoButton(ctx, jukeX, topY, jukeW, 54, {
-      theme: 'wood_pill', label: '', textColor: '#FFFBEB', lightStyle: true,
+    Art.drawIconMedallion(ctx, jukeX, topY, jukeW, topBarH, {
+      theme: 'wood', img: jukeImg, imgSize: 32, icon: '🎵', font: 'bold 22px sans-serif',
       pressed: this.isPressed('btn_jukebox'), bounceScale: this.getBtnScale('btn_jukebox'), flashAlpha: this.getBtnFlash('btn_jukebox'), btnKey: 'btn_jukebox'
     });
-    ctx.save();
-    ctx.fillStyle = 'rgba(254, 240, 138, 0.28)';
-    ctx.strokeStyle = '#FACC15';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(jukeX + jukeW * 0.5, topY + 27, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.restore();
-    if (jukeImg) Art.drawImageContain(ctx, jukeImg, jukeX + jukeW * 0.5, topY + 27, 32, 32);
-    else Art.drawStrokedText(ctx, '🎵', jukeX + jukeW * 0.5, topY + 27, 'bold 22px sans-serif', '#FEF08A', '#2A1205', 3);
-    this.addHit('btn_jukebox', jukeX, topY, jukeW, 54);
+    this.addHit('btn_jukebox', jukeX, topY, jukeW, topBarH);
 
     var quickNextX = jukeX + jukeW + 5;
-    Art.drawGuochaoButton(ctx, quickNextX, topY, quickNextW, 54, {
-      theme: 'gold', label: '⏭', font: 'bold 22px sans-serif',
+    var quickNextY = topY + Math.round((topBarH - quickNextW) * 0.5);
+    Art.drawIconMedallion(ctx, quickNextX, quickNextY, quickNextW, quickNextW, {
+      circle: true, theme: 'gold', icon: '⏭', font: 'bold 20px sans-serif',
       pressed: this.isPressed('btn_bgm_quick_next'), bounceScale: this.getBtnScale('btn_bgm_quick_next'), flashAlpha: this.getBtnFlash('btn_bgm_quick_next'), btnKey: 'btn_bgm_quick_next'
     });
-    this.addHit('btn_bgm_quick_next', quickNextX, topY, quickNextW, 54);
+    this.addHit('btn_bgm_quick_next', quickNextX, quickNextY, quickNextW, quickNextW);
 
     var muteX = quickNextX + quickNextW + 5;
-    Art.drawGuochaoButton(ctx, muteX, topY, muteW, 54, {
-      theme: isMuted ? 'crimson' : 'jade', label: isMuted ? '🔇' : '🔊', font: 'bold 22px sans-serif',
+    Art.drawIconMedallion(ctx, muteX, topY, muteW, topBarH, {
+      theme: isMuted ? 'crimson' : 'jade', icon: isMuted ? '🔇' : '🔊', font: 'bold 24px sans-serif',
       pressed: this.isPressed('btn_toggle_mute'), bounceScale: this.getBtnScale('btn_toggle_mute'), flashAlpha: this.getBtnFlash('btn_toggle_mute'), btnKey: 'btn_toggle_mute'
     });
-    this.addHit('btn_toggle_mute', muteX, topY, muteW, 54);
+    this.addHit('btn_toggle_mute', muteX, topY, muteW, topBarH);
 
-    var setX = muteX + muteW + 5;
+    var setX = muteX + muteW + 6;
     var setW = Math.min(setTargetW, Math.max(56, barMaxR - setX));
-    Art.drawGuochaoButton(ctx, setX, topY, setW, 54, {
-      theme: 'wood_pill', label: '设置', font: 'bold 20px sans-serif',
-      textColor: '#4A2C1D', lightStyle: true, pressed: this.isPressed('btn_settings')
+    Art.drawIconMedallion(ctx, setX, topY, setW, topBarH, {
+      theme: 'wood', icon: '设置', font: 'bold 20px sans-serif', labelColor: '#FEF3C7',
+      pressed: this.isPressed('btn_settings')
     });
-    this.addHit('btn_settings', setX, topY, setW, 54);
+    this.addHit('btn_settings', setX, topY, setW, topBarH);
 
     // Elastic mid-section container (Logo -> Plaque -> Diorama -> Stage -> Ribbon -> Play)
     var midCenterX = 375;
@@ -421,15 +430,15 @@
     ctx.scale(midScale, midScale);
     ctx.translate(-midCenterX, 0);
 
-    // Title zone (y=88..218) + Glowing Chef Name Plaque (y=222..270)
-    var titleY = 88;
-    if (!Art.drawLogoTitle || !Art.drawLogoTitle(ctx, 375, titleY + 62, 460, 128, t)) {
-      Art.fillRoundRect(ctx, 145, titleY, 460, 124, 28, '#FEF08A', OUTLINE, 6);
-      Art.drawStrokedText(ctx, '别动我的夜宵', 375, titleY + 50, 'bold 48px sans-serif', '#F97316', TEXT_STROKE, 8);
-      Art.drawStrokedText(ctx, '深夜厨房 · 美食军团守卫战', 375, titleY + 96, 'bold 20px sans-serif', '#FFFBEB', TEXT_STROKE, 4.5);
+    // Title zone (y=94..216) + Glowing Chef Name Plaque (y=220..266)
+    var titleY = 94;
+    if (!Art.drawLogoTitle || !Art.drawLogoTitle(ctx, 375, titleY + 61, 460, 122, t)) {
+      Art.fillRoundRect(ctx, 145, titleY, 460, 122, 28, '#FEF08A', OUTLINE, 6);
+      Art.drawStrokedText(ctx, '别动我的夜宵', 375, titleY + 49, 'bold 48px sans-serif', '#F97316', TEXT_STROKE, 8);
+      Art.drawStrokedText(ctx, '深夜厨房 · 美食军团守卫战', 375, titleY + 94, 'bold 20px sans-serif', '#FFFBEB', TEXT_STROKE, 4.5);
     }
 
-    var plaqueX = 185, plaqueY = 222, plaqueW = 380, plaqueH = 48;
+    var plaqueX = 185, plaqueY = 220, plaqueW = 380, plaqueH = 46;
     var plaqueImg = NS.Assets ? NS.Assets.getImage('ui', 'ui_name_plaque') : null;
     if (plaqueImg) {
       ctx.drawImage(plaqueImg, plaqueX, plaqueY, plaqueW, plaqueH);
@@ -475,7 +484,7 @@
     addMidHit(this, 'btn_home_name_plaque', plaqueX, plaqueY, plaqueW, plaqueH);
 
     // Dynamic 8-Chapter Circular Diorama Window behind Center Stage
-    var winCx = 375, winCy = 402, winR = 128;
+    var winCx = 375, winCy = 412 + stageGapY, winR = 128;
     var chPrevImg = NS.Assets ? NS.Assets.getImage('ui', 'ui_ch_preview_' + chIdx) : null;
     ctx.save();
     if (state.chapterFade > 0) ctx.globalAlpha = Math.max(0.25, 1 - state.chapterFade / 0.30);
@@ -498,37 +507,37 @@
 
     var bossCfg = Config.ENEMIES[chCfg.bossId];
     if (bossCfg) {
-      Art.fillRoundRect(ctx, 308, 264, 134, 34, 14, 'rgba(42, 22, 10, 0.90)', chCfg.themeColor || '#FACC15', 2.5);
-      Art.drawStrokedText(ctx, '👑 ' + bossCfg.name, 375, 281, 'bold 18px sans-serif', '#FEF08A', null, 0);
+      Art.fillRoundRect(ctx, 308, 270 + stageGapY, 134, 34, 14, 'rgba(42, 22, 10, 0.90)', chCfg.themeColor || '#FACC15', 2.5);
+      Art.drawStrokedText(ctx, '👑 ' + bossCfg.name, 375, 287 + stageGapY, 'bold 18px sans-serif', '#FEF08A', null, 0);
     }
 
     // Center Hero Stage: Podium + Top-3 DPS Squad
     var podiumImg = NS.Assets ? NS.Assets.getImage('ui', 'home_stage_podium') : null;
     if (podiumImg) {
-      ctx.drawImage(podiumImg, 145, 550, 460, 162);
+      ctx.drawImage(podiumImg, 145, 550 + stageGapY, 460, 156);
     } else {
       ctx.fillStyle = 'rgba(74, 44, 29, 0.28)';
-      ctx.beginPath(); ctx.ellipse(375, 640, 220, 52, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(375, 640 + stageGapY, 220, 52, 0, 0, Math.PI * 2); ctx.fill();
     }
 
     var top3 = (NS.Storage && NS.Storage.getTopDpsFoods) ? NS.Storage.getTopDpsFoods(3) : ['food_01', 'food_02', 'food_03'];
     var fStats = (save && save.foodStats) || {};
     var heroAnims = state.homeHeroAnim || {};
     var squad = [
-      { id: top3[1] || 'food_02', x: 206, y: 546, sc: 1.42, phase: 0.9, isMvp: false, hx: 156, hy: 462, hw: 100, hh: 134 },
-      { id: top3[2] || 'food_03', x: 544, y: 546, sc: 1.42, phase: 1.8, isMvp: false, hx: 494, hy: 462, hw: 100, hh: 134 },
-      { id: top3[0] || 'food_01', x: 375, y: 516, sc: 2.08, phase: 0, isMvp: true, hx: 318, hy: 432, hw: 114, hh: 162 }
+      { id: top3[1] || 'food_02', x: 206, y: 548 + stageGapY, sc: 1.40, phase: 0.9, isMvp: false, hx: 156, hy: 464 + stageGapY, hw: 100, hh: 132 },
+      { id: top3[2] || 'food_03', x: 544, y: 548 + stageGapY, sc: 1.40, phase: 1.8, isMvp: false, hx: 494, hy: 464 + stageGapY, hw: 100, hh: 132 },
+      { id: top3[0] || 'food_01', x: 375, y: 518 + stageGapY, sc: 2.04, phase: 0, isMvp: true, hx: 318, hy: 434 + stageGapY, hw: 114, hh: 162 }
     ];
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     var spotG = Art.getCachedRadialGradient
-      ? Art.getCachedRadialGradient(ctx, 'home_hero_spot', 375, 524, 12, 375, 524, 110, [
+      ? Art.getCachedRadialGradient(ctx, 'home_hero_spot_' + Math.round(stageGapY), 375, 526 + stageGapY, 12, 375, 526 + stageGapY, 110, [
           [0, 'rgba(250, 204, 21, 0.34)'],
           [1, 'rgba(250, 204, 21, 0)']
         ])
-      : ctx.createRadialGradient(375, 524, 12, 375, 524, 110);
+      : ctx.createRadialGradient(375, 526 + stageGapY, 12, 375, 526 + stageGapY, 110);
     ctx.fillStyle = spotG;
-    ctx.beginPath(); ctx.arc(375, 524, 110, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(375, 526 + stageGapY, 110, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
     var crownIcon = NS.Assets ? NS.Assets.getImage('ui', 'icon_dps_crown') : null;
@@ -549,8 +558,8 @@
     var chefMood = (state.chefSpeech && state.chefSpeech.timer > 0) ? (state.chefMood || 'happy') : ((state.homeHeroSpeech && state.homeHeroSpeech.timer > 0) ? 'cheer' : '');
     var chefHomeKey = chefMood === 'cheer' ? 'chef_girl_cheer' : (chefMood === 'happy' ? 'chef_girl_happy' : 'chef_girl');
     var chefHomeImg = NS.Assets ? (NS.Assets.getImage('ui', chefHomeKey) || NS.Assets.getImage('ui', 'chef_girl')) : null;
-    if (chefHomeImg) Art.drawImageContain(ctx, chefHomeImg, 675, 382, 102, 166);
-    addMidHit(this, 'btn_home_chef', 622, 298, 106, 166);
+    if (chefHomeImg) Art.drawImageContain(ctx, chefHomeImg, 678, 359 + stageGapY, 98, 154);
+    addMidHit(this, 'btn_home_chef', 628, 282 + stageGapY, 100, 154);
 
     // DPS King Nine-Slice Banner directly below podium
     var lvHist = (NS.Storage && NS.Storage.getLevelDpsHistory) ? NS.Storage.getLevelDpsHistory() : [];
@@ -559,131 +568,179 @@
     var mvpName = latestRun ? latestRun.mvpName : ((Config.FOODS[mvpId] && Config.FOODS[mvpId].name) || '汉堡队长');
     var mvpTotalDmg = (fStats[mvpId] && fStats[mvpId].totalDmg) || 0;
     var dpsFrame = NS.Assets ? NS.Assets.getImage('ui', 'ui_dps_badge_frame') : null;
-    if (dpsFrame) Art.drawNineSlice(ctx, dpsFrame, 152, 712, 446, 50, 20);
-    else Art.fillRoundRect(ctx, 152, 712, 446, 50, 18, '#4A2C1D', '#FBBF24', 3);
-    Art.fillRoundRect(ctx, 164, 718, 422, 38, 12, 'rgba(34, 15, 6, 0.64)', null, 0);
+    var dpsY = 716 + stageGapY;
+    if (dpsFrame) Art.drawNineSlice(ctx, dpsFrame, 152, dpsY, 446, 48, 20);
+    else Art.fillRoundRect(ctx, 152, dpsY, 446, 48, 18, '#4A2C1D', '#FBBF24', 3);
+    Art.fillRoundRect(ctx, 164, dpsY + 6, 422, 36, 12, 'rgba(34, 15, 6, 0.64)', null, 0);
     var dpsText = latestRun
       ? ('🔥 ' + latestRun.title + ' 输出王:' + mvpName + '(' + Art.formatCompactNum(latestRun.mvpDmg) + ') [榜单▶]')
       : (mvpTotalDmg > 0 ? ('🔥 输出王：' + mvpName + ' · ' + Art.formatCompactNum(mvpTotalDmg) + ' [榜单▶]') : ('🔥 输出王：' + mvpName + ' · 出战累计 [输出榜▶]'));
-    Art.drawStrokedText(ctx, dpsText, 375, 737, 'bold 18px sans-serif', '#FEF08A', '#2A1205', 4);
-    addMidHit(this, 'btn_dps_board', 152, 712, 446, 50);
+    Art.drawStrokedText(ctx, dpsText, 375, dpsY + 24, 'bold 18px sans-serif', '#FEF08A', '#2A1205', 4);
+    addMidHit(this, 'btn_dps_board', 152, dpsY, 446, 48);
 
-    // Left 4 symmetrical floating icons
+    // Uniform Symmetrical Side Columns (ALL 100x92, 16px vertical gap!)
+    var sideW = 100, sideH = 92;
+    var sideY1 = 342 + stageGapY;
+    var sideY2 = 450 + stageGapY;
+    var sideY3 = 558 + stageGapY;
+
+    // Left Column (3 uniform buttons: 补给 / 攻略 / 换景)
     var boxLeft = NS.Ad.getLimit('AD_07') - NS.Ad.getUsedCount('AD_07');
     var extSupplyImg = NS.Assets ? NS.Assets.getImage('ui', 'supply_box') : null;
-    Art.drawGuochaoButton(ctx, 20, 338, 106, 100, {
+    Art.drawGuochaoButton(ctx, 22, sideY1, sideW, sideH, {
       theme: 'wood_sq', label: extSupplyImg ? '' : '🎁',
       subLabel: boxLeft > 0 ? ('补给' + boxLeft) : '已领完',
-      subFont: 'bold 20px sans-serif',
+      subFont: 'bold 19px sans-serif',
       pressed: this.isPressed('btn_supply_box'),
       bounceScale: this.getBtnScale('btn_supply_box')
     });
-    if (extSupplyImg) ctx.drawImage(extSupplyImg, 45, 344, 56, 54);
-    addMidHit(this, 'btn_supply_box', 20, 338, 106, 100);
-    if (dots.supplyBox) Art.drawRedDot(ctx, 114, 344, t);
-
-    var extStarChest = NS.Assets ? NS.Assets.getImage('ui', 'star_chest') : null;
-    Art.drawGuochaoButton(ctx, 20, 454, 106, 100, {
-      theme: 'wood_sq', label: extStarChest ? '' : '🗺️',
-      subLabel: '选关', subFont: 'bold 20px sans-serif',
-      pressed: this.isPressed('btn_level_select'),
-      bounceScale: this.getBtnScale('btn_level_select')
-    });
-    if (extStarChest) ctx.drawImage(extStarChest, 45, 460, 56, 54);
-    addMidHit(this, 'btn_level_select', 20, 454, 106, 100);
-    if (dots.starChest) Art.drawRedDot(ctx, 114, 460, t);
+    if (extSupplyImg) ctx.drawImage(extSupplyImg, 47, sideY1 + 6, 50, 48);
+    addMidHit(this, 'btn_supply_box', 22, sideY1, sideW, sideH);
+    if (dots.supplyBox) Art.drawRedDot(ctx, 112, sideY1 + 6, t);
 
     var guideNavImg = NS.Assets ? NS.Assets.getImage('ui', 'icon_nav_guide') : null;
-    Art.drawGuochaoButton(ctx, 20, 570, 106, 100, {
+    Art.drawGuochaoButton(ctx, 22, sideY2, sideW, sideH, {
       theme: 'wood_sq', label: guideNavImg ? '' : '📖',
-      subLabel: '攻略', subFont: 'bold 20px sans-serif',
+      subLabel: '攻略', subFont: 'bold 19px sans-serif',
       pressed: this.isPressed('btn_home_guide'),
       bounceScale: this.getBtnScale('btn_home_guide')
     });
-    if (guideNavImg) Art.drawImageContain(ctx, guideNavImg, 73, 600, 54, 48);
-    addMidHit(this, 'btn_home_guide', 20, 570, 106, 100);
+    if (guideNavImg) Art.drawImageContain(ctx, guideNavImg, 72, sideY2 + 30, 48, 44);
+    addMidHit(this, 'btn_home_guide', 22, sideY2, sideW, sideH);
 
     var themeNavImg = NS.Assets ? NS.Assets.getImage('ui', 'icon_home_theme') : null;
-    Art.drawGuochaoButton(ctx, 20, 682, 106, 92, {
+    Art.drawGuochaoButton(ctx, 22, sideY3, sideW, sideH, {
       theme: 'wood_sq', label: themeNavImg ? '' : '🎨',
-      subLabel: '换景', subFont: 'bold 20px sans-serif',
+      subLabel: '换景', subFont: 'bold 19px sans-serif',
       pressed: this.isPressed('btn_home_theme'),
       bounceScale: this.getBtnScale('btn_home_theme')
     });
-    if (themeNavImg) Art.drawImageContain(ctx, themeNavImg, 73, 710, 46, 44);
-    addMidHit(this, 'btn_home_theme', 20, 682, 106, 92);
+    if (themeNavImg) Art.drawImageContain(ctx, themeNavImg, 72, sideY3 + 30, 46, 44);
+    addMidHit(this, 'btn_home_theme', 22, sideY3, sideW, sideH);
 
-    // Right floating quick badges below Chef
-    Art.drawGuochaoButton(ctx, 622, 476, 108, 82, {
-      theme: 'wood_sq', label: '🌙无尽', subLabel: '第' + (save.endlessBestWave || 0) + '波',
-      font: 'bold 20px sans-serif', subFont: 'bold 18px sans-serif',
-      pressed: this.isPressed('btn_start_endless'),
-      bounceScale: this.getBtnScale('btn_start_endless')
-    });
-    addMidHit(this, 'btn_start_endless', 622, 476, 108, 82);
-
-    Art.drawGuochaoButton(ctx, 622, 578, 108, 72, {
-      theme: 'wood_sq', label: '🏆排行', font: 'bold 20px sans-serif',
-      pressed: this.isPressed('btn_rank'),
-      bounceScale: this.getBtnScale('btn_rank')
-    });
-    addMidHit(this, 'btn_rank', 622, 578, 108, 72);
-
+    // Right Column (2 uniform buttons aligned exactly with Left row 2 & row 3: 扭蛋 / 排行)
     var gachaNavImg = NS.Assets ? NS.Assets.getImage('ui', 'icon_nav_gacha') : null;
-    Art.drawGuochaoButton(ctx, 622, 668, 108, 96, {
+    Art.drawGuochaoButton(ctx, 628, sideY2, sideW, sideH, {
       theme: 'wood_sq', label: gachaNavImg ? '' : '🎰',
-      subLabel: '扭蛋', subFont: 'bold 20px sans-serif',
+      subLabel: '扭蛋', subFont: 'bold 19px sans-serif',
       pressed: this.isPressed('btn_gacha'),
       bounceScale: this.getBtnScale('btn_gacha')
     });
-    if (gachaNavImg) Art.drawImageContain(ctx, gachaNavImg, 676, 696, 52, 48);
-    addMidHit(this, 'btn_gacha', 622, 668, 108, 96);
-    if (dots.gacha) Art.drawRedDot(ctx, 718, 674, t);
+    if (gachaNavImg) Art.drawImageContain(ctx, gachaNavImg, 678, sideY2 + 30, 48, 44);
+    addMidHit(this, 'btn_gacha', 628, sideY2, sideW, sideH);
+    if (dots.gacha) Art.drawRedDot(ctx, 718, sideY2 + 6, t);
 
-    // Chapter Ribbon (y=784..874) with 68x68 high-contrast < > arrows
+    Art.drawGuochaoButton(ctx, 628, sideY3, sideW, sideH, {
+      theme: 'wood_sq', label: '🏆', font: 'bold 30px sans-serif',
+      subLabel: '排行', subFont: 'bold 19px sans-serif',
+      pressed: this.isPressed('btn_rank'),
+      bounceScale: this.getBtnScale('btn_rank')
+    });
+    addMidHit(this, 'btn_rank', 628, sideY3, sideW, sideH);
+
+    // Combat Action Hub - Upper Tier: Wide Chapter Cassette Strip (x=24..726)
+    var chY = 784 + chapterGapY;
     var ribbonImg = NS.Assets ? NS.Assets.getImage('ui', 'home_banner_ribbon') : null;
     if (ribbonImg) {
-      ctx.drawImage(ribbonImg, 136, 776, 478, 104);
+      ctx.drawImage(ribbonImg, 96, chY - 6, 558, 102);
     } else {
-      Art.fillRoundRect(ctx, 156, 786, 438, 84, 22, '#FEF3C7', OUTLINE, 4);
+      Art.fillRoundRect(ctx, 104, chY, 542, 90, 22, '#FEF3C7', OUTLINE, 4);
     }
-    Art.drawStrokedText(ctx, chCfg.name + ' · 装修+' + Math.round(NS.Storage.getGlobalDecorAtkBonus() * 100) + '%攻', 375, 810, 'bold 21px sans-serif', '#FFFBEB', TEXT_STROKE, 4);
-    Art.drawProgressBar25D(ctx, { x: 225, y: 836, w: 300, h: 24, ratio: Math.min(1, NS.Storage.getTotalStars() / 30), theme: 'star', time: t, label: '★ ' + NS.Storage.getTotalStars() + ' / 30', font: 'bold 18px sans-serif' });
-    addMidHit(this, 'btn_level_select', 156, 786, 438, 84);
+    Art.drawStrokedText(ctx, chCfg.name + ' · 装修+' + Math.round(NS.Storage.getGlobalDecorAtkBonus() * 100) + '%攻', 375, chY + 26, 'bold 21px sans-serif', '#FFFBEB', TEXT_STROKE, 4);
+    Art.drawProgressBar25D(ctx, { x: 175, y: chY + 52, w: 400, h: 24, ratio: Math.min(1, NS.Storage.getTotalStars() / 30), theme: 'star', time: t, label: '★ ' + NS.Storage.getTotalStars() + ' / 30', font: 'bold 18px sans-serif' });
+    addMidHit(this, 'btn_chapter_ribbon', 104, chY, 542, 90);
 
-    Art.drawGuochaoButton(ctx, 66, 794, 68, 68, { theme: 'arrow_l', pressed: this.isPressed('btn_home_ch_prev') });
-    addMidHit(this, 'btn_home_ch_prev', 66, 794, 68, 68);
-    Art.drawGuochaoButton(ctx, 616, 794, 68, 68, { theme: 'arrow_r', pressed: this.isPressed('btn_home_ch_next') });
-    addMidHit(this, 'btn_home_ch_next', 616, 794, 68, 68);
+    Art.drawGuochaoButton(ctx, 24, chY + 10, 70, 70, { theme: 'arrow_l', pressed: this.isPressed('btn_home_ch_prev') });
+    addMidHit(this, 'btn_home_ch_prev', 24, chY + 10, 70, 70);
+    Art.drawGuochaoButton(ctx, 656, chY + 10, 70, 70, { theme: 'arrow_r', pressed: this.isPressed('btn_home_ch_next') });
+    addMidHit(this, 'btn_home_ch_next', 656, chY + 10, 70, 70);
 
-    // Smart Play Button
+    // Combat Action Hub - Lower Tier: Golden Trio Battle Row (x=22..728, fully symmetrical!)
+    var trioBaseY = 897 + hubGapY;
+    var wingY = trioBaseY + 5;
+    var wingW = 156, wingH = 118;
+
+    // Left Wing Card: 选关 (sky-blue / warm-gold 3D glossy card)
+    var lvPressed = this.isPressed('btn_level_select');
+    var lvBounce = lvPressed ? 0.95 : this.getBtnScale('btn_level_select');
+    var lvSink = lvPressed ? 3 : 0;
+    ctx.save();
+    ctx.translate(22 + wingW * 0.5, wingY + wingH * 0.5 + lvSink);
+    ctx.scale(lvBounce, lvBounce);
+    Art.fillRoundRect(ctx, -wingW * 0.5, -wingH * 0.5 + 5, wingW, wingH, 22, '#082F49', null, 0);
+    var lvGrad = ctx.createLinearGradient(0, -wingH * 0.5, 0, wingH * 0.5);
+    lvGrad.addColorStop(0, '#0EA5E9');
+    lvGrad.addColorStop(0.55, '#0369A1');
+    lvGrad.addColorStop(1, '#0C4A6E');
+    Art.fillRoundRect(ctx, -wingW * 0.5, -wingH * 0.5, wingW, wingH, 22, lvGrad, '#FACC15', 3.5);
+    Art.fillRoundRect(ctx, -wingW * 0.5 + 8, -wingH * 0.5 + 5, wingW - 16, 30, 14, 'rgba(224, 242, 254, 0.24)', null, 0);
+    var extStarChest = NS.Assets ? NS.Assets.getImage('ui', 'star_chest') : null;
+    if (extStarChest) Art.drawImageContain(ctx, extStarChest, 0, -wingH * 0.5 + 30, 42, 42);
+    else Art.drawStrokedText(ctx, '🗺️', 0, -wingH * 0.5 + 30, 'bold 30px sans-serif', '#FEF08A', '#082F49', 3);
+    Art.drawStrokedText(ctx, '选关', 0, -wingH * 0.5 + 66, 'bold 24px sans-serif', '#FFFBEB', '#2A1205', 4);
+    Art.drawStrokedText(ctx, '进度 ' + Math.min(80, save.unlockedLevel) + '/80', 0, -wingH * 0.5 + 96, 'bold 18px sans-serif', '#FEF08A', '#2A1205', 3);
+    ctx.restore();
+    addMidHit(this, 'btn_level_select', 22, wingY, wingW, wingH);
+    if (dots.starChest) Art.drawRedDot(ctx, 166, wingY + 10, t);
+
+    // Center Super Primary Battle Button (x=192, w=366, h=128)
     var chStartLv = (chIdx - 1) * 10 + 1;
     var chMaxLv = chIdx * 10;
     var isChUnlocked = save.unlockedLevel >= chStartLv;
     var targetPlayLv = isChUnlocked ? Math.min(save.unlockedLevel, chMaxLv) : chStartLv;
     var playLabel = isChUnlocked ? ('开始守夜 · 第' + targetPlayLv + '关') : ('🔒 通关第' + (chStartLv - 1) + '关解锁');
-
     var playImg = NS.Assets ? NS.Assets.getImage('ui', 'home_btn_play') : null;
     var playPressed = this.isPressed('btn_start_current');
     var playPulse = playPressed ? 0.94 : (1 + Math.sin(t * 2.6) * 0.012);
     var playSink = playPressed ? 3 : 0;
     ctx.save();
-    ctx.translate(375, 972 + playSink);
+    ctx.translate(375, trioBaseY + 64 + playSink);
     ctx.scale(playPulse, playPulse);
     if (playImg && isChUnlocked) {
-      ctx.drawImage(playImg, -210, -64, 420, 128);
-      Art.drawStrokedText(ctx, playLabel, 0, -2, 'bold 28px sans-serif', '#FFFBEB', TEXT_STROKE, 6);
+      ctx.drawImage(playImg, -183, -64, 366, 128);
+      Art.drawStrokedText(ctx, playLabel, 0, -2, 'bold 26px sans-serif', '#FFFBEB', TEXT_STROKE, 6);
     } else {
-      Art.drawGuochaoButton(ctx, -210, -64, 420, 128, {
+      Art.drawGuochaoButton(ctx, -183, -64, 366, 128, {
         theme: isChUnlocked ? 'jade' : 'gold',
-        label: playLabel, font: 'bold 28px sans-serif', pressed: playPressed
+        label: playLabel, font: 'bold 26px sans-serif', pressed: playPressed
       });
     }
     ctx.restore();
-    addMidHit(this, 'btn_start_current', 165, 908, 420, 128);
+    addMidHit(this, 'btn_start_current', 192, trioBaseY, 366, 128);
+
+    // Right Wing Card: 无尽 (starlight dark-purple 3D glossy card)
+    var enPressed = this.isPressed('btn_start_endless');
+    var enBounce = enPressed ? 0.95 : this.getBtnScale('btn_start_endless');
+    var enSink = enPressed ? 3 : 0;
+    ctx.save();
+    ctx.translate(572 + wingW * 0.5, wingY + wingH * 0.5 + enSink);
+    ctx.scale(enBounce, enBounce);
+    Art.fillRoundRect(ctx, -wingW * 0.5, -wingH * 0.5 + 5, wingW, wingH, 22, '#1E1B4B', null, 0);
+    var enGrad = ctx.createLinearGradient(0, -wingH * 0.5, 0, wingH * 0.5);
+    enGrad.addColorStop(0, '#7C3AED');
+    enGrad.addColorStop(0.55, '#4C1D95');
+    enGrad.addColorStop(1, '#2E1065');
+    Art.fillRoundRect(ctx, -wingW * 0.5, -wingH * 0.5, wingW, wingH, 22, enGrad, '#FACC15', 3.5);
+    Art.roundRectPath(ctx, -wingW * 0.5 + 4, -wingH * 0.5 + 4, wingW - 8, wingH - 8, 18);
+    ctx.strokeStyle = 'rgba(216, 180, 254, 0.50)'; ctx.lineWidth = 1.6; ctx.stroke();
+    Art.fillRoundRect(ctx, -wingW * 0.5 + 8, -wingH * 0.5 + 5, wingW - 16, 28, 14, 'rgba(233, 213, 255, 0.16)', null, 0);
+    if (quality !== 'low') {
+      var stPts = [[-54, -36], [52, -32], [-46, 8], [56, 14]];
+      ctx.fillStyle = '#FEF08A';
+      for (var sti = 0; sti < stPts.length; sti++) {
+        ctx.globalAlpha = 0.45 + 0.45 * Math.sin(t * 2.5 + sti * 1.4);
+        ctx.beginPath(); ctx.arc(stPts[sti][0], stPts[sti][1], 2.1, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    Art.drawStrokedText(ctx, '🌙', 0, -wingH * 0.5 + 30, 'bold 30px sans-serif', '#FDE047', '#1E1B4B', 3);
+    Art.drawStrokedText(ctx, '无尽', 0, -wingH * 0.5 + 66, 'bold 24px sans-serif', '#FFFBEB', '#2A1205', 4);
+    Art.drawStrokedText(ctx, '最高第' + (save.endlessBestWave || 0) + '波', 0, -wingH * 0.5 + 96, 'bold 18px sans-serif', '#E9D5FF', '#2A1205', 3);
+    ctx.restore();
+    addMidHit(this, 'btn_start_endless', 572, wingY, wingW, wingH);
     ctx.restore();
 
-    // Bottom Dock Bar anchored to safeBottomY - 122 (0 dead space on tall phones, 0 clip on short screens!)
+    // Bottom Dock Bar anchored to safeBottomY - 122 (clean wood bar, NO version watermark!)
     var dockImg = NS.Assets ? NS.Assets.getImage('ui', 'home_dock_bar') : null;
     if (dockImg) {
       ctx.drawImage(dockImg, 10, dockY + 8, W - 20, 114);
@@ -716,9 +773,7 @@
       if (n.dot) Art.drawRedDot(ctx, nx + 76, dockY + 6, t);
     }
 
-    Art.drawStrokedText(ctx, Config.APP_VERSION || 'v1.7.0', 22, dockY + 112, 'bold 16px sans-serif', 'rgba(255, 251, 235, 0.78)', TEXT_STROKE, 3, 'left');
-
-    // Top-most Z-index speech bubbles (btn_chef_open_guide strictly drawn LAST)
+    // Top-most Z-index speech bubbles (btn_chef_open_guide strictly drawn LAST, clear of Boss tag & Diorama!)
     if (Art.drawSpeechBubble) {
       var hasChefTip = Boolean(state.chefSpeech && state.chefSpeech.timer > 0);
       var spText = hasChefTip
@@ -729,12 +784,12 @@
       ctx.scale(midScale, midScale);
       ctx.translate(-midCenterX, 0);
       if (hasChefTip) {
-        Art.drawSpeechBubble(ctx, 630, 322, spText, 1, { maxWidth: 212, minTop: 240, font: 'bold 18px sans-serif' });
-        Art.fillRoundRect(ctx, 506, 330, 114, 36, 10, '#78350F', '#FACC15', 2.2);
-        Art.drawStrokedText(ctx, '完整攻略 ▶', 563, 348, 'bold 18px sans-serif', '#FEF08A', TEXT_STROKE, 2.5);
-        addMidHit(this, 'btn_chef_open_guide', 506, 330, 114, 44);
+        Art.drawSpeechBubble(ctx, 646, 322 + stageGapY, spText, 1, { maxWidth: 204, minTop: 240 + stageGapY, font: 'bold 18px sans-serif' });
+        Art.fillRoundRect(ctx, 506, 330 + stageGapY, 114, 36, 10, '#78350F', '#FACC15', 2.2);
+        Art.drawStrokedText(ctx, '完整攻略 ▶', 563, 348 + stageGapY, 'bold 18px sans-serif', '#FEF08A', TEXT_STROKE, 2.5);
+        addMidHit(this, 'btn_chef_open_guide', 506, 330 + stageGapY, 114, 44);
       } else {
-        Art.drawSpeechBubble(ctx, 630, 290, spText, 1, { maxWidth: 212, minTop: 240, font: 'bold 18px sans-serif' });
+        Art.drawSpeechBubble(ctx, 646, 286 + stageGapY, spText, 1, { maxWidth: 204, minTop: 240 + stageGapY, font: 'bold 18px sans-serif' });
       }
       ctx.restore();
     }
@@ -1004,7 +1059,8 @@
       var hasNextF = foodPage < totalPages - 1;
       Art.drawGuochaoButton(ctx, 30, 374, 152, 44, { theme: 'wood_pill', label: '◀ 上一页', font: 'bold 17px sans-serif', textColor: '#4A2C1D', lightStyle: true, disabled: !hasPrevF });
       if (hasPrevF) this.addHit('btn_codex_food_page', 30, 374, 152, 44, foodPage - 1);
-      Art.drawStrokedText(ctx, '美食陈列架 · 第 ' + (foodPage + 1) + '/' + totalPages + ' 页', 375, 396, 'bold 19px sans-serif', '#78350F', null, 0);
+      Art.fillRoundRect(ctx, 192, 376, 366, 40, 14, 'rgba(42, 18, 6, 0.84)', '#F59E0B', 2.2);
+      Art.drawStrokedText(ctx, '拥有食材:' + save.totalIngredients + ' · 第 ' + (foodPage + 1) + '/' + totalPages + ' 页', 375, 396, 'bold 20px sans-serif', '#FEF08A', '#2A1205', 3.5);
       Art.drawGuochaoButton(ctx, 568, 374, 152, 44, { theme: 'wood_pill', label: '下一页 ▶', font: 'bold 17px sans-serif', textColor: '#4A2C1D', lightStyle: true, disabled: !hasNextF });
       if (hasNextF) this.addHit('btn_codex_food_page', 568, 374, 152, 44, foodPage + 1);
 
@@ -1020,7 +1076,8 @@
       var hasNextPg = enemyPage < totalPages - 1;
       Art.drawGuochaoButton(ctx, 30, 182, 160, 44, { theme: 'wood_pill', label: '◀ 上一页', font: 'bold 18px sans-serif', textColor: '#4A2C1D', lightStyle: true, disabled: !hasPrevPg });
       if (hasPrevPg) this.addHit('btn_codex_enemy_page', 30, 182, 160, 44, enemyPage - 1);
-      Art.drawStrokedText(ctx, '坏蛋花名册 · 第 ' + (enemyPage + 1) + '/' + totalPages + ' 页', 375, 204, 'bold 21px sans-serif', '#78350F', null, 0);
+      Art.fillRoundRect(ctx, 198, 184, 354, 40, 14, 'rgba(42, 18, 6, 0.84)', '#F59E0B', 2.2);
+      Art.drawStrokedText(ctx, '坏蛋花名册 · 第 ' + (enemyPage + 1) + '/' + totalPages + ' 页', 375, 204, 'bold 20px sans-serif', '#FEF08A', '#2A1205', 3.5);
       Art.drawGuochaoButton(ctx, 560, 182, 160, 44, { theme: 'wood_pill', label: '下一页 ▶', font: 'bold 18px sans-serif', textColor: '#4A2C1D', lightStyle: true, disabled: !hasNextPg });
       if (hasNextPg) this.addHit('btn_codex_enemy_page', 560, 182, 160, 44, enemyPage + 1);
       gridTopY = 238;
@@ -1567,7 +1624,7 @@
     }
 
     // Layer 2: Wooden Platter + 5 Mini Snack Icons + Foods + Enemies
-    Art.drawSnackPlatter(ctx, eng.snacks, this.time, eng.chapter, bLayout.dockTopWorldY, battleVp);
+    Art.drawSnackPlatter(ctx, eng.snacks, this.time, eng.chapter, bLayout.tacticalTopWorldY, battleVp);
 
     var wokAuraImg = (eng.wokHeiTimer > 0 && quality !== 'low' && NS.Assets) ? NS.Assets.getImage('vfx', 'vfx_wokhei_aura') : null;
     for (var uIdx = 0; uIdx < eng.cells.length; uIdx++) {
@@ -1933,25 +1990,33 @@
     Art.fillRoundRect(ctx, 238, row1Y, 168, 48, 15, 'rgba(120, 53, 15, 0.92)', '#FACC15', 2.8);
     Art.drawStrokedText(ctx, '🪙 ' + eng.gold, 322, row1Y + 24, 'bold 24px sans-serif', '#FEF08A', '#2A1205', 4);
 
-    Art.drawGuochaoButton(ctx, 412, row1Y, 54, 48, {
+    Art.drawIconMedallion(ctx, 418, row1Y + 1, 46, 44, {
       theme: isMuted ? 'crimson' : 'jade',
-      label: isMuted ? '🔇' : '🔊',
-      font: 'bold 24px sans-serif',
+      icon: isMuted ? '🔇' : '🔊',
+      font: 'bold 22px sans-serif',
       pressed: this.isPressed('btn_toggle_mute')
     });
-    this.addHit('btn_toggle_mute', 412, row1Y, 54, 48);
+    this.addHit('btn_toggle_mute', 418, row1Y + 1, 46, 44);
 
     var speedUnlocked = state.save && state.save.speed2xUnlocked;
-    Art.drawGuochaoButton(ctx, 472, row1Y, 128, 48, {
-      theme: state.speed === 2 ? 'gold' : (speedUnlocked ? 'azure' : 'wood_pill'),
-      label: speedUnlocked ? (state.speed + 'x 倍速') : '🔒 2x',
-      font: 'bold 22px sans-serif',
-      textColor: state.speed === 2 || speedUnlocked ? '#FFFBEB' : '#4A2C1D',
-      lightStyle: !speedUnlocked && state.speed !== 2,
-      disabled: !speedUnlocked,
-      pressed: this.isPressed('btn_speed')
-    });
-    this.addHit('btn_speed', 472, row1Y, 128, 48);
+    if (speedUnlocked) {
+      Art.drawGuochaoButton(ctx, 470, row1Y, 130, 46, {
+        theme: state.speed === 2 ? 'gold' : 'azure',
+        label: state.speed + 'x 倍速',
+        font: 'bold 22px sans-serif',
+        textColor: '#FFFBEB',
+        pressed: this.isPressed('btn_speed')
+      });
+    } else {
+      Art.drawIconMedallion(ctx, 470, row1Y, 130, 46, {
+        theme: 'dark_locked',
+        icon: '🔒 2x',
+        font: 'bold 22px sans-serif',
+        labelColor: '#F3F4F6',
+        pressed: this.isPressed('btn_speed')
+      });
+    }
+    this.addHit('btn_speed', 470, row1Y, 130, 46);
 
     Art.drawGuochaoButton(ctx, 606, row1Y, 128, 48, {
       theme: 'wood_pill',
@@ -2042,28 +2107,6 @@
     var isTutV14Active = Boolean(eng.tutorialV14 && eng.tutorialV14.active && eng.phase === 'PLAYING');
     var isTutorialActive = Boolean(eng.tutorial && eng.tutorial.active && !eng.tutorial.done);
     var nearHint = eng.getNearSynergyHint ? eng.getNearSynergyHint() : null;
-    if (eng.activeSynergies.length > 0 && !isTutV14Active) {
-      if (!hasTopBanner || boss) {
-        var synKey = eng.activeSynergies.map(function (sy) { return sy.id || sy.name; }).join(',');
-        if (this._synCacheKey !== synKey) {
-          this._synCacheKey = synKey;
-          var firstSyn = eng.activeSynergies[0];
-          this._synCacheText = '✨' + firstSyn.name + '·' + firstSyn.desc + (eng.activeSynergies.length > 1 ? (' (+' + (eng.activeSynergies.length - 1) + ')') : '') + ' [?]';
-        }
-        var synText = this._synCacheText;
-        var synY = boss ? (dockTopY - 46) : (hudH + 6);
-        var synW = boss ? 520 : 640;
-        Art.fillRoundRect(ctx, 20, synY, synW, 34, 12, 'rgba(74, 44, 29, 0.92)', '#FACC15', 2.2);
-        Art.drawStrokedText(ctx, synText, 20 + synW * 0.5, synY + 17, 'bold 18px sans-serif', '#FEF08A', '#2A1205', 2.5);
-        this.addHit('btn_battle_synergy_guide', 20, synY - 5, synW, 44);
-      }
-    } else if (nearHint && !boss && !hasTopBanner && !isTutV14Active) {
-      var nhY = hudH + 6;
-      Art.fillRoundRect(ctx, 20, nhY, 410, 32, 12, 'rgba(42, 22, 10, 0.88)', '#FDE047', 2);
-      Art.drawStrokedText(ctx, '💡 ' + nearHint.text + ' [攻略]', 225, nhY + 16, 'bold 18px sans-serif', '#FEF08A', '#2A1205', 2.5);
-      this.addHit('btn_battle_synergy_guide', 20, nhY - 6, 410, 44);
-    }
-
     if (eng.combo >= 2 && eng.phase === 'PLAYING') {
       var cScale = 1 + (eng.comboBounce > 0 ? Math.sin((eng.comboBounce / 0.25) * Math.PI) * 0.24 : 0);
       ctx.save();
@@ -2092,35 +2135,94 @@
       ctx.restore();
     }
 
+    // v18: Unified 66px Tactical Wood-Grain Bar sitting directly atop the bottom dock (ZERO 140px empty brown gap!)
+    var tacY = layout.tacticalBarY;
+    var tacH = layout.tacticalBarH;
+    var tacGrad = Art.getCachedLinearGradient
+      ? Art.getCachedLinearGradient(ctx, 'battle_tac_wood_' + Math.round(tacY), 0, tacY, 0, tacY + tacH, [
+          [0, '#4E2B18'],
+          [0.5, '#422414'],
+          [1, '#381E10']
+        ])
+      : ctx.createLinearGradient(0, tacY, 0, tacY + tacH);
+    ctx.fillStyle = tacGrad;
+    ctx.fillRect(vp.viewLeft, tacY, vp.viewW, tacH);
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 224, 178, 0.06)';
+    for (var twg = tacY + 14; twg < tacY + tacH - 6; twg += 18) {
+      ctx.fillRect(vp.viewLeft, twg, vp.viewW, 2);
+    }
+    ctx.restore();
+    ctx.fillStyle = '#D97706';
+    ctx.fillRect(vp.viewLeft, tacY, vp.viewW, 2.5);
+
     var seenCat = {}, catList = [];
     for (var pk = 0; pk < eng.pickedCards.length; pk++) {
       var cat = eng.pickedCards[pk].category;
       if (!seenCat[cat]) { seenCat[cat] = 1; catList.push(cat); } else seenCat[cat] += 1;
     }
-    for (var cIdx = 0; cIdx < catList.length; cIdx++) {
+    var synPillW = catList.length > 0 ? 278 : 480;
+    var synPillX = 14;
+    var synPillY = tacY + 9;
+    var synPillH = 48;
+    var synPillText = '';
+    var synPillBorder = '#B45309';
+    if (eng.activeSynergies.length > 0) {
+      var synKey = eng.activeSynergies.map(function (sy) { return sy.id || sy.name; }).join(',');
+      if (this._synCacheKey !== synKey) {
+        this._synCacheKey = synKey;
+        var firstSyn = eng.activeSynergies[0];
+        this._synCacheText = '✨ ' + firstSyn.name + '·' + firstSyn.desc + (eng.activeSynergies.length > 1 ? (' (+' + (eng.activeSynergies.length - 1) + ')') : '');
+      }
+      synPillText = this._synCacheText;
+      synPillBorder = '#FACC15';
+    } else if (nearHint) {
+      synPillText = '💡 ' + nearHint.text;
+      synPillBorder = '#FDE047';
+    } else {
+      synPillText = '✨ 凑齐套餐享全队加成';
+    }
+    Art.fillRoundRect(ctx, synPillX, synPillY, synPillW, synPillH, 12, 'rgba(30, 14, 6, 0.80)', synPillBorder, 2);
+    Art.drawStrokedText(
+      ctx,
+      synPillText.length > (catList.length > 0 ? 14 : 24) ? (synPillText.slice(0, catList.length > 0 ? 13 : 23) + '…') : synPillText,
+      synPillX + synPillW * 0.5,
+      synPillY + synPillH * 0.5,
+      'bold 18px sans-serif',
+      eng.activeSynergies.length > 0 ? '#FEF08A' : '#FDE68A',
+      '#2A1205',
+      2.6
+    );
+    this.addHit('btn_battle_synergy_guide', synPillX, synPillY, synPillW, synPillH);
+
+    for (var cIdx = 0; cIdx < Math.min(4, catList.length); cIdx++) {
       var cMeta = Config.CATEGORY_META[catList[cIdx]];
-      var ix = 594 - cIdx * 62;
-      var iy = dockTopY - 42;
-      Art.fillRoundRect(ctx, ix, iy, 56, 32, 10, cMeta.color, OUTLINE, 2.5);
-      Art.drawStrokedText(ctx, cMeta.icon + seenCat[catList[cIdx]], ix + 28, iy + 16, 'bold 17px sans-serif', '#FFFFFF', TEXT_STROKE, 2.5);
+      var ix = 298 + cIdx * 52;
+      var iy = tacY + 11;
+      Art.fillRoundRect(ctx, ix, iy, 48, 44, 11, cMeta.color, OUTLINE, 2.2);
+      Art.drawStrokedText(ctx, cMeta.icon + seenCat[catList[cIdx]], ix + 24, iy + 22, 'bold 18px sans-serif', '#FFFFFF', TEXT_STROKE, 2.5);
     }
 
-    // Relocated right-edge safe bubble for Trial Durian (never clips platter or fridge corner!)
+    // Right side of tactical bar: sleek Trial Lv.3 Durian capsule (h=52) or intact snack status pill
+    var tx = 504, ty = tacY + 7, tw = 230, th = 52;
     if (!eng.trialUsed && eng.phase === 'PLAYING' && eng.getUnlockedEmptyCells().length > 0 && NS.Ad.canWatch('AD_05')) {
-      var tx = 656, ty = dockTopY - 90, tw = 78, th = 78;
       var tPressed = this.isPressed('btn_trial_durian');
-      Art.drawCandyButton(ctx, tx, ty, tw, th, {
-        topColor: '#A3E635', botColor: '#65A30D', bevelColor: '#365314', radius: 18,
-        pressed: tPressed
-      });
-      var dy = tPressed ? 4 : 0;
-      Art.drawFoodUnit(ctx, 'food_12', tx + 39, ty + 32 + dy, 0.56, 3, this.time, false, false);
-      Art.fillRoundRect(ctx, tx + 10, ty + 54 + dy, tw - 20, 19, 7, '#365314', null, 0);
-      Art.drawStrokedText(ctx, '试用', tx + 39, ty + 64 + dy, 'bold 18px sans-serif', '#FEF08A', null, 0);
-      ctx.fillStyle = '#FACC15'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(tx + 66, ty + 12 + dy, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      Art.drawStrokedText(ctx, '▶', tx + 67, ty + 12 + dy, 'bold 16px sans-serif', '#4A2C1D', null, 0);
+      var tDy = tPressed ? 2 : 0;
+      Art.fillRoundRect(ctx, tx, ty + 3, tw, th, 15, '#365314', null, 0);
+      var tGrad = ctx.createLinearGradient(tx, ty, tx, ty + th);
+      tGrad.addColorStop(0, '#84CC16');
+      tGrad.addColorStop(1, '#4D7C0F');
+      Art.fillRoundRect(ctx, tx, ty + tDy, tw, th, 15, tGrad, '#FEF08A', 2.5);
+      Art.fillRoundRect(ctx, tx + 8, ty + 4 + tDy, tw - 16, 15, 7, 'rgba(236, 252, 203, 0.25)', null, 0);
+      Art.drawStrokedText(ctx, '🎬 试用 Lv.3 榴莲重炮', tx + tw * 0.5, ty + th * 0.5 + tDy, 'bold 18px sans-serif', '#FFFBEB', '#1A2E05', 3.2);
       this.addHit('btn_trial_durian', tx, ty, tw, th);
+    } else {
+      var intactCnt = 0;
+      for (var snIdx = 0; snIdx < (eng.snacks ? eng.snacks.length : 0); snIdx++) {
+        if (eng.snacks[snIdx].state === 'intact') intactCnt++;
+      }
+      Art.fillRoundRect(ctx, tx, ty + 2, tw, th - 4, 14, 'rgba(30, 14, 6, 0.80)', '#92400E', 2);
+      Art.drawStrokedText(ctx, '🛡️ 夜宵完好 ' + intactCnt + '/' + ((eng.snacks && eng.snacks.length) || 5), tx + tw * 0.5, ty + th * 0.5, 'bold 18px sans-serif', '#FEF3C7', '#2A1205', 3);
     }
 
     // Banners cleanly pushed below tutorial bar when tutorialV14 is active (zero overlap!)
@@ -3229,7 +3331,7 @@
 
     Art.drawGuochaoButton(ctx, 182, 806, 386, 54, { theme: 'azure', label: state.save.miniProgramAdded ? '已收藏我的小程序' : '添加到我的小程序 (+50币)', font: 'bold 20px sans-serif' });
     this.addHit('btn_add_my_miniprogram', 182, 806, 386, 54);
-    Art.drawStrokedText(ctx, '当前版本：' + (Config.APP_VERSION || 'v1.7.0'), 375, 888, 'bold 20px sans-serif', '#78350F', null, 0);
+    Art.drawStrokedText(ctx, '当前版本：' + (Config.APP_VERSION || 'v1.8.0'), 375, 888, 'bold 20px sans-serif', '#78350F', null, 0);
   };
 
   Renderer.prototype._renderLegalModal = function (ctx, legalType) {
