@@ -8,7 +8,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function () {
   'use strict';
 
-  var APP_VERSION = 'v1.9.0';
+  var APP_VERSION = 'v1.10.0';
 
   var CANVAS = {
     WIDTH: 750,

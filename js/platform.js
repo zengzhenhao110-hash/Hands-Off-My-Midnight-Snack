@@ -107,32 +107,42 @@
     }
 
     function readSysOrRect() {
+      var hasDomCanvas = !api && canvas && typeof canvas.getBoundingClientRect === 'function' && (typeof document !== 'undefined' || canvas.nodeType === 1);
+      var domRect = null;
+      if (hasDomCanvas) {
+        var rawR = canvas.getBoundingClientRect();
+        if (rawR && rawR.width > 10 && rawR.height > 10) domRect = rawR;
+      }
       var sys = _simulatedDevice;
       if (!sys && api && typeof api.getSystemInfoSync === 'function') {
         try { sys = api.getSystemInfoSync(); } catch (e) { sys = null; }
       }
       if (sys && sys.windowWidth > 0 && sys.windowHeight > 0) {
         return {
-          left: 0,
-          top: 0,
+          left: domRect ? (domRect.left || 0) : 0,
+          top: domRect ? (domRect.top || 0) : 0,
+          rectWidth: domRect ? domRect.width : sys.windowWidth,
+          rectHeight: domRect ? domRect.height : sys.windowHeight,
           width: sys.windowWidth,
           height: sys.windowHeight,
           rawDpr: sys.pixelRatio || 2
         };
       }
       if (canvas && typeof canvas.getBoundingClientRect === 'function') {
-        var r = canvas.getBoundingClientRect();
+        var r = domRect || canvas.getBoundingClientRect();
         if (r && r.width > 10 && r.height > 10) {
           return {
             left: r.left || 0,
             top: r.top || 0,
+            rectWidth: r.width,
+            rectHeight: r.height,
             width: r.width,
             height: r.height,
             rawDpr: root.devicePixelRatio || 1
           };
         }
       }
-      return { left: 0, top: 0, width: 375, height: 667, rawDpr: root.devicePixelRatio || 1 };
+      return { left: 0, top: 0, rectWidth: 375, rectHeight: 667, width: 375, height: 667, rawDpr: root.devicePixelRatio || 1 };
     }
 
     function updateMetrics() {
@@ -142,8 +152,8 @@
       var nextCssH = info.height;
       cachedRect.left = info.left;
       cachedRect.top = info.top;
-      cachedRect.width = nextCssW;
-      cachedRect.height = nextCssH;
+      cachedRect.width = info.rectWidth || nextCssW;
+      cachedRect.height = info.rectHeight || nextCssH;
       lastRectSyncTs = Date.now();
       rectDirty = false;
 
@@ -222,7 +232,8 @@
     }
 
     function refreshRectIfNeeded(force) {
-      if (api || _simulatedDevice || !canvas || typeof canvas.getBoundingClientRect !== 'function') return;
+      if (api || !canvas || typeof canvas.getBoundingClientRect !== 'function') return;
+      if (_simulatedDevice && typeof document === 'undefined' && canvas.nodeType !== 1) return;
       var now = Date.now();
       if (!force && !rectDirty && now - lastRectSyncTs <= 120) return;
       lastRectSyncTs = now;
@@ -232,7 +243,9 @@
       var sizeChanged = Math.abs(r.width - cachedRect.width) > 0.5 || Math.abs(r.height - cachedRect.height) > 0.5;
       cachedRect.left = r.left || 0;
       cachedRect.top = r.top || 0;
-      if (sizeChanged) {
+      cachedRect.width = r.width;
+      cachedRect.height = r.height;
+      if (sizeChanged && !_simulatedDevice) {
         updateMetrics();
       }
     }
@@ -441,6 +454,7 @@
       var capLeft = Math.min(logicalW, Math.max(400, Math.round((menu.left - offsetX) / scale)));
       var capBottom = Math.max(0, Math.round((menu.bottom - offsetY) / scale));
       var capTop = Math.max(top, Math.round((menu.top - offsetY) / scale));
+      var capTopY = Math.round(screenTopY + menu.top / scale);
       var capLeftX = Math.min(logicalW, Math.max(400, Math.round(screenLeftX + menu.left / scale)));
       var capBottomY = Math.round(screenTopY + menu.bottom / scale) + 10;
       return {
@@ -449,6 +463,7 @@
         capsuleLeft: capLeft,
         capsuleBottom: capBottom,
         capsuleTop: capTop,
+        capsuleTopY: capTopY,
         capsuleWidth: Math.round(menu.width / scale),
         capsuleHeight: Math.round(menu.height / scale),
         screenLeftX: screenLeftX,
@@ -470,6 +485,7 @@
       bottom: bottom,
       capsuleLeft: 540,
       capsuleBottom: Math.max(112, top + 68),
+      capsuleTopY: Math.round(safeTopY + 8),
       capsuleWidth: 174,
       capsuleHeight: 60,
       screenLeftX: screenLeftX,
@@ -502,6 +518,7 @@
         bottom: 0,
         capsuleLeft: 540,
         capsuleBottom: 112,
+        capsuleTopY: 44,
         capsuleWidth: 174,
         capsuleHeight: 60,
         screenLeftX: vp.viewLeft,
@@ -522,6 +539,7 @@
         bottom: 0,
         capsuleLeft: 550,
         capsuleBottom: 112,
+        capsuleTopY: 44,
         capsuleWidth: 174,
         capsuleHeight: 60,
         screenLeftX: vp.viewLeft,
@@ -541,6 +559,7 @@
       bottom: 0,
       capsuleLeft: 750,
       capsuleBottom: 0,
+      capsuleTopY: Math.round(vp.viewTop),
       capsuleWidth: 0,
       capsuleHeight: 0,
       screenLeftX: vp.viewLeft,

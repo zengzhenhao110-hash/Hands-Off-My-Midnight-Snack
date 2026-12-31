@@ -419,6 +419,122 @@
     ctx.restore();
   }
 
+  // v1.10.0: 暖国潮手绘 Canvas 矢量小图标（替代系统橙色方块 Emoji，清晰不压边）
+  function drawUiVectorIcon(ctx, kind, cx, cy, size, color, strokeColor) {
+    var sz = size || 24;
+    var r = sz * 0.5;
+    var col = color || '#FFFBEB';
+    var stk = strokeColor || '#2A1205';
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    if (kind === 'pause') {
+      var bw = sz * 0.24;
+      var bh = sz * 0.72;
+      var gap = sz * 0.11;
+      fillRoundRect(ctx, -gap - bw, -bh * 0.5, bw, bh, bw * 0.4, col, stk, Math.max(1.8, sz * 0.09));
+      fillRoundRect(ctx, gap, -bh * 0.5, bw, bh, bw * 0.4, col, stk, Math.max(1.8, sz * 0.09));
+    } else if (kind === 'play') {
+      ctx.fillStyle = col;
+      ctx.strokeStyle = stk;
+      ctx.lineWidth = Math.max(2, sz * 0.11);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.48, -r * 0.68);
+      ctx.lineTo(r * 0.70, 0);
+      ctx.lineTo(-r * 0.48, r * 0.68);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+    } else if (kind === 'retry' || kind === 'refresh') {
+      var arcR = r * 0.66;
+      ctx.strokeStyle = stk;
+      ctx.lineWidth = Math.max(4.4, sz * 0.24);
+      ctx.beginPath();
+      ctx.arc(0, 0, arcR, -Math.PI * 0.78, Math.PI * 0.76);
+      ctx.stroke();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(2.4, sz * 0.14);
+      ctx.beginPath();
+      ctx.arc(0, 0, arcR, -Math.PI * 0.78, Math.PI * 0.76);
+      ctx.stroke();
+      var ax = Math.cos(-Math.PI * 0.78) * arcR;
+      var ay = Math.sin(-Math.PI * 0.78) * arcR;
+      ctx.fillStyle = col;
+      ctx.strokeStyle = stk;
+      ctx.lineWidth = Math.max(1.4, sz * 0.07);
+      ctx.beginPath();
+      ctx.moveTo(ax - r * 0.26, ay + r * 0.30);
+      ctx.lineTo(ax - r * 0.08, ay - r * 0.24);
+      ctx.lineTo(ax + r * 0.38, ay + r * 0.04);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (kind === 'audio') {
+      ctx.fillStyle = col;
+      ctx.strokeStyle = stk;
+      ctx.lineWidth = Math.max(1.8, sz * 0.09);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.78, -r * 0.28);
+      ctx.lineTo(-r * 0.36, -r * 0.28);
+      ctx.lineTo(r * 0.08, -r * 0.64);
+      ctx.lineTo(r * 0.08, r * 0.64);
+      ctx.lineTo(-r * 0.36, r * 0.28);
+      ctx.lineTo(-r * 0.78, r * 0.28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(2, sz * 0.10);
+      ctx.beginPath(); ctx.arc(r * 0.14, 0, r * 0.32, -0.78, 0.78); ctx.stroke();
+      ctx.beginPath(); ctx.arc(r * 0.14, 0, r * 0.58, -0.72, 0.72); ctx.stroke();
+    } else if (kind === 'book') {
+      ctx.fillStyle = col;
+      ctx.strokeStyle = stk;
+      ctx.lineWidth = Math.max(1.8, sz * 0.09);
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.44);
+      ctx.lineTo(-r * 0.76, -r * 0.58);
+      ctx.lineTo(-r * 0.76, r * 0.46);
+      ctx.lineTo(0, r * 0.62);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.44);
+      ctx.lineTo(r * 0.76, -r * 0.58);
+      ctx.lineTo(r * 0.76, r * 0.46);
+      ctx.lineTo(0, r * 0.62);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = stk;
+      ctx.lineWidth = Math.max(1.4, sz * 0.07);
+      ctx.beginPath(); ctx.moveTo(0, -r * 0.44); ctx.lineTo(0, r * 0.62); ctx.stroke();
+    } else if (kind === 'home') {
+      ctx.fillStyle = col;
+      ctx.strokeStyle = stk;
+      ctx.lineWidth = Math.max(1.8, sz * 0.09);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.58, -r * 0.04);
+      ctx.lineTo(-r * 0.58, r * 0.64);
+      ctx.lineTo(r * 0.58, r * 0.64);
+      ctx.lineTo(r * 0.58, -r * 0.04);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.80, r * 0.02);
+      ctx.lineTo(0, -r * 0.72);
+      ctx.lineTo(r * 0.80, r * 0.02);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      fillRoundRect(ctx, -r * 0.20, r * 0.18, r * 0.40, r * 0.46, r * 0.16, stk, null, 0);
+    }
+    ctx.restore();
+  }
+
   function drawGuochaoButton(ctx, x, y, w, h, opts) {
     opts = opts || {};
     var theme = opts.theme || 'jade';
@@ -431,18 +547,40 @@
     var pressed = phys.pressed;
     var disabled = Boolean(opts.disabled);
     var hasSub = Boolean(opts.subLabel && String(opts.subLabel).trim().length > 0);
+    var hasVecIcon = Boolean(opts.vectorIcon && !hasSub && theme !== 'arrow_l' && theme !== 'arrow_r');
     var imgKey = GUOCHAO_BTN_IMG_MAP[theme] || 'ui_btn_jade';
     var btnImg = NS.Assets ? NS.Assets.getImage('ui', imgKey) : null;
-
-    if (!btnImg) {
-      drawCandyButton(ctx, x, y, w, h, Object.assign({}, opts, { legacyCandy: true }));
-      return;
-    }
 
     var cx = x + w * 0.5;
     var cy = y + h * 0.5 + (pressed ? (3 * phys.pressEase) : 0);
     var scaleX = phys.scale;
     var scaleY = phys.scale;
+
+    if (!btnImg) {
+      var candyOpts = hasVecIcon ? Object.assign({}, opts, { legacyCandy: true, label: '' }) : Object.assign({}, opts, { legacyCandy: true });
+      drawCandyButton(ctx, x, y, w, h, candyOpts);
+      if (hasVecIcon) {
+        ctx.save();
+        if (disabled) ctx.globalAlpha = 0.48;
+        ctx.translate(cx, cy);
+        ctx.scale(scaleX, scaleY);
+        var fFallback = opts.font || 'bold 22px sans-serif';
+        ctx.font = fFallback;
+        var lTextFb = String(opts.label || '');
+        var lWFb = lTextFb ? ctx.measureText(lTextFb).width : 0;
+        var icSzFb = opts.iconSize || 24;
+        var gapFb = lTextFb ? 8 : 0;
+        var totWFb = icSzFb + gapFb + lWFb;
+        var startXFb = -totWFb * 0.5;
+        var icColFb = opts.iconColor || opts.textColor || '#FFFBEB';
+        drawUiVectorIcon(ctx, opts.vectorIcon, startXFb + icSzFb * 0.5, 0, icSzFb, icColFb, '#2A1205');
+        if (lTextFb) {
+          drawStrokedText(ctx, lTextFb, startXFb + icSzFb + gapFb, 0, fFallback, opts.textColor || '#FFFBEB', '#2A1205', 3.8, 'left');
+        }
+        ctx.restore();
+      }
+      return;
+    }
 
     ctx.save();
     if (disabled) ctx.globalAlpha = 0.48;
@@ -459,8 +597,27 @@
       drawNineSlice(ctx, btnImg, -w * 0.5, -h * 0.5, w, h, Math.min(26, Math.round(Math.min(w, h) * 0.34)));
     }
 
-    if (opts.label && theme !== 'arrow_l' && theme !== 'arrow_r') {
-      var labelY = hasSub ? (-h * 0.14) : 0;
+    if (hasVecIcon) {
+      var isWoodPillVec = theme === 'wood_pill' || (opts.lightStyle && theme !== 'wood_sq');
+      if (isWoodPillVec) {
+        fillRoundRect(ctx, -w * 0.44, -h * 0.36, w * 0.88, h * 0.72, Math.min(14, h * 0.3), 'rgba(36, 16, 6, 0.56)', null, 0);
+      }
+      var vFont = opts.font || 'bold 22px sans-serif';
+      ctx.font = vFont;
+      var vLabel = String(opts.label || '');
+      var vLabelW = vLabel ? ctx.measureText(vLabel).width : 0;
+      var vIconSz = opts.iconSize || 24;
+      var vGap = vLabel ? 8 : 0;
+      var vTotalW = vIconSz + vGap + vLabelW;
+      var vStartX = -vTotalW * 0.5;
+      var vTextCol = isWoodPillVec ? '#FFFBEB' : (opts.textColor || '#FFFBEB');
+      var vIconCol = opts.iconColor || vTextCol;
+      drawUiVectorIcon(ctx, opts.vectorIcon, vStartX + vIconSz * 0.5, 0, vIconSz, vIconCol, '#2A1205');
+      if (vLabel) {
+        drawStrokedText(ctx, vLabel, vStartX + vIconSz + vGap, 0, vFont, vTextCol, '#2A1205', 3.8, 'left');
+      }
+    } else if (opts.label && theme !== 'arrow_l' && theme !== 'arrow_r') {
+      var labelY = hasSub ? (theme === 'wood_sq' ? (-h * 0.14) : (-h * 0.16)) : 0;
       var isWoodPill = theme === 'wood_pill' || (opts.lightStyle && theme !== 'wood_sq');
       if (isWoodPill) {
         fillRoundRect(ctx, -w * 0.44, -h * 0.36, w * 0.88, h * 0.72, Math.min(14, h * 0.3), 'rgba(36, 16, 6, 0.56)', null, 0);
@@ -471,8 +628,9 @@
       }
     }
     if (hasSub && theme !== 'arrow_l' && theme !== 'arrow_r') {
+      var subY = theme === 'wood_sq' ? (h * 0.29) : (h * 0.22);
       drawStrokedText(
-        ctx, opts.subLabel, 0, h * 0.29,
+        ctx, opts.subLabel, 0, subY,
         opts.subFont || 'bold 18px sans-serif',
         theme === 'wood_sq' ? '#FFFBEB' : (opts.subColor || '#FEF08A'),
         '#3B1F0E',
@@ -1994,23 +2152,33 @@
           ctx.beginPath(); ctx.arc(0, 0, 26 + (1 - castFlash) * 28, 0, Math.PI * 2); ctx.stroke();
           ctx.restore();
         }
-        var barW = 58, barH = 7;
+        var barW = 58, barH = 9;
         var barX = Math.round(x - 29);
         var barY = Math.round(footY + 6);
-        fillRoundRect(ctx, barX, barY, barW, barH, 3.5, 'rgba(30, 14, 6, 0.82)', castFlash > 0 ? '#FEF08A' : '#F59E0B', 1.5);
+        var readyPulse = chargeRatio >= 0.90 ? (0.5 + 0.5 * Math.sin(t * 10)) : 0;
+        if (chargeRatio >= 0.90 && castFlash <= 0) {
+          ctx.save();
+          ctx.globalAlpha = 0.35 + 0.30 * readyPulse;
+          fillRoundRect(ctx, barX - 2, barY - 2, barW + 4, barH + 4, 6, '#FACC15', null, 0);
+          ctx.restore();
+        }
+        fillRoundRect(ctx, barX, barY, barW, barH, 4.5, 'rgba(20, 9, 4, 0.90)', '#1C0D06', 2);
+        roundRectPath(ctx, barX + 1, barY + 1, barW - 2, barH - 2, 3.5);
+        ctx.strokeStyle = castFlash > 0 ? '#FEF08A' : (chargeRatio >= 0.90 ? '#FDE047' : '#D97706');
+        ctx.lineWidth = 1;
+        ctx.stroke();
         var effRatio = castFlash > 0 ? 1 : chargeRatio;
-        var fillW = Math.round((barW - 3) * effRatio);
+        var fillW = Math.round((barW - 4) * effRatio);
         if (fillW >= 2) {
-          var readyPulse = chargeRatio >= 0.85 ? (0.5 + 0.5 * Math.sin(t * 10)) : 0;
           var barFill = castFlash > 0
             ? '#FFFBEB'
-            : (chargeRatio >= 0.85 ? '#FACC15' : '#38BDF8');
-          fillRoundRect(ctx, barX + 1.5, barY + 1.5, fillW, barH - 3, 2, barFill, null, 0);
+            : (chargeRatio >= 0.90 ? '#FACC15' : '#38BDF8');
+          fillRoundRect(ctx, barX + 2, barY + 2, fillW, barH - 4, 2.5, barFill, null, 0);
           var sheenColor = castFlash > 0
-            ? 'rgba(254, 240, 138, 0.90)'
-            : (chargeRatio >= 0.85 ? ('rgba(254, 240, 138, ' + (0.45 + 0.45 * readyPulse).toFixed(2) + ')') : '#7DD3FC');
+            ? 'rgba(254, 240, 138, 0.92)'
+            : (chargeRatio >= 0.90 ? ('rgba(254, 240, 138, ' + (0.50 + 0.40 * readyPulse).toFixed(2) + ')') : '#7DD3FC');
           ctx.fillStyle = sheenColor;
-          ctx.fillRect(barX + 2, barY + 1.5, Math.max(1, fillW - 1), 2);
+          ctx.fillRect(barX + 2.5, barY + 2, Math.max(1, fillW - 1), 2);
         }
       }
     }
@@ -2803,7 +2971,16 @@
         var mxTp = (ta.x + tb.x) * 0.5 + (tb.y - ta.y) * 0.16;
         var myTp = (ta.y + tb.y) * 0.5 - (tb.x - ta.x) * 0.12 - 28;
         ctx.save();
-        ctx.strokeStyle = 'rgba(216, 180, 254, 0.90)';
+        // Dual-layer soft outer glow underneath dashed energy arc
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.38)';
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ta.x, ta.y);
+        ctx.quadraticCurveTo(mxTp, myTp, tb.x, tb.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(233, 213, 255, 0.88)';
         ctx.lineWidth = 4.5;
         ctx.setLineDash([12, 8]);
         ctx.lineDashOffset = -(time || 0) * 44;
@@ -2812,6 +2989,19 @@
         ctx.quadraticCurveTo(mxTp, myTp, tb.x, tb.y);
         ctx.stroke();
         ctx.setLineDash([]);
+
+        // Two flowing energy orbs along the quadratic curve
+        for (var oiTp = 0; oiTp < 2; oiTp++) {
+          var pTp = ((time || 0) * 0.7 + oiTp * 0.5) % 1;
+          var invTp = 1 - pTp;
+          var oxTp = invTp * invTp * ta.x + 2 * invTp * pTp * mxTp + pTp * pTp * tb.x;
+          var oyTp = invTp * invTp * ta.y + 2 * invTp * pTp * myTp + pTp * pTp * tb.y;
+          ctx.fillStyle = '#38BDF8';
+          ctx.beginPath(); ctx.arc(oxTp, oyTp, 6.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#FEF08A';
+          ctx.beginPath(); ctx.arc(oxTp, oyTp, 3.2, 0, Math.PI * 2); ctx.fill();
+        }
+
         var angTp = Math.atan2(tb.y - myTp, tb.x - mxTp);
         ctx.translate(tb.x, tb.y);
         ctx.rotate(angTp);
@@ -3012,7 +3202,7 @@
     var cx = prop.x + shakeX;
     var cy = prop.y;
     var pType = prop.type || 'breakable_egg';
-    var badgeLabel = '敲碎+' + (prop.bountyGold || 80) + '币';
+    var badgeLabel = '+' + (prop.bountyGold || 80) + '金';
     var badgeBg = '#78350F';
     var badgeBorder = '#FACC15';
     var barColor = '#FACC15';
@@ -3020,7 +3210,7 @@
     ctx.fillStyle = 'rgba(74, 44, 29, 0.24)';
     ctx.beginPath(); ctx.ellipse(cx, cy + 28, 30, 10, 0, 0, Math.PI * 2); ctx.fill();
     if (pType === 'breakable_ice_cube') {
-      badgeLabel = '解冻Lv.2';
+      badgeLabel = '解冻2级';
       badgeBg = '#0C4A6E';
       badgeBorder = '#7DD3FC';
       barColor = '#38BDF8';
@@ -3028,7 +3218,7 @@
       fillRoundRect(ctx, cx - 20, cy - 20, 18, 18, 6, 'rgba(255, 255, 255, 0.72)', null, 0);
       drawStrokedText(ctx, '🧊', cx, cy + 2, 'bold 30px sans-serif', '#FFFFFF', '#0369A1', 2);
     } else if (pType === 'breakable_vault') {
-      badgeLabel = '宝箱+' + (prop.bountyGold || 160) + '币';
+      badgeLabel = '+' + (prop.bountyGold || 160) + '金';
       badgeBg = '#713F12';
       badgeBorder = '#FDE047';
       barColor = '#FACC15';
@@ -3044,7 +3234,7 @@
         fillRoundRect(ctx, cx - 8, cy - 10, 16, 16, 4, '#FEF08A', '#78350F', 2.2);
       }
     } else if (pType === 'breakable_spice_jar') {
-      badgeLabel = '爆辣炸裂';
+      badgeLabel = '爆辣弹';
       badgeBg = '#7F1D1D';
       badgeBorder = '#FB923C';
       barColor = '#EF4444';
@@ -3085,11 +3275,9 @@
     var hpPct = Math.max(0, Math.min(1, prop.hp / Math.max(1, prop.maxHp)));
     fillRoundRect(ctx, cx - 28, cy - 42, 56, 8, 4, '#29150A', OUTLINE, 2);
     fillRoundRect(ctx, cx - 26, cy - 40, Math.max(4, 52 * hpPct), 4, 2, barColor, null, 0);
-    var pulse = 1 + Math.sin(t * 5.5) * 0.06;
-    ctx.translate(cx, cy + 32);
-    ctx.scale(pulse, pulse);
-    fillRoundRect(ctx, -56, -13, 112, 26, 9, badgeBg, badgeBorder, 2.5);
-    drawStrokedText(ctx, badgeLabel, 0, 0, 'bold 18px sans-serif', '#FEF08A', OUTLINE, 2.5);
+    // v1.10.0: 铭牌宽严格 88px (<= 90px < 102px 格宽)，去掉文字 pulse 缩放，相邻留空 >= 14px
+    fillRoundRect(ctx, cx - 44, cy + 21, 88, 22, 8, badgeBg, badgeBorder, 2);
+    drawStrokedText(ctx, badgeLabel, cx, cy + 32, 'bold 16px sans-serif', '#FEF08A', OUTLINE, 2.2);
     ctx.restore();
   }
 
@@ -4067,6 +4255,7 @@
     setButtonFeedbackState: setButtonFeedbackState,
     drawCandyButton: drawCandyButton,
     drawIconMedallion: drawIconMedallion,
+    drawUiVectorIcon: drawUiVectorIcon,
     drawGuochaoButton: drawGuochaoButton,
     drawCoinIcon: drawCoinIcon,
     drawCoinLabel: drawCoinLabel,

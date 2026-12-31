@@ -228,10 +228,24 @@ function splitDualSubpackages(outDir) {
     'ui_tutorial_hand.png', 'ui_praise_ribbon.png', 'icon_home_theme.png',
     'ui_panel_scroll.png', 'icon_cat_econ.png', 'icon_cat_spicy.png', 'icon_cat_frost.png', 'icon_cat_crit.png',
     'icon_reward_coins_s.png', 'icon_reward_coins_l.png', 'icon_reward_ticket.png',
-    'icon_reward_ingredients.png', 'icon_reward_shards.png', 'icon_reward_skin_burger.png', 'icon_reward_title_badge.png'
+    'icon_reward_ingredients.png', 'icon_reward_shards.png', 'icon_reward_skin_burger.png', 'icon_reward_title_badge.png',
+    'chef_girl_cheer.png', 'chef_girl_happy.png', 'chef_girl_shock.png',
+    'icon_talent_atk.png', 'icon_talent_gold.png', 'icon_talent_slot.png',
+    'icon_adfree_ticket.png', 'bowl_base.png', 'icon_tip_bulb.png',
+    'chef_spatula.png', 'icon_wokhei.png', 'wave_bar_frame.png',
+    'icon_boss_crown.png', 'icon_enemy_head.png', 'icon_wave_flag.png'
   ].forEach(function (f) { moveFile('assets/ui/' + f, 'chapter_expand'); });
 
-  ['vfx_enemy_ink.png', 'vfx_enemy_web.png', 'vfx_slime_trail.png', 'vfx_coin_glow.png', 'vfx_debris_shards.png', 'vfx_ko_flash.png', 'vfx_boss_aura.png', 'vfx_enemy_shockwave.png', 'vfx_upgrade_arrow.png', 'vfx_chest_open_glow.png', 'vfx_shop_burst.png', 'vfx_coin_shower.png', 'vfx_enemy_bite.png', 'vfx_heal_heart.png'].forEach(function (f) {
+  [
+    'vfx_enemy_ink.png', 'vfx_enemy_web.png', 'vfx_slime_trail.png', 'vfx_coin_glow.png', 'vfx_debris_shards.png',
+    'vfx_ko_flash.png', 'vfx_boss_aura.png', 'vfx_enemy_shockwave.png', 'vfx_upgrade_arrow.png', 'vfx_chest_open_glow.png',
+    'vfx_shop_burst.png', 'vfx_coin_shower.png', 'vfx_enemy_bite.png', 'vfx_heal_heart.png',
+    'proj_punch_wave.png', 'proj_durian_bomb.png', 'proj_boba_pearl.png', 'proj_fry_arrow.png',
+    'vfx_spatula_slam.png', 'vfx_wokhei_aura.png', 'vfx_crit_burst.png', 'vfx_lightning_arc.png',
+    'vfx_hit_element.png', 'vfx_synergy_link.png', 'vfx_merge_ring.png', 'vfx_hit_shield.png',
+    'vfx_hit_spark.png', 'vfx_status_dizzy.png', 'vfx_punch_wind.png', 'vfx_steal_sweat.png',
+    'vfx_walk_dust.png', 'vfx_fly_feather.png'
+  ].forEach(function (f) {
     moveFile('assets/vfx/' + f, 'chapter_expand');
   });
 
@@ -344,6 +358,160 @@ function buildTarget(targetName, platformConst, projectConfigFile) {
     distCfgText = distCfgText.replace(/,(\s*\};)/g, '$1');
     fs.writeFileSync(distCfgPath, distCfgText, 'utf8');
   }
+
+function safeMinifyJs(code, fileLabel) {
+  var out = '';
+  var i = 0;
+  var n = code.length;
+  var prevSig = '';
+  var prevWord = '';
+  var REGEX_PREV_WORDS = {
+    'return': 1, 'throw': 1, 'case': 1, 'delete': 1, 'void': 1, 'typeof': 1,
+    'yield': 1, 'await': 1, 'in': 1, 'instanceof': 1, 'new': 1, 'of': 1,
+    'else': 1, 'do': 1
+  };
+  var REGEX_PREV_CHARS = '([{,;:?=!&|^~+-*/%<>';
+
+  function isIdentStart(c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c === '_' || c === '$'; }
+  function isIdentPart(c) { return isIdentStart(c) || (c >= '0' && c <= '9'); }
+  function canStartRegex() {
+    if (!prevSig) return true;
+    if (prevWord && REGEX_PREV_WORDS[prevWord]) return true;
+    return REGEX_PREV_CHARS.indexOf(prevSig) !== -1;
+  }
+
+  while (i < n) {
+    var ch = code[i];
+    var next = code[i + 1];
+
+    // Line comment
+    if (ch === '/' && next === '/') {
+      i += 2;
+      while (i < n && code[i] !== '\n') i++;
+      continue;
+    }
+
+    // Block comment
+    if (ch === '/' && next === '*') {
+      var hasNl = false;
+      i += 2;
+      while (i < n && !(code[i] === '*' && code[i + 1] === '/')) {
+        if (code[i] === '\n') hasNl = true;
+        i++;
+      }
+      i += 2;
+      out += hasNl ? '\n' : ' ';
+      continue;
+    }
+
+    // Single or double quoted string
+    if (ch === '"' || ch === "'") {
+      var q = ch;
+      out += ch;
+      i++;
+      while (i < n) {
+        var sc = code[i];
+        out += sc;
+        i++;
+        if (sc === '\\' && i < n) { out += code[i]; i++; }
+        else if (sc === q) break;
+      }
+      prevSig = q;
+      prevWord = '';
+      continue;
+    }
+
+    // Template literal (simple safe copy)
+    if (ch === '`') {
+      out += ch;
+      i++;
+      while (i < n) {
+        var tc = code[i];
+        out += tc;
+        i++;
+        if (tc === '\\' && i < n) { out += code[i]; i++; }
+        else if (tc === '`') break;
+      }
+      prevSig = '`';
+      prevWord = '';
+      continue;
+    }
+
+    // Regex literal
+    if (ch === '/' && canStartRegex()) {
+      out += ch;
+      i++;
+      var inClass = false;
+      while (i < n) {
+        var rc = code[i];
+        out += rc;
+        i++;
+        if (rc === '\\' && i < n) { out += code[i]; i++; }
+        else if (rc === '[') inClass = true;
+        else if (rc === ']') inClass = false;
+        else if (rc === '/' && !inClass) break;
+        else if (rc === '\n') break;
+      }
+      while (i < n && isIdentStart(code[i])) { out += code[i]; i++; }
+      prevSig = 'r';
+      prevWord = '';
+      continue;
+    }
+
+    // Identifier / keyword
+    if (isIdentStart(ch)) {
+      var wStart = i;
+      i++;
+      while (i < n && isIdentPart(code[i])) i++;
+      var word = code.slice(wStart, i);
+      out += word;
+      prevSig = 'w';
+      prevWord = word;
+      continue;
+    }
+
+    // Whitespace tracking
+    if (ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n') {
+      out += ch;
+      i++;
+      continue;
+    }
+
+    out += ch;
+    prevSig = ch;
+    prevWord = '';
+    i++;
+  }
+
+  var lines = out.split(/\r?\n/);
+  var cleaned = [];
+  for (var li = 0; li < lines.length; li++) {
+    var trimmed = lines[li].trim();
+    if (trimmed) cleaned.push(trimmed);
+  }
+  var result = cleaned.join('\n') + '\n';
+  try {
+    // Syntax check minified JS before emitting
+    new Function(result);
+  } catch (err) {
+    throw new Error('[safeMinifyJs] Syntax check failed for ' + (fileLabel || 'unknown') + ': ' + err.message);
+  }
+  return result;
+}
+
+  var jsDir = path.join(outDir, 'js');
+  var origJsBytes = 0;
+  var minJsBytes = 0;
+  fs.readdirSync(jsDir).forEach(function (file) {
+    if (!/\.js$/i.test(file)) return;
+    var fp = path.join(jsDir, file);
+    var src = fs.readFileSync(fp, 'utf8');
+    origJsBytes += Buffer.byteLength(src, 'utf8');
+    var min = safeMinifyJs(src, targetName + '/js/' + file);
+    fs.writeFileSync(fp, min, 'utf8');
+    minJsBytes += Buffer.byteLength(min, 'utf8');
+  });
+  console.log('[minify] ' + targetName + ' js: ' + (origJsBytes / 1024).toFixed(1) + ' KB -> ' + (minJsBytes / 1024).toFixed(1) + ' KB (saved ' + ((origJsBytes - minJsBytes) / 1024).toFixed(1) + ' KB)');
 
   var stats = calcDirStats(outDir, true);
   var totalStats = calcDirStats(outDir, false);

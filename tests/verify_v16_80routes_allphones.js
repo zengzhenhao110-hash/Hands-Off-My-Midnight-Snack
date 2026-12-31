@@ -119,7 +119,7 @@ function calcDirSize(dirPath, excludeSubpkg) {
 console.log('=== V16 80-Route / All-Device / Pure-Node Audio / Package Verification ===');
 
 // 1. Version
-assert(/^v1\.[6-9]\./.test(Config.APP_VERSION), 'Config.APP_VERSION >= v1.6.0 (' + Config.APP_VERSION + ')');
+assert(/^v1\.([6-9]|[1-9]\d)\./.test(Config.APP_VERSION), 'Config.APP_VERSION >= v1.6.0 (' + Config.APP_VERSION + ')');
 
 // 2. 80/80 Unique Routes & Chapter Mechanics
 (function () {

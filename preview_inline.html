@@ -542,7 +542,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function () {
   'use strict';
 
-  var APP_VERSION = 'v1.9.0';
+  var APP_VERSION = 'v1.10.0';
 
   var CANVAS = {
     WIDTH: 750,
@@ -3529,32 +3529,42 @@
     }
 
     function readSysOrRect() {
+      var hasDomCanvas = !api && canvas && typeof canvas.getBoundingClientRect === 'function' && (typeof document !== 'undefined' || canvas.nodeType === 1);
+      var domRect = null;
+      if (hasDomCanvas) {
+        var rawR = canvas.getBoundingClientRect();
+        if (rawR && rawR.width > 10 && rawR.height > 10) domRect = rawR;
+      }
       var sys = _simulatedDevice;
       if (!sys && api && typeof api.getSystemInfoSync === 'function') {
         try { sys = api.getSystemInfoSync(); } catch (e) { sys = null; }
       }
       if (sys && sys.windowWidth > 0 && sys.windowHeight > 0) {
         return {
-          left: 0,
-          top: 0,
+          left: domRect ? (domRect.left || 0) : 0,
+          top: domRect ? (domRect.top || 0) : 0,
+          rectWidth: domRect ? domRect.width : sys.windowWidth,
+          rectHeight: domRect ? domRect.height : sys.windowHeight,
           width: sys.windowWidth,
           height: sys.windowHeight,
           rawDpr: sys.pixelRatio || 2
         };
       }
       if (canvas && typeof canvas.getBoundingClientRect === 'function') {
-        var r = canvas.getBoundingClientRect();
+        var r = domRect || canvas.getBoundingClientRect();
         if (r && r.width > 10 && r.height > 10) {
           return {
             left: r.left || 0,
             top: r.top || 0,
+            rectWidth: r.width,
+            rectHeight: r.height,
             width: r.width,
             height: r.height,
             rawDpr: root.devicePixelRatio || 1
           };
         }
       }
-      return { left: 0, top: 0, width: 375, height: 667, rawDpr: root.devicePixelRatio || 1 };
+      return { left: 0, top: 0, rectWidth: 375, rectHeight: 667, width: 375, height: 667, rawDpr: root.devicePixelRatio || 1 };
     }
 
     function updateMetrics() {
@@ -3564,8 +3574,8 @@
       var nextCssH = info.height;
       cachedRect.left = info.left;
       cachedRect.top = info.top;
-      cachedRect.width = nextCssW;
-      cachedRect.height = nextCssH;
+      cachedRect.width = info.rectWidth || nextCssW;
+      cachedRect.height = info.rectHeight || nextCssH;
       lastRectSyncTs = Date.now();
       rectDirty = false;
 
@@ -3644,7 +3654,8 @@
     }
 
     function refreshRectIfNeeded(force) {
-      if (api || _simulatedDevice || !canvas || typeof canvas.getBoundingClientRect !== 'function') return;
+      if (api || !canvas || typeof canvas.getBoundingClientRect !== 'function') return;
+      if (_simulatedDevice && typeof document === 'undefined' && canvas.nodeType !== 1) return;
       var now = Date.now();
       if (!force && !rectDirty && now - lastRectSyncTs <= 120) return;
       lastRectSyncTs = now;
@@ -3654,7 +3665,9 @@
       var sizeChanged = Math.abs(r.width - cachedRect.width) > 0.5 || Math.abs(r.height - cachedRect.height) > 0.5;
       cachedRect.left = r.left || 0;
       cachedRect.top = r.top || 0;
-      if (sizeChanged) {
+      cachedRect.width = r.width;
+      cachedRect.height = r.height;
+      if (sizeChanged && !_simulatedDevice) {
         updateMetrics();
       }
     }
@@ -3863,6 +3876,7 @@
       var capLeft = Math.min(logicalW, Math.max(400, Math.round((menu.left - offsetX) / scale)));
       var capBottom = Math.max(0, Math.round((menu.bottom - offsetY) / scale));
       var capTop = Math.max(top, Math.round((menu.top - offsetY) / scale));
+      var capTopY = Math.round(screenTopY + menu.top / scale);
       var capLeftX = Math.min(logicalW, Math.max(400, Math.round(screenLeftX + menu.left / scale)));
       var capBottomY = Math.round(screenTopY + menu.bottom / scale) + 10;
       return {
@@ -3871,6 +3885,7 @@
         capsuleLeft: capLeft,
         capsuleBottom: capBottom,
         capsuleTop: capTop,
+        capsuleTopY: capTopY,
         capsuleWidth: Math.round(menu.width / scale),
         capsuleHeight: Math.round(menu.height / scale),
         screenLeftX: screenLeftX,
@@ -3892,6 +3907,7 @@
       bottom: bottom,
       capsuleLeft: 540,
       capsuleBottom: Math.max(112, top + 68),
+      capsuleTopY: Math.round(safeTopY + 8),
       capsuleWidth: 174,
       capsuleHeight: 60,
       screenLeftX: screenLeftX,
@@ -3924,6 +3940,7 @@
         bottom: 0,
         capsuleLeft: 540,
         capsuleBottom: 112,
+        capsuleTopY: 44,
         capsuleWidth: 174,
         capsuleHeight: 60,
         screenLeftX: vp.viewLeft,
@@ -3944,6 +3961,7 @@
         bottom: 0,
         capsuleLeft: 550,
         capsuleBottom: 112,
+        capsuleTopY: 44,
         capsuleWidth: 174,
         capsuleHeight: 60,
         screenLeftX: vp.viewLeft,
@@ -3963,6 +3981,7 @@
       bottom: 0,
       capsuleLeft: 750,
       capsuleBottom: 0,
+      capsuleTopY: Math.round(vp.viewTop),
       capsuleWidth: 0,
       capsuleHeight: 0,
       screenLeftX: vp.viewLeft,
@@ -12642,6 +12661,122 @@
     ctx.restore();
   }
 
+  // v1.10.0: 暖国潮手绘 Canvas 矢量小图标（替代系统橙色方块 Emoji，清晰不压边）
+  function drawUiVectorIcon(ctx, kind, cx, cy, size, color, strokeColor) {
+    var sz = size || 24;
+    var r = sz * 0.5;
+    var col = color || '#FFFBEB';
+    var stk = strokeColor || '#2A1205';
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    if (kind === 'pause') {
+      var bw = sz * 0.24;
+      var bh = sz * 0.72;
+      var gap = sz * 0.11;
+      fillRoundRect(ctx, -gap - bw, -bh * 0.5, bw, bh, bw * 0.4, col, stk, Math.max(1.8, sz * 0.09));
+      fillRoundRect(ctx, gap, -bh * 0.5, bw, bh, bw * 0.4, col, stk, Math.max(1.8, sz * 0.09));
+    } else if (kind === 'play') {
+      ctx.fillStyle = col;
+      ctx.strokeStyle = stk;
+      ctx.lineWidth = Math.max(2, sz * 0.11);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.48, -r * 0.68);
+      ctx.lineTo(r * 0.70, 0);
+      ctx.lineTo(-r * 0.48, r * 0.68);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+    } else if (kind === 'retry' || kind === 'refresh') {
+      var arcR = r * 0.66;
+      ctx.strokeStyle = stk;
+      ctx.lineWidth = Math.max(4.4, sz * 0.24);
+      ctx.beginPath();
+      ctx.arc(0, 0, arcR, -Math.PI * 0.78, Math.PI * 0.76);
+      ctx.stroke();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(2.4, sz * 0.14);
+      ctx.beginPath();
+      ctx.arc(0, 0, arcR, -Math.PI * 0.78, Math.PI * 0.76);
+      ctx.stroke();
+      var ax = Math.cos(-Math.PI * 0.78) * arcR;
+      var ay = Math.sin(-Math.PI * 0.78) * arcR;
+      ctx.fillStyle = col;
+      ctx.strokeStyle = stk;
+      ctx.lineWidth = Math.max(1.4, sz * 0.07);
+      ctx.beginPath();
+      ctx.moveTo(ax - r * 0.26, ay + r * 0.30);
+      ctx.lineTo(ax - r * 0.08, ay - r * 0.24);
+      ctx.lineTo(ax + r * 0.38, ay + r * 0.04);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (kind === 'audio') {
+      ctx.fillStyle = col;
+      ctx.strokeStyle = stk;
+      ctx.lineWidth = Math.max(1.8, sz * 0.09);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.78, -r * 0.28);
+      ctx.lineTo(-r * 0.36, -r * 0.28);
+      ctx.lineTo(r * 0.08, -r * 0.64);
+      ctx.lineTo(r * 0.08, r * 0.64);
+      ctx.lineTo(-r * 0.36, r * 0.28);
+      ctx.lineTo(-r * 0.78, r * 0.28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(2, sz * 0.10);
+      ctx.beginPath(); ctx.arc(r * 0.14, 0, r * 0.32, -0.78, 0.78); ctx.stroke();
+      ctx.beginPath(); ctx.arc(r * 0.14, 0, r * 0.58, -0.72, 0.72); ctx.stroke();
+    } else if (kind === 'book') {
+      ctx.fillStyle = col;
+      ctx.strokeStyle = stk;
+      ctx.lineWidth = Math.max(1.8, sz * 0.09);
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.44);
+      ctx.lineTo(-r * 0.76, -r * 0.58);
+      ctx.lineTo(-r * 0.76, r * 0.46);
+      ctx.lineTo(0, r * 0.62);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.44);
+      ctx.lineTo(r * 0.76, -r * 0.58);
+      ctx.lineTo(r * 0.76, r * 0.46);
+      ctx.lineTo(0, r * 0.62);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = stk;
+      ctx.lineWidth = Math.max(1.4, sz * 0.07);
+      ctx.beginPath(); ctx.moveTo(0, -r * 0.44); ctx.lineTo(0, r * 0.62); ctx.stroke();
+    } else if (kind === 'home') {
+      ctx.fillStyle = col;
+      ctx.strokeStyle = stk;
+      ctx.lineWidth = Math.max(1.8, sz * 0.09);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.58, -r * 0.04);
+      ctx.lineTo(-r * 0.58, r * 0.64);
+      ctx.lineTo(r * 0.58, r * 0.64);
+      ctx.lineTo(r * 0.58, -r * 0.04);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.80, r * 0.02);
+      ctx.lineTo(0, -r * 0.72);
+      ctx.lineTo(r * 0.80, r * 0.02);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      fillRoundRect(ctx, -r * 0.20, r * 0.18, r * 0.40, r * 0.46, r * 0.16, stk, null, 0);
+    }
+    ctx.restore();
+  }
+
   function drawGuochaoButton(ctx, x, y, w, h, opts) {
     opts = opts || {};
     var theme = opts.theme || 'jade';
@@ -12654,18 +12789,40 @@
     var pressed = phys.pressed;
     var disabled = Boolean(opts.disabled);
     var hasSub = Boolean(opts.subLabel && String(opts.subLabel).trim().length > 0);
+    var hasVecIcon = Boolean(opts.vectorIcon && !hasSub && theme !== 'arrow_l' && theme !== 'arrow_r');
     var imgKey = GUOCHAO_BTN_IMG_MAP[theme] || 'ui_btn_jade';
     var btnImg = NS.Assets ? NS.Assets.getImage('ui', imgKey) : null;
-
-    if (!btnImg) {
-      drawCandyButton(ctx, x, y, w, h, Object.assign({}, opts, { legacyCandy: true }));
-      return;
-    }
 
     var cx = x + w * 0.5;
     var cy = y + h * 0.5 + (pressed ? (3 * phys.pressEase) : 0);
     var scaleX = phys.scale;
     var scaleY = phys.scale;
+
+    if (!btnImg) {
+      var candyOpts = hasVecIcon ? Object.assign({}, opts, { legacyCandy: true, label: '' }) : Object.assign({}, opts, { legacyCandy: true });
+      drawCandyButton(ctx, x, y, w, h, candyOpts);
+      if (hasVecIcon) {
+        ctx.save();
+        if (disabled) ctx.globalAlpha = 0.48;
+        ctx.translate(cx, cy);
+        ctx.scale(scaleX, scaleY);
+        var fFallback = opts.font || 'bold 22px sans-serif';
+        ctx.font = fFallback;
+        var lTextFb = String(opts.label || '');
+        var lWFb = lTextFb ? ctx.measureText(lTextFb).width : 0;
+        var icSzFb = opts.iconSize || 24;
+        var gapFb = lTextFb ? 8 : 0;
+        var totWFb = icSzFb + gapFb + lWFb;
+        var startXFb = -totWFb * 0.5;
+        var icColFb = opts.iconColor || opts.textColor || '#FFFBEB';
+        drawUiVectorIcon(ctx, opts.vectorIcon, startXFb + icSzFb * 0.5, 0, icSzFb, icColFb, '#2A1205');
+        if (lTextFb) {
+          drawStrokedText(ctx, lTextFb, startXFb + icSzFb + gapFb, 0, fFallback, opts.textColor || '#FFFBEB', '#2A1205', 3.8, 'left');
+        }
+        ctx.restore();
+      }
+      return;
+    }
 
     ctx.save();
     if (disabled) ctx.globalAlpha = 0.48;
@@ -12682,8 +12839,27 @@
       drawNineSlice(ctx, btnImg, -w * 0.5, -h * 0.5, w, h, Math.min(26, Math.round(Math.min(w, h) * 0.34)));
     }
 
-    if (opts.label && theme !== 'arrow_l' && theme !== 'arrow_r') {
-      var labelY = hasSub ? (-h * 0.14) : 0;
+    if (hasVecIcon) {
+      var isWoodPillVec = theme === 'wood_pill' || (opts.lightStyle && theme !== 'wood_sq');
+      if (isWoodPillVec) {
+        fillRoundRect(ctx, -w * 0.44, -h * 0.36, w * 0.88, h * 0.72, Math.min(14, h * 0.3), 'rgba(36, 16, 6, 0.56)', null, 0);
+      }
+      var vFont = opts.font || 'bold 22px sans-serif';
+      ctx.font = vFont;
+      var vLabel = String(opts.label || '');
+      var vLabelW = vLabel ? ctx.measureText(vLabel).width : 0;
+      var vIconSz = opts.iconSize || 24;
+      var vGap = vLabel ? 8 : 0;
+      var vTotalW = vIconSz + vGap + vLabelW;
+      var vStartX = -vTotalW * 0.5;
+      var vTextCol = isWoodPillVec ? '#FFFBEB' : (opts.textColor || '#FFFBEB');
+      var vIconCol = opts.iconColor || vTextCol;
+      drawUiVectorIcon(ctx, opts.vectorIcon, vStartX + vIconSz * 0.5, 0, vIconSz, vIconCol, '#2A1205');
+      if (vLabel) {
+        drawStrokedText(ctx, vLabel, vStartX + vIconSz + vGap, 0, vFont, vTextCol, '#2A1205', 3.8, 'left');
+      }
+    } else if (opts.label && theme !== 'arrow_l' && theme !== 'arrow_r') {
+      var labelY = hasSub ? (theme === 'wood_sq' ? (-h * 0.14) : (-h * 0.16)) : 0;
       var isWoodPill = theme === 'wood_pill' || (opts.lightStyle && theme !== 'wood_sq');
       if (isWoodPill) {
         fillRoundRect(ctx, -w * 0.44, -h * 0.36, w * 0.88, h * 0.72, Math.min(14, h * 0.3), 'rgba(36, 16, 6, 0.56)', null, 0);
@@ -12694,8 +12870,9 @@
       }
     }
     if (hasSub && theme !== 'arrow_l' && theme !== 'arrow_r') {
+      var subY = theme === 'wood_sq' ? (h * 0.29) : (h * 0.22);
       drawStrokedText(
-        ctx, opts.subLabel, 0, h * 0.29,
+        ctx, opts.subLabel, 0, subY,
         opts.subFont || 'bold 18px sans-serif',
         theme === 'wood_sq' ? '#FFFBEB' : (opts.subColor || '#FEF08A'),
         '#3B1F0E',
@@ -14217,23 +14394,33 @@
           ctx.beginPath(); ctx.arc(0, 0, 26 + (1 - castFlash) * 28, 0, Math.PI * 2); ctx.stroke();
           ctx.restore();
         }
-        var barW = 58, barH = 7;
+        var barW = 58, barH = 9;
         var barX = Math.round(x - 29);
         var barY = Math.round(footY + 6);
-        fillRoundRect(ctx, barX, barY, barW, barH, 3.5, 'rgba(30, 14, 6, 0.82)', castFlash > 0 ? '#FEF08A' : '#F59E0B', 1.5);
+        var readyPulse = chargeRatio >= 0.90 ? (0.5 + 0.5 * Math.sin(t * 10)) : 0;
+        if (chargeRatio >= 0.90 && castFlash <= 0) {
+          ctx.save();
+          ctx.globalAlpha = 0.35 + 0.30 * readyPulse;
+          fillRoundRect(ctx, barX - 2, barY - 2, barW + 4, barH + 4, 6, '#FACC15', null, 0);
+          ctx.restore();
+        }
+        fillRoundRect(ctx, barX, barY, barW, barH, 4.5, 'rgba(20, 9, 4, 0.90)', '#1C0D06', 2);
+        roundRectPath(ctx, barX + 1, barY + 1, barW - 2, barH - 2, 3.5);
+        ctx.strokeStyle = castFlash > 0 ? '#FEF08A' : (chargeRatio >= 0.90 ? '#FDE047' : '#D97706');
+        ctx.lineWidth = 1;
+        ctx.stroke();
         var effRatio = castFlash > 0 ? 1 : chargeRatio;
-        var fillW = Math.round((barW - 3) * effRatio);
+        var fillW = Math.round((barW - 4) * effRatio);
         if (fillW >= 2) {
-          var readyPulse = chargeRatio >= 0.85 ? (0.5 + 0.5 * Math.sin(t * 10)) : 0;
           var barFill = castFlash > 0
             ? '#FFFBEB'
-            : (chargeRatio >= 0.85 ? '#FACC15' : '#38BDF8');
-          fillRoundRect(ctx, barX + 1.5, barY + 1.5, fillW, barH - 3, 2, barFill, null, 0);
+            : (chargeRatio >= 0.90 ? '#FACC15' : '#38BDF8');
+          fillRoundRect(ctx, barX + 2, barY + 2, fillW, barH - 4, 2.5, barFill, null, 0);
           var sheenColor = castFlash > 0
-            ? 'rgba(254, 240, 138, 0.90)'
-            : (chargeRatio >= 0.85 ? ('rgba(254, 240, 138, ' + (0.45 + 0.45 * readyPulse).toFixed(2) + ')') : '#7DD3FC');
+            ? 'rgba(254, 240, 138, 0.92)'
+            : (chargeRatio >= 0.90 ? ('rgba(254, 240, 138, ' + (0.50 + 0.40 * readyPulse).toFixed(2) + ')') : '#7DD3FC');
           ctx.fillStyle = sheenColor;
-          ctx.fillRect(barX + 2, barY + 1.5, Math.max(1, fillW - 1), 2);
+          ctx.fillRect(barX + 2.5, barY + 2, Math.max(1, fillW - 1), 2);
         }
       }
     }
@@ -15026,7 +15213,16 @@
         var mxTp = (ta.x + tb.x) * 0.5 + (tb.y - ta.y) * 0.16;
         var myTp = (ta.y + tb.y) * 0.5 - (tb.x - ta.x) * 0.12 - 28;
         ctx.save();
-        ctx.strokeStyle = 'rgba(216, 180, 254, 0.90)';
+        // Dual-layer soft outer glow underneath dashed energy arc
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.38)';
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ta.x, ta.y);
+        ctx.quadraticCurveTo(mxTp, myTp, tb.x, tb.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(233, 213, 255, 0.88)';
         ctx.lineWidth = 4.5;
         ctx.setLineDash([12, 8]);
         ctx.lineDashOffset = -(time || 0) * 44;
@@ -15035,6 +15231,19 @@
         ctx.quadraticCurveTo(mxTp, myTp, tb.x, tb.y);
         ctx.stroke();
         ctx.setLineDash([]);
+
+        // Two flowing energy orbs along the quadratic curve
+        for (var oiTp = 0; oiTp < 2; oiTp++) {
+          var pTp = ((time || 0) * 0.7 + oiTp * 0.5) % 1;
+          var invTp = 1 - pTp;
+          var oxTp = invTp * invTp * ta.x + 2 * invTp * pTp * mxTp + pTp * pTp * tb.x;
+          var oyTp = invTp * invTp * ta.y + 2 * invTp * pTp * myTp + pTp * pTp * tb.y;
+          ctx.fillStyle = '#38BDF8';
+          ctx.beginPath(); ctx.arc(oxTp, oyTp, 6.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#FEF08A';
+          ctx.beginPath(); ctx.arc(oxTp, oyTp, 3.2, 0, Math.PI * 2); ctx.fill();
+        }
+
         var angTp = Math.atan2(tb.y - myTp, tb.x - mxTp);
         ctx.translate(tb.x, tb.y);
         ctx.rotate(angTp);
@@ -15235,7 +15444,7 @@
     var cx = prop.x + shakeX;
     var cy = prop.y;
     var pType = prop.type || 'breakable_egg';
-    var badgeLabel = '敲碎+' + (prop.bountyGold || 80) + '币';
+    var badgeLabel = '+' + (prop.bountyGold || 80) + '金';
     var badgeBg = '#78350F';
     var badgeBorder = '#FACC15';
     var barColor = '#FACC15';
@@ -15243,7 +15452,7 @@
     ctx.fillStyle = 'rgba(74, 44, 29, 0.24)';
     ctx.beginPath(); ctx.ellipse(cx, cy + 28, 30, 10, 0, 0, Math.PI * 2); ctx.fill();
     if (pType === 'breakable_ice_cube') {
-      badgeLabel = '解冻Lv.2';
+      badgeLabel = '解冻2级';
       badgeBg = '#0C4A6E';
       badgeBorder = '#7DD3FC';
       barColor = '#38BDF8';
@@ -15251,7 +15460,7 @@
       fillRoundRect(ctx, cx - 20, cy - 20, 18, 18, 6, 'rgba(255, 255, 255, 0.72)', null, 0);
       drawStrokedText(ctx, '🧊', cx, cy + 2, 'bold 30px sans-serif', '#FFFFFF', '#0369A1', 2);
     } else if (pType === 'breakable_vault') {
-      badgeLabel = '宝箱+' + (prop.bountyGold || 160) + '币';
+      badgeLabel = '+' + (prop.bountyGold || 160) + '金';
       badgeBg = '#713F12';
       badgeBorder = '#FDE047';
       barColor = '#FACC15';
@@ -15267,7 +15476,7 @@
         fillRoundRect(ctx, cx - 8, cy - 10, 16, 16, 4, '#FEF08A', '#78350F', 2.2);
       }
     } else if (pType === 'breakable_spice_jar') {
-      badgeLabel = '爆辣炸裂';
+      badgeLabel = '爆辣弹';
       badgeBg = '#7F1D1D';
       badgeBorder = '#FB923C';
       barColor = '#EF4444';
@@ -15308,11 +15517,9 @@
     var hpPct = Math.max(0, Math.min(1, prop.hp / Math.max(1, prop.maxHp)));
     fillRoundRect(ctx, cx - 28, cy - 42, 56, 8, 4, '#29150A', OUTLINE, 2);
     fillRoundRect(ctx, cx - 26, cy - 40, Math.max(4, 52 * hpPct), 4, 2, barColor, null, 0);
-    var pulse = 1 + Math.sin(t * 5.5) * 0.06;
-    ctx.translate(cx, cy + 32);
-    ctx.scale(pulse, pulse);
-    fillRoundRect(ctx, -56, -13, 112, 26, 9, badgeBg, badgeBorder, 2.5);
-    drawStrokedText(ctx, badgeLabel, 0, 0, 'bold 18px sans-serif', '#FEF08A', OUTLINE, 2.5);
+    // v1.10.0: 铭牌宽严格 88px (<= 90px < 102px 格宽)，去掉文字 pulse 缩放，相邻留空 >= 14px
+    fillRoundRect(ctx, cx - 44, cy + 21, 88, 22, 8, badgeBg, badgeBorder, 2);
+    drawStrokedText(ctx, badgeLabel, cx, cy + 32, 'bold 16px sans-serif', '#FEF08A', OUTLINE, 2.2);
     ctx.restore();
   }
 
@@ -16290,6 +16497,7 @@
     setButtonFeedbackState: setButtonFeedbackState,
     drawCandyButton: drawCandyButton,
     drawIconMedallion: drawIconMedallion,
+    drawUiVectorIcon: drawUiVectorIcon,
     drawGuochaoButton: drawGuochaoButton,
     drawCoinIcon: drawCoinIcon,
     drawCoinLabel: drawCoinLabel,
@@ -16678,9 +16886,11 @@
     }
 
     var insets = NS.Platform ? NS.Platform.getSafeInsets() : { simulated: false };
-    if (insets && insets.simulated) {
-      Art.fillRoundRect(ctx, insets.capsuleLeft, insets.top, insets.capsuleWidth, insets.capsuleHeight, 26, 'rgba(15, 23, 42, 0.72)', '#94A3B8', 2.5);
-      Art.drawStrokedText(ctx, '•••  |  ◎', insets.capsuleLeft + insets.capsuleWidth * 0.5, insets.top + insets.capsuleHeight * 0.5, 'bold 20px sans-serif', '#FFFFFF', null, 0);
+    if (insets && insets.simulated && insets.hasCapsule && insets.capsuleWidth > 0) {
+      var simCapX = typeof insets.capsuleLeftX === 'number' ? insets.capsuleLeftX : insets.capsuleLeft;
+      var simCapY = typeof insets.capsuleTopY === 'number' ? insets.capsuleTopY : insets.top;
+      Art.fillRoundRect(ctx, simCapX, simCapY, insets.capsuleWidth, insets.capsuleHeight, 26, 'rgba(15, 23, 42, 0.72)', '#94A3B8', 2.5);
+      Art.drawStrokedText(ctx, '•••  |  ◎', simCapX + insets.capsuleWidth * 0.5, simCapY + insets.capsuleHeight * 0.5, 'bold 20px sans-serif', '#FFFFFF', null, 0);
     }
 
     if (state.showPerfHud && state.perfStats) {
@@ -16882,13 +17092,31 @@
     Art.drawStrokedText(ctx, plaqueText, 375, plaqueY + plaqueH * 0.5, 'bold 18px sans-serif', '#FEF08A', '#2A1205', 3.5);
     this.addHit('btn_home_name_plaque', plaqueX, plaqueY, plaqueW, plaqueH);
 
-    // Zone B: Elastic Center Hero Stage (stageScale ∈ [0.86, 1.16]) + Symmetrical 94x94 Left-2 / Right-2 Columns
+    // Zone B: Elastic Center Hero Stage (tight vertical gaps on all 5 devices!) + Symmetrical 94x94 Left-2 / Right-2 Columns
     var stSc = hl.stageScale;
     var stCy = hl.stageCenterY;
-    var heroSpreadSc = Math.min(1.06, stSc);
+    var tallExtra = Math.max(0, Math.min(1, (hl.stageH - 580) / 240));
+    var winR = Math.round(118 + tallExtra * 26); // 118..144
+    var heroSpreadSc = Math.min(1.16, Math.max(Math.min(1.06, stSc), 1.04 + tallExtra * 0.12));
+    var podW = Math.min(500, Math.round(448 + tallExtra * 52));
+    var podH = Math.min(168, Math.round(148 + tallExtra * 20));
+    var botTarget = Math.round(28 + tallExtra * 46); // 28..74 (all 5 <= 80px)
+    var podY = Math.min(hl.dpsY - podH - 18, Math.max(hl.dpsY - podH - botTarget, Math.round(stCy + 64 * stSc + tallExtra * 52)));
+    var maxTopVoid = Math.round(44 + tallExtra * 66); // SE=44, iPhone17<=96, 20:9/21:9<=115
     var winCx = 375;
-    var winCy = Math.round(stCy - 56 * stSc);
-    var winR = Math.round(118 * Math.min(1.12, stSc));
+    var winCy = Math.max(hl.stageTopY + winR + 28, Math.min(hl.stageTopY + winR + maxTopVoid, Math.round(podY - winR * 1.02)));
+    this._lastHomeStageMetrics = {
+      stageTopY: hl.stageTopY,
+      dpsY: hl.dpsY,
+      winCx: winCx,
+      winCy: winCy,
+      winR: winR,
+      podW: podW,
+      podH: podH,
+      podY: podY,
+      topVoid: (winCy - winR) - hl.stageTopY,
+      botVoid: hl.dpsY - (podY + podH)
+    };
     var chPrevImg = NS.Assets ? NS.Assets.getImage('ui', 'ui_ch_preview_' + chIdx) : null;
     ctx.save();
     if (state.chapterFade > 0) ctx.globalAlpha = Math.max(0.25, 1 - state.chapterFade / 0.30);
@@ -16917,9 +17145,6 @@
     }
 
     // Center Hero Stage: Podium + Top-3 DPS Squad
-    var podW = Math.round(448 * heroSpreadSc);
-    var podH = Math.round(148 * Math.min(1.10, stSc));
-    var podY = Math.min(hl.dpsY - podH + 12, Math.round(stCy + 64 * stSc));
     var podiumImg = NS.Assets ? NS.Assets.getImage('ui', 'home_stage_podium') : null;
     if (podiumImg) {
       ctx.drawImage(podiumImg, 375 - podW * 0.5, podY, podW, podH);
@@ -16931,8 +17156,8 @@
     var top3 = (NS.Storage && NS.Storage.getTopDpsFoods) ? NS.Storage.getTopDpsFoods(3) : ['food_01', 'food_02', 'food_03'];
     var fStats = (save && save.foodStats) || {};
     var heroAnims = state.homeHeroAnim || {};
-    var heroBaseY = podY + Math.round(18 * stSc);
-    var sideDx = Math.round(160 * heroSpreadSc);
+    var heroBaseY = podY + Math.round(18 * Math.min(1.16, stSc));
+    var sideDx = Math.round(160 * Math.min(1.08, heroSpreadSc));
     var squad = [
       { id: top3[1] || 'food_02', x: 375 - sideDx, y: heroBaseY, sc: 1.32 * heroSpreadSc, phase: 0.9, isMvp: false, hw: 96, hh: 126 },
       { id: top3[2] || 'food_03', x: 375 + sideDx, y: heroBaseY, sc: 1.32 * heroSpreadSc, phase: 1.8, isMvp: false, hw: 96, hh: 126 },
@@ -16965,15 +17190,15 @@
       this.addHit('btn_home_hero', Math.round(hm.x - hm.hw * 0.5), Math.round(hm.y - hm.hh * 0.62), hm.hw, hm.hh, hm.id);
     }
 
-    // Upper-right Showcase Theme Pill (🎨 换景, 96x38) cleanly above Slim Chef Girl
-    var themePillX = 632, themePillY = hl.stageTopY + 4, themePillW = 96, themePillH = 38;
+    // Upper-left Showcase Theme Pill (🎨 换景, 96x38) physically isolated from upper-right chef & bubble!
+    var themePillX = 22, themePillY = hl.stageTopY + 4, themePillW = 96, themePillH = 38;
     var themePressed = this.isPressed('btn_home_theme');
     Art.fillRoundRect(ctx, themePillX, themePillY + (themePressed ? 2 : 0), themePillW, themePillH, 14, 'rgba(58, 30, 14, 0.90)', '#FBBF24', 2.4);
     Art.drawStrokedText(ctx, '🎨 换景', themePillX + themePillW * 0.5, themePillY + themePillH * 0.5 + (themePressed ? 2 : 0), 'bold 18px sans-serif', '#FEF3C7', '#2A1205', 3);
     this.addHit('btn_home_theme', themePillX, themePillY, themePillW, themePillH);
 
-    // Upper-right Slim Chef Girl strictly below theme pill & above right side buttons
-    var chefTopY = themePillY + themePillH + 10;
+    // Upper-right Slim Chef Girl with generous headroom for single-line speech bubble
+    var chefTopY = hl.stageTopY + 56;
     var chefH = 138;
     var chefMood = (state.chefSpeech && state.chefSpeech.timer > 0) ? (state.chefMood || 'happy') : ((state.homeHeroSpeech && state.homeHeroSpeech.timer > 0) ? 'cheer' : '');
     var chefHomeKey = chefMood === 'cheer' ? 'chef_girl_cheer' : (chefMood === 'happy' ? 'chef_girl_happy' : 'chef_girl');
@@ -16983,7 +17208,7 @@
 
     // Symmetrical Side Columns (Left 2: 补给 / 攻略; Right 2: 扭蛋 / 排行 — ALL 94x94!)
     var sideW = 94, sideH = 94;
-    var sideY1 = Math.max(chefTopY + chefH + 14, Math.min(hl.dpsY - sideH * 2 - 28, Math.round(stCy - 18)));
+    var sideY1 = Math.max(chefTopY + chefH + 14, Math.min(hl.dpsY - sideH * 2 - 28, Math.round(podY - sideH - 10)));
     var sideY2 = sideY1 + sideH + 16;
 
     // Left Column (x=22)
@@ -17208,16 +17433,15 @@
       var hasChefTip = Boolean(state.chefSpeech && state.chefSpeech.timer > 0);
       var spText = hasChefTip
         ? ('💡 ' + state.chefSpeech.text)
-        : ((state.homeHeroSpeech && state.homeHeroSpeech.timer > 0) ? state.homeHeroSpeech.text : '“点我查看厨房攻略~”');
-      var bubY = chefTopY + 34;
+        : ((state.homeHeroSpeech && state.homeHeroSpeech.timer > 0) ? state.homeHeroSpeech.text : '点我查看厨房攻略~');
+      var bubY = chefTopY + 24;
+      var bRect = Art.drawSpeechBubble(ctx, 624, bubY, spText, 1, { maxWidth: 224, minTop: hl.stageTopY + 4, font: 'bold 18px sans-serif' });
+      this._lastHomeBubbleRect = bRect;
       if (hasChefTip) {
-        Art.drawSpeechBubble(ctx, 624, bubY, spText, 1, { maxWidth: 196, minTop: hl.stageTopY + 2, font: 'bold 18px sans-serif' });
-        var cgBtnY = Math.min(sideY1 - 48, chefTopY + 70);
+        var cgBtnY = Math.min(sideY1 - 48, Math.max((bRect ? (bRect.by + bRect.bh + 6) : (chefTopY + 52)), chefTopY + 52));
         Art.fillRoundRect(ctx, 502, cgBtnY, 118, 38, 10, '#78350F', '#FACC15', 2.2);
         Art.drawStrokedText(ctx, '完整攻略 ▶', 561, cgBtnY + 19, 'bold 18px sans-serif', '#FEF08A', TEXT_STROKE, 2.5);
         this.addHit('btn_chef_open_guide', 502, cgBtnY, 118, 42);
-      } else {
-        Art.drawSpeechBubble(ctx, 624, bubY, spText, 1, { maxWidth: 196, minTop: hl.stageTopY + 2, font: 'bold 18px sans-serif' });
       }
     }
   };
@@ -17267,13 +17491,25 @@
     }
   };
 
-  Renderer.prototype._drawScrollHeader = function (ctx, title, y, font) {
+  Renderer.prototype._drawScrollHeader = function (ctx, title, y, font, opts) {
     var hx = SCROLL_INNER.x + 8;
     var hw = SCROLL_INNER.w - 16;
     var hdrImg = NS.Assets ? NS.Assets.getImage('ui', 'ui_guide_header') : null;
     if (hdrImg) ctx.drawImage(hdrImg, hx, y, hw, 56);
     else Art.fillRoundRect(ctx, hx, y, hw, 56, 16, '#B91C1C', '#FACC15', 3);
-    Art.drawStrokedText(ctx, title, 375, y + 28, font || 'bold 26px sans-serif', '#FFFBEB', '#2A1205', 4.5);
+    var useFont = font || 'bold 26px sans-serif';
+    if (opts && opts.vectorIcon && Art.drawUiVectorIcon) {
+      ctx.save();
+      ctx.font = useFont;
+      var tw = (ctx.measureText && ctx.measureText(title).width) || title.length * 24;
+      ctx.restore();
+      var iconSz = 24, gap = 8;
+      var startX = 375 - (iconSz + gap + tw) * 0.5;
+      Art.drawUiVectorIcon(ctx, opts.vectorIcon, startX + iconSz * 0.5, y + 28, iconSz, '#FFFBEB', '#2A1205');
+      Art.drawStrokedText(ctx, title, startX + iconSz + gap + tw * 0.5, y + 28, useFont, '#FFFBEB', '#2A1205', 4.5);
+    } else {
+      Art.drawStrokedText(ctx, title, 375, y + 28, useFont, '#FFFBEB', '#2A1205', 4.5);
+    }
   };
 
   // ==================== 8 CHAPTERS 80 LEVELS ====================
@@ -18457,9 +18693,11 @@
 
     Art.drawGuochaoButton(ctx, 606, row1Y, 128, 48, {
       theme: 'wood_pill',
-      label: '⏸ 暂停',
+      vectorIcon: 'pause',
+      iconSize: 18,
+      label: '暂停',
       font: 'bold 22px sans-serif',
-      textColor: '#4A2C1D',
+      textColor: '#FFFBEB',
       lightStyle: true,
       pressed: this.isPressed('btn_pause')
     });
@@ -18903,12 +19141,12 @@
     var canRefresh = NS.Ad.canWatch('AD_03');
     var canTakeAll = eng.hasLegendaryChoice() && !eng.roguelikeTakeAllUsed && NS.Ad.canWatch('AD_04');
     if (canRefresh && canTakeAll) {
-      Art.drawGuochaoButton(ctx, 42, 800, 236, 78, { theme: 'azure', label: '🎬  刷新 (' + (2 - eng.roguelikeRefreshes) + ')', font: 'bold 20px sans-serif', pressed: this.isPressed('btn_rg_refresh'), btnKey: 'btn_rg_refresh' });
+      Art.drawGuochaoButton(ctx, 42, 800, 236, 78, { theme: 'azure', vectorIcon: 'refresh', iconSize: 22, label: '刷新 (' + (2 - eng.roguelikeRefreshes) + ')', font: 'bold 20px sans-serif', pressed: this.isPressed('btn_rg_refresh'), btnKey: 'btn_rg_refresh' });
       this.addHit('btn_rg_refresh', 42, 800, 236, 78);
       Art.drawGuochaoButton(ctx, 296, 800, 412, 78, { theme: 'gold', label: '🎬  传说福利：全员都要', font: 'bold 23px sans-serif', pressed: this.isPressed('btn_rg_takeall') });
       this.addHit('btn_rg_takeall', 296, 800, 412, 78);
     } else if (canRefresh) {
-      Art.drawGuochaoButton(ctx, 235, 800, 280, 74, { theme: 'azure', label: '🎬  刷新 (' + (2 - eng.roguelikeRefreshes) + ')', font: 'bold 22px sans-serif', pressed: this.isPressed('btn_rg_refresh'), btnKey: 'btn_rg_refresh' });
+      Art.drawGuochaoButton(ctx, 235, 800, 280, 74, { theme: 'azure', vectorIcon: 'refresh', iconSize: 22, label: '刷新 (' + (2 - eng.roguelikeRefreshes) + ')', font: 'bold 22px sans-serif', pressed: this.isPressed('btn_rg_refresh'), btnKey: 'btn_rg_refresh' });
       this.addHit('btn_rg_refresh', 235, 800, 280, 74);
     } else if (canTakeAll) {
       Art.drawGuochaoButton(ctx, 145, 800, 460, 82, { theme: 'gold', label: '🎬  传说福利：全员都要', font: 'bold 24px sans-serif', pressed: this.isPressed('btn_rg_takeall') });
@@ -19702,26 +19940,27 @@
     var W = Config.CANVAS.WIDTH, H = Config.CANVAS.HEIGHT;
     this.addHit('modal_backdrop', 0, 0, W, H);
     var _mvp = getViewport(); ctx.fillStyle = 'rgba(16, 8, 4, 0.82)'; ctx.fillRect(_mvp.viewLeft, _mvp.viewTop, _mvp.viewW, _mvp.viewH);
-    this._drawScrollPanel(ctx, 48, 200, 654, 800, '#FFFBEB');
-    this._drawScrollHeader(ctx, '⏸️ 游戏暂停', 238, 'bold 30px sans-serif');
-    Art.fillRoundRect(ctx, SCROLL_INNER.x, 314, SCROLL_INNER.w, 50, 14, '#FEF3C7', '#D97706', 2.8);
-    Art.drawStrokedText(ctx, '守住5份=★★★ · 全丢光可复活', 375, 339, 'bold 20px sans-serif', '#92400E', null, 0);
+    this._lastPauseScrollRect = { x: 48, y: 276, w: 654, h: 584 };
+    this._drawScrollPanel(ctx, 48, 276, 654, 584, '#FFFBEB');
+    this._drawScrollHeader(ctx, '游戏暂停', 332, 'bold 30px sans-serif', { vectorIcon: 'pause' });
+    Art.fillRoundRect(ctx, SCROLL_INNER.x, 406, SCROLL_INNER.w, 48, 14, '#FEF3C7', '#D97706', 2.8);
+    Art.drawStrokedText(ctx, '守住5份=★★★ · 全丢光可复活', 375, 430, 'bold 20px sans-serif', '#92400E', null, 0);
 
     // Row 1: Large Emerald Primary CTA (412x86, 28px bold)
-    Art.drawGuochaoButton(ctx, 169, 386, 412, 86, { theme: 'jade', label: '▶ 继续守夜', font: 'bold 28px sans-serif', pressed: this.isPressed('btn_pause_resume') });
-    this.addHit('btn_pause_resume', 169, 386, 412, 86);
+    Art.drawGuochaoButton(ctx, 169, 476, 412, 86, { theme: 'jade', vectorIcon: 'play', iconSize: 24, label: '继续守夜', font: 'bold 28px sans-serif', pressed: this.isPressed('btn_pause_resume') });
+    this.addHit('btn_pause_resume', 169, 476, 412, 86);
 
-    // Row 2: Symmetrical 2-Column Warm-Gold Functional Cards (198x92 each)
-    Art.drawGuochaoButton(ctx, 169, 492, 198, 92, { theme: 'gold', label: '🔄', subLabel: '重新开始', font: 'bold 28px sans-serif', subFont: 'bold 22px sans-serif', pressed: this.isPressed('btn_pause_retry') });
-    this.addHit('btn_pause_retry', 169, 492, 198, 92);
-    Art.drawGuochaoButton(ctx, 383, 492, 198, 92, { theme: 'gold', label: '🔊', subLabel: '音效设置', font: 'bold 28px sans-serif', subFont: 'bold 22px sans-serif', pressed: this.isPressed('btn_pause_settings') });
-    this.addHit('btn_pause_settings', 383, 492, 198, 92);
+    // Row 2: Symmetrical 2-Column Warm-Gold Functional Cards (198x92 each, single-row icon + text)
+    Art.drawGuochaoButton(ctx, 169, 586, 198, 92, { theme: 'gold', vectorIcon: 'retry', iconSize: 24, label: '重新开始', font: 'bold 22px sans-serif', textColor: '#FFFBEB', pressed: this.isPressed('btn_pause_retry') });
+    this.addHit('btn_pause_retry', 169, 586, 198, 92);
+    Art.drawGuochaoButton(ctx, 383, 586, 198, 92, { theme: 'gold', vectorIcon: 'audio', iconSize: 24, label: '音效设置', font: 'bold 22px sans-serif', textColor: '#FFFBEB', pressed: this.isPressed('btn_pause_settings') });
+    this.addHit('btn_pause_settings', 383, 586, 198, 92);
 
-    // Row 3: Symmetrical 2-Column Warm-Wood Secondary Cards (198x92 each)
-    Art.drawGuochaoButton(ctx, 169, 602, 198, 92, { theme: 'wood_pill', label: '🎓', subLabel: '重温教程', font: 'bold 28px sans-serif', subFont: 'bold 22px sans-serif', textColor: '#4A2C1D', lightStyle: true, pressed: this.isPressed('btn_replay_tutorial') });
-    this.addHit('btn_replay_tutorial', 169, 602, 198, 92);
-    Art.drawGuochaoButton(ctx, 383, 602, 198, 92, { theme: 'wood_pill', label: '🏠', subLabel: '返回主页', font: 'bold 28px sans-serif', subFont: 'bold 22px sans-serif', textColor: '#4A2C1D', lightStyle: true, pressed: this.isPressed('btn_pause_home') });
-    this.addHit('btn_pause_home', 383, 602, 198, 92);
+    // Row 3: Symmetrical 2-Column Warm-Wood Secondary Cards (198x92 each, single-row icon + text)
+    Art.drawGuochaoButton(ctx, 169, 702, 198, 92, { theme: 'wood_pill', vectorIcon: 'book', iconSize: 24, label: '重温教程', font: 'bold 22px sans-serif', textColor: '#FFFBEB', lightStyle: true, pressed: this.isPressed('btn_replay_tutorial') });
+    this.addHit('btn_replay_tutorial', 169, 702, 198, 92);
+    Art.drawGuochaoButton(ctx, 383, 702, 198, 92, { theme: 'wood_pill', vectorIcon: 'home', iconSize: 24, label: '返回主页', font: 'bold 22px sans-serif', textColor: '#FFFBEB', lightStyle: true, pressed: this.isPressed('btn_pause_home') });
+    this.addHit('btn_pause_home', 383, 702, 198, 92);
   };
 
   Renderer.prototype._renderNameModal = function (ctx, state) {
@@ -19792,7 +20031,7 @@
     Art.drawGuochaoButton(ctx, 182, 830, 386, 76, { theme: 'jade', label: '完 成', font: 'bold 25px sans-serif' });
     this.addHit('btn_set_close', 182, 830, 386, 76);
 
-    Art.drawStrokedText(ctx, '当前版本：' + (Config.APP_VERSION || 'v1.9.0'), 375, 944, 'bold 20px sans-serif', '#78350F', null, 0);
+    Art.drawStrokedText(ctx, '当前版本：' + (Config.APP_VERSION || 'v1.10.0'), 375, 944, 'bold 20px sans-serif', '#78350F', null, 0);
   };
 
   Renderer.prototype._renderLegalModal = function (ctx, legalType) {
@@ -20819,7 +21058,7 @@
       NS.Assets.loadSubpackage('hero_evo');
       NS.Assets.loadSubpackage('assets_bg');
       NS.Assets.loadSubpackage('bg_ch' + Math.max(1, Math.min(8, this.engine.chapter || 1)));
-      if (levelId >= 11 || mode === 'endless' || mode === 'daily') NS.Assets.loadSubpackage('chapter_expand');
+      NS.Assets.loadSubpackage('chapter_expand');
     }
     Audio.setBgmMode(mode === 'endless' ? 'endless' : (this.engine.levelCfg.hasBoss ? 'boss' : 'battle'), this.engine.chapter);
     if (NS.Assets && NS.Assets.preloadChapter) NS.Assets.preloadChapter(this.engine.chapter);
@@ -22158,7 +22397,12 @@
             frame.style.aspectRatio = '750 / 1334';
             Platform.setSimulatedDevice(null);
           }
-          if (app.canvasHelper) app.canvasHelper.updateMetrics();
+          if (app.canvasHelper) {
+            app.canvasHelper.updateMetrics();
+            if (typeof setTimeout === 'function') {
+              setTimeout(function () { if (app.canvasHelper && app.canvasHelper.refreshRectIfNeeded) app.canvasHelper.refreshRectIfNeeded(true); }, 60);
+            }
+          }
         },
         resetSave: function () {
           Storage.reset();

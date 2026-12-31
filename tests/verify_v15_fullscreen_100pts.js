@@ -204,11 +204,51 @@ function createMockCanvas(ctx) {
   var all750 = homeBgs.every(function (b) { return dims[b][0] === 750 && dims[b][1] === 1334; });
   assert(all750, 'All 4 upgraded home theme backgrounds are exact 750x1334');
 
+  function parseMp3Info(filePath) {
+    var buf = fs.readFileSync(filePath);
+    var offset = 0;
+    if (buf.length > 10 && buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) {
+      var id3Size = ((buf[6] & 0x7f) << 21) | ((buf[7] & 0x7f) << 14) | ((buf[8] & 0x7f) << 7) | (buf[9] & 0x7f);
+      offset = 10 + id3Size;
+    }
+    var srTable = { 3: [44100, 48000, 32000], 2: [22050, 24000, 16000], 0: [11025, 12000, 8000] };
+    var brMpeg1L3 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0];
+    var brMpeg2L3 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0];
+    var totalDuration = 0;
+    var sampleRate = 0;
+    var frames = 0;
+    while (offset + 4 <= buf.length) {
+      if (buf[offset] === 0xff && (buf[offset + 1] & 0xe0) === 0xe0) {
+        var b1 = buf[offset + 1];
+        var b2 = buf[offset + 2];
+        var verBits = (b1 >> 3) & 0x03;
+        var layerBits = (b1 >> 1) & 0x03;
+        var brIdx = (b2 >> 4) & 0x0f;
+        var srIdx = (b2 >> 2) & 0x03;
+        var pad = (b2 >> 1) & 0x01;
+        if (verBits !== 1 && layerBits === 1 && brIdx > 0 && brIdx < 15 && srIdx < 3) {
+          var sr = srTable[verBits][srIdx];
+          var br = (verBits === 3 ? brMpeg1L3[brIdx] : brMpeg2L3[brIdx]) * 1000;
+          var spf = verBits === 3 ? 1152 : 576;
+          var frameLen = Math.floor(((spf / 8) * br) / sr) + pad;
+          if (frameLen > 0 && offset + frameLen <= buf.length) {
+            if (!sampleRate) sampleRate = sr;
+            totalDuration += spf / sr;
+            frames++;
+            offset += frameLen;
+            continue;
+          }
+        }
+      }
+      offset++;
+    }
+    return { frames: frames, sampleRate: sampleRate, duration: totalDuration };
+  }
+
   var coreBgms = ['bgm_home.mp3', 'bgm_battle.mp3', 'bgm_boss.mp3', 'bgm_ch1_fridge.mp3', 'bgm_ch2_stove.mp3', 'bgm_hotpot_lava.mp3', 'bgm_hype_wok_rock.mp3', 'bgm_fun_snack_party.mp3'];
   var allAudioOk = coreBgms.every(function (name) {
-    var out = cp.execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=sample_rate:format=duration', '-of', 'json', path.join(ROOT, 'assets/audio', name)]).toString();
-    var info = JSON.parse(out);
-    return Number(info.format.duration) >= 35 && Number(info.streams[0].sample_rate) === 44100;
+    var info = parseMp3Info(path.join(ROOT, 'assets/audio', name));
+    return info.frames > 0 && info.duration >= 35 && info.sampleRate === 44100;
   });
   assert(allAudioOk, 'All 8 core BGMs upgraded to >= 35s @ 44100 Hz stereo MP3');
 

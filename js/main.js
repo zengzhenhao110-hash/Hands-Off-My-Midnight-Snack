@@ -759,7 +759,7 @@
       NS.Assets.loadSubpackage('hero_evo');
       NS.Assets.loadSubpackage('assets_bg');
       NS.Assets.loadSubpackage('bg_ch' + Math.max(1, Math.min(8, this.engine.chapter || 1)));
-      if (levelId >= 11 || mode === 'endless' || mode === 'daily') NS.Assets.loadSubpackage('chapter_expand');
+      NS.Assets.loadSubpackage('chapter_expand');
     }
     Audio.setBgmMode(mode === 'endless' ? 'endless' : (this.engine.levelCfg.hasBoss ? 'boss' : 'battle'), this.engine.chapter);
     if (NS.Assets && NS.Assets.preloadChapter) NS.Assets.preloadChapter(this.engine.chapter);
@@ -2098,7 +2098,12 @@
             frame.style.aspectRatio = '750 / 1334';
             Platform.setSimulatedDevice(null);
           }
-          if (app.canvasHelper) app.canvasHelper.updateMetrics();
+          if (app.canvasHelper) {
+            app.canvasHelper.updateMetrics();
+            if (typeof setTimeout === 'function') {
+              setTimeout(function () { if (app.canvasHelper && app.canvasHelper.refreshRectIfNeeded) app.canvasHelper.refreshRectIfNeeded(true); }, 60);
+            }
+          }
         },
         resetSave: function () {
           Storage.reset();

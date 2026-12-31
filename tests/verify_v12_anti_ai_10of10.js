@@ -243,7 +243,7 @@ function createMockCtx(trace) {
 
 // 10. APP_VERSION === v1.2.0
 (function () {
-  assert(/^v1\.[2-9]\./.test(Config.APP_VERSION), 'Config.APP_VERSION upgraded to v1.2.0+ (' + Config.APP_VERSION + ')');
+  assert(/^v1\.([2-9]|[1-9]\d)\./.test(Config.APP_VERSION), 'Config.APP_VERSION upgraded to v1.2.0+ (' + Config.APP_VERSION + ')');
 })();
 
 console.log('\nSummary: ' + passed + ' passed, ' + failed + ' failed.');

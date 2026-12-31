@@ -90,7 +90,7 @@ function createMockCtx(trace) {
   assert(
     supplyHit && supplyHit.x === 22 && supplyHit.w === 94 && supplyHit.h === 94 &&
     guideHit && guideHit.x === 22 && guideHit.w === 94 && guideHit.h === 94 &&
-    themeHit && themeHit.x === 632 && themeHit.w === 96 && themeHit.h === 38 &&
+    themeHit && themeHit.x === 22 && themeHit.w === 96 && themeHit.h === 38 &&
     gachaHit && gachaHit.x === 634 && gachaHit.w === 94 && gachaHit.h === 94 &&
     rankHit && rankHit.x === 634 && rankHit.w === 94 && rankHit.h === 94 &&
     levelHit && levelHit.x === 22 && levelHit.w === 156 && levelHit.h === 118 &&

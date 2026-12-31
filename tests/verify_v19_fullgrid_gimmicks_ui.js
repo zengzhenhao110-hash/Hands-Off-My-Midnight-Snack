@@ -109,7 +109,7 @@ function firstPkgSize(distDir) {
 console.log('=== V19 Full-Grid Gimmicks / Slider Rail / Harmonized UI / 5-Device Verification ===');
 
 // 1. Version & Pure IAA Compliance
-assert(Config.APP_VERSION === 'v1.9.0', 'Config.APP_VERSION === v1.9.0');
+assert(Config.APP_VERSION === 'v1.10.0', 'Config.APP_VERSION === v1.10.0');
 assert(Config.MonetizationConfig.ENABLE_IAP === false, 'ENABLE_IAP strictly false');
 
 // 2. Full-Grid Density (>=90%, empty <= 4) & Breakables (>=5 on Lv.2..80) & 80/80 unique routes
@@ -256,8 +256,8 @@ assert(Config.MonetizationConfig.ENABLE_IAP === false, 'ENABLE_IAP strictly fals
   renderer.render(createMockCtx(sTrace), { screen: 'HOME', save: save, settingsOpen: true, time: 1.0 });
   var sClose = renderer.hitRegions.find(function (h) { return h.id === 'btn_set_close'; });
   var sMusic = renderer.hitRegions.find(function (h) { return h.id === 'btn_set_music'; });
-  assert(sClose && sClose.h >= 72 && sMusic && sMusic.h >= 72 && sTrace.texts.some(function (t) { return t.text.indexOf('v1.9.0') !== -1; }),
-    'Settings modal buttons >= 72px & displays 当前版本：v1.9.0');
+  assert(sClose && sClose.h >= 72 && sMusic && sMusic.h >= 72 && sTrace.texts.some(function (t) { return t.text.indexOf('v1.10.0') !== -1; }),
+    'Settings modal buttons >= 72px & displays 当前版本：v1.10.0');
 })();
 
 // 7. All 5 Device Classes: Home Elastic Layout (TOP_GAP, BOT_GAP, Flush Dock, Chapter Stars <= 30) & Bidirectional Battle Layout
@@ -355,6 +355,103 @@ assert(Config.MonetizationConfig.ENABLE_IAP === false, 'ENABLE_IAP strictly fals
     'WeChat (' + wxFirstKB.toFixed(1) + ' KB) & Douyin (' + ttFirstKB.toFixed(1) + ' KB) first packages <= 2356 KB');
   assert(wxTotalMB > 0 && wxTotalMB <= 28 && ttTotalMB > 0 && ttTotalMB <= 28,
     'WeChat (' + wxTotalMB.toFixed(2) + ' MB) & Douyin (' + ttTotalMB.toFixed(2) + ' MB) total packages <= 28 MB');
+})();
+
+// 9. v1.10.0 Perfection Polish Assertions
+(function () {
+  Storage.reset();
+  var save = Storage.get();
+  var renderer = new RendererMod.Renderer();
+  var eng = new EngineMod.BattleEngine(1, { mode: 'campaign' });
+  eng.phase = 'PLAYING';
+
+  // 9.1 Default Home speech bubble single-line, zero full-width quotes, 0 overlap with theme/settings/name plaque
+  var bTrace = { rects: [], texts: [], strokes: [] };
+  var bCtx = createMockCtx(bTrace);
+  Platform.setSimulatedDevice({
+    name: 'iPhone 17 (402x874)',
+    windowWidth: 402, windowHeight: 874, pixelRatio: 3,
+    safeArea: { top: 62, bottom: 840, left: 0, right: 402 },
+    menuRect: { left: 305, right: 395, top: 66, bottom: 98, width: 90, height: 32 }
+  });
+  Platform.createMainCanvas(createMockCanvas(bCtx, 402, 874));
+  renderer.render(bCtx, { screen: 'HOME', save: save, selectedChapter: 1, time: 1.0 });
+  var br = renderer._lastHomeBubbleRect;
+  var bubBox = br ? { x: br.bx, y: br.by, w: br.tw, h: br.bh } : null;
+  var hTheme = renderer.hitRegions.find(function (h) { return h.id === 'btn_home_theme'; });
+  var hSet = renderer.hitRegions.find(function (h) { return h.id === 'btn_settings'; });
+  var hPlaq = renderer.hitRegions.find(function (h) { return h.id === 'btn_home_name_plaque'; });
+  assert(Boolean(br && br.lines && br.lines.length === 1 && br.lines[0] === '点我查看厨房攻略~' && br.lines[0].indexOf('\u201C') === -1 && br.lines[0].indexOf('\u201D') === -1),
+    'v1.10 Default Home speech bubble is single-line without full-width quotes: ' + JSON.stringify(br && br.lines));
+  assert(Boolean(bubBox && hTheme && hSet && hPlaq && !aabbOverlap(bubBox, hTheme) && !aabbOverlap(bubBox, hSet) && !aabbOverlap(bubBox, hPlaq)),
+    'v1.10 Default Home speech bubble has 0 overlap with btn_home_theme, btn_settings, btn_home_name_plaque');
+  assert(Boolean(hTheme && hTheme.x === 22 && hTheme.w === 96 && hTheme.h === 38),
+    'v1.10 btn_home_theme moved to upper-left stage safe zone (x=22)');
+
+  // 9.2 5-device Home Zone B voids tightened
+  var stageProfs = [
+    { name: 'SE 16:9', windowWidth: 375, windowHeight: 667, pixelRatio: 2, safeArea: { top: 20, bottom: 667, left: 0, right: 375 }, menuRect: { left: 281, right: 368, top: 24, bottom: 56, width: 87, height: 32 }, maxTop: 115 },
+    { name: 'iPhone 17', windowWidth: 402, windowHeight: 874, pixelRatio: 3, safeArea: { top: 62, bottom: 840, left: 0, right: 402 }, menuRect: { left: 305, right: 395, top: 66, bottom: 98, width: 90, height: 32 }, maxTop: 96 },
+    { name: 'Android 20:9', windowWidth: 412, windowHeight: 915, pixelRatio: 2.625, safeArea: { top: 36, bottom: 890, left: 0, right: 412 }, menuRect: { left: 310, right: 400, top: 40, bottom: 72, width: 90, height: 32 }, maxTop: 115 },
+    { name: 'Android 21:9', windowWidth: 360, windowHeight: 840, pixelRatio: 3, safeArea: { top: 34, bottom: 820, left: 0, right: 360 }, menuRect: { left: 266, right: 352, top: 38, bottom: 70, width: 86, height: 32 }, maxTop: 115 },
+    { name: 'iPad 3:4', windowWidth: 768, windowHeight: 1024, pixelRatio: 2, safeArea: { top: 24, bottom: 1004, left: 0, right: 768 }, menuRect: null, maxTop: 115 }
+  ];
+  for (var si = 0; si < stageProfs.length; si++) {
+    var sp = stageProfs[si];
+    Platform.setSimulatedDevice(sp);
+    Platform.createMainCanvas(createMockCanvas(createMockCtx(), sp.windowWidth, sp.windowHeight));
+    renderer.render(createMockCtx(), { screen: 'HOME', save: save, selectedChapter: 1, time: 1.0 });
+    var sm = renderer._lastHomeStageMetrics;
+    assert(Boolean(sm && sm.topVoid <= sp.maxTop && sm.botVoid <= 80),
+      'v1.10 ' + sp.name + ' Home Zone B voids tightened (top=' + (sm && sm.topVoid) + '<=' + sp.maxTop + ', bot=' + (sm && sm.botVoid) + '<=80)');
+  }
+
+  // 9.3 Compact pause modal + vector icon helper
+  Platform.setSimulatedDevice(null);
+  renderer.render(createMockCtx(), { screen: 'BATTLE', engine: eng, save: save, pauseOpen: true, time: 1.0 });
+  var pRect = renderer._lastPauseScrollRect;
+  var hLastRow = renderer.hitRegions.find(function (h) { return h.id === 'btn_pause_home'; });
+  var pBottomMargin = (pRect && hLastRow) ? ((pRect.y + pRect.h) - (hLastRow.y + hLastRow.h)) : -1;
+  assert(Boolean(pRect && pRect.h <= 600 && pBottomMargin >= 54 && pBottomMargin <= 72 && typeof Art.drawUiVectorIcon === 'function'),
+    'v1.10 Pause scroll compact (h=' + (pRect && pRect.h) + ', bottomMargin=' + pBottomMargin + 'px) & Art.drawUiVectorIcon exported');
+
+  // 9.4 Obstacle plaque width 88 <= 90 without pulse + 9px hero skill bar
+  var artSrc = fs.readFileSync(path.join(ROOT, 'js/render_art.js'), 'utf8');
+  assert(/barW = 58, barH = 9/.test(artSrc), 'v1.10 drawFoodUnit hero skill bar height upgraded to 9px');
+  assert(/fillRoundRect\(ctx, cx - 44, cy \+ 21, 88, 22/.test(artSrc) && !/112, 24/.test(artSrc) && /cy \+ 32, 'bold 16px sans-serif'/.test(artSrc),
+    'v1.10 drawBreakableProp bottom plaque shrunk to static 88x22 (<=90px, zero adjacent overlap)');
+
+  // 9.5 20:9 Simulator unclamped capsuleTopY & real DOM touch mapping
+  Platform.setSimulatedDevice({
+    name: 'Sim 20:9 (360x800)',
+    windowWidth: 360, windowHeight: 800, pixelRatio: 3,
+    safeArea: { top: 34, bottom: 780, left: 0, right: 360 },
+    menuRect: { left: 266, right: 352, top: 38, bottom: 70, width: 86, height: 32 }
+  });
+  var domCanvas = {
+    nodeType: 1,
+    width: 750, height: 1334, style: {},
+    getContext: function () { return createMockCtx(); },
+    getBoundingClientRect: function () { return { left: 420, top: 56, width: 340, height: 755 }; }
+  };
+  var helper = Platform.createMainCanvas(domCanvas);
+  var simIns = Platform.getSafeInsets();
+  var mapped = helper.screenToLogical(420 + 170, 56 + 377.5);
+  assert(typeof simIns.capsuleTopY === 'number' && simIns.capsuleTopY < 0,
+    'v1.10 20:9 simulator exposes unclamped capsuleTopY (' + simIns.capsuleTopY + ' < 0)');
+  assert(Math.abs(mapped.x - 375) < 0.5 && Math.abs(mapped.y - 667) < 0.5,
+    'v1.10 20:9 DOM canvas touch inverse maps center accurately (' + mapped.x.toFixed(2) + ',' + mapped.y.toFixed(2) + ')');
+  Platform.setSimulatedDevice(null);
+
+  // 9.6 First-package slimming <= 1950 KB & total package <= 25 MB
+  var wxFKB = firstPkgSize(path.join(ROOT, 'dist/wechat')) / 1024;
+  var ttFKB = firstPkgSize(path.join(ROOT, 'dist/douyin')) / 1024;
+  var wxTMB = dirSize(path.join(ROOT, 'dist/wechat')) / (1024 * 1024);
+  var ttTMB = dirSize(path.join(ROOT, 'dist/douyin')) / (1024 * 1024);
+  assert(wxFKB > 0 && wxFKB <= 1950 && ttFKB > 0 && ttFKB <= 1950,
+    'v1.10 WeChat (' + wxFKB.toFixed(1) + ' KB) & Douyin (' + ttFKB.toFixed(1) + ' KB) first packages <= 1950 KB');
+  assert(wxTMB > 0 && wxTMB <= 25 && ttTMB > 0 && ttTMB <= 25,
+    'v1.10 WeChat (' + wxTMB.toFixed(2) + ' MB) & Douyin (' + ttTMB.toFixed(2) + ' MB) total packages <= 25 MB');
 })();
 
 console.log('\nSummary: ' + passed + ' passed, ' + failed + ' failed.');

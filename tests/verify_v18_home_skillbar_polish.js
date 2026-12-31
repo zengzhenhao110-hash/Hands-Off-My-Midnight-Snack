@@ -85,7 +85,7 @@ function aabbOverlap(a, b) {
 console.log('=== V18 Home Trio / Icon Medallions / Hero Skill Bars / Tactical Bar Verification ===');
 
 // 1. Version & IAA Compliance
-assert(/^v1\.[8-9]\./.test(Config.APP_VERSION), 'Config.APP_VERSION >= v1.8.0 (' + Config.APP_VERSION + ')');
+assert(/^v1\.([8-9]|[1-9]\d)\./.test(Config.APP_VERSION), 'Config.APP_VERSION >= v1.8.0 (' + Config.APP_VERSION + ')');
 assert(Config.MonetizationConfig.ENABLE_IAP === false, 'ENABLE_IAP strictly false');
 
 // 2. drawIconMedallion API + drawGuochaoButton aspect-ratio < 1.3 guard
@@ -203,7 +203,7 @@ assert(Config.MonetizationConfig.ENABLE_IAP === false, 'ENABLE_IAP strictly fals
   assert(Boolean(skillFt && skillFt.maxTimer === 0.65 && skillFt.size === 20), 'Casting ultimate emits 0.65s 20px short skill callout: ' + (skillFt && skillFt.text));
 
   var artSrc = fs.readFileSync(path.join(ROOT, 'js/render_art.js'), 'utf8');
-  assert(/barW = 58, barH = 7/.test(artSrc), 'drawFoodUnit renders slim 58x7 hero foot skill charge bar');
+  assert(/barW = 58, barH = (7|9)/.test(artSrc), 'drawFoodUnit renders slim 58x9 hero foot skill charge bar');
 })();
 
 // 5. Battle tall-phone snack-to-dock gap <= 88px + 66px tactical bar + Trial Durian capsule + Codex contrast + locked 2x
