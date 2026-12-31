@@ -298,6 +298,20 @@
     return getImage('enemies', id);
   }
 
+  function getLevelBg(levelId, fallbackBgKey) {
+    if (!Config.MonetizationConfig.ENABLE_EXTERNAL_ASSETS) return null;
+    if (typeof levelId === 'number' && levelId >= 1 && levelId <= 80) {
+      var pad = levelId < 10 ? ('0' + levelId) : String(levelId);
+      var lvKey = 'bg_lv' + pad;
+      var avail = Config.AvailableExternalAssets;
+      if (avail && avail['bg:' + lvKey]) {
+        var lvImg = getImage('bg', lvKey);
+        if (lvImg) return lvImg;
+      }
+    }
+    return fallbackBgKey ? getImage('bg', fallbackBgKey) : null;
+  }
+
   function getLoadedKeys() {
     return Object.keys(_cache);
   }
@@ -309,6 +323,7 @@
     getSubpackageState: getSubpackageState,
     getPriority0Keys: getPriority0Keys,
     getImage: getImage,
+    getLevelBg: getLevelBg,
     getFoodImage: getFoodImage,
     getEnemyImage: getEnemyImage,
     getLoadedKeys: getLoadedKeys

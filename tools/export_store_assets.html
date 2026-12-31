@@ -75,7 +75,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function () {
   'use strict';
 
-  var APP_VERSION = 'v1.4.0';
+  var APP_VERSION = 'v1.6.0';
 
   var CANVAS = {
     WIDTH: 750,
@@ -1412,15 +1412,338 @@
     ]
   };
 
+  // ==================== V16: 80-LEVEL UNIQUE ROUTE LIBRARY & BG PIPELINE ====================
+  var LevelBgManifest = {};
+  for (var _bgi = 1; _bgi <= 80; _bgi++) {
+    var _bgPad = _bgi < 10 ? ('0' + _bgi) : String(_bgi);
+    LevelBgManifest['bg_lv' + _bgPad] = 'assets/bg/bg_lv' + _bgPad + '.jpg';
+  }
+
+  function _segH(r, c1, c2) {
+    var out = [];
+    var step = c2 >= c1 ? 1 : -1;
+    for (var c = c1; c !== c2 + step; c += step) out.push([r, c]);
+    return out;
+  }
+  function _joinSegs() {
+    var out = [];
+    for (var a = 0; a < arguments.length; a++) {
+      var s = arguments[a];
+      for (var i = 0; i < s.length; i++) {
+        var p = s[i];
+        if (out.length === 0 || out[out.length - 1][0] !== p[0] || out[out.length - 1][1] !== p[1]) out.push(p);
+      }
+    }
+    return out;
+  }
+  function _makeS(startC, mid1C, r1, r2, mid2C) {
+    var out = [];
+    for (var r = 0; r <= r1; r++) out.push([r, startC]);
+    var h1 = _segH(r1, startC, mid1C);
+    for (var i1 = 0; i1 < h1.length; i1++) out.push(h1[i1]);
+    for (var rA = r1; rA <= r2; rA++) out.push([rA, mid1C]);
+    var h2 = _segH(r2, mid1C, mid2C);
+    for (var i2 = 0; i2 < h2.length; i2++) out.push(h2[i2]);
+    for (var rB = r2; rB <= 6; rB++) out.push([rB, mid2C]);
+    return _joinSegs(out);
+  }
+  function _makeDual(sA, mA, rA, sB, mB, rB, rMerge, endC) {
+    var lA = [];
+    for (var r = 0; r <= rA; r++) lA.push([r, sA]);
+    var hA = _segH(rA, sA, mA);
+    for (var i1 = 0; i1 < hA.length; i1++) lA.push(hA[i1]);
+    for (var r1 = rA; r1 <= rMerge; r1++) lA.push([r1, mA]);
+    var mAh = _segH(rMerge, mA, endC);
+    for (var i2 = 0; i2 < mAh.length; i2++) lA.push(mAh[i2]);
+    for (var r2 = rMerge; r2 <= 6; r2++) lA.push([r2, endC]);
+    var lB = [];
+    for (var rb = 0; rb <= rB; rb++) lB.push([rb, sB]);
+    var hB = _segH(rB, sB, mB);
+    for (var j1 = 0; j1 < hB.length; j1++) lB.push(hB[j1]);
+    for (var r3 = rB; r3 <= rMerge; r3++) lB.push([r3, mB]);
+    var mBh = _segH(rMerge, mB, endC);
+    for (var j2 = 0; j2 < mBh.length; j2++) lB.push(mBh[j2]);
+    for (var r4 = rMerge; r4 <= 6; r4++) lB.push([r4, endC]);
+    return [_joinSegs(lA), _joinSegs(lB)];
+  }
+  function _routeSig(lanesCoords) {
+    return lanesCoords.map(function (l) {
+      return l.map(function (p) { return p[0] + ',' + p[1]; }).join('>');
+    }).join('|');
+  }
+  function _buildUniquePools() {
+    var singles = [];
+    var sSeen = {};
+    var addS = function (l) {
+      if (!l || l.length < 7 || l[0][0] !== 0 || l[l.length - 1][0] !== 6) return;
+      var vis = {};
+      for (var i = 0; i < l.length; i++) {
+        var r = l[i][0], c = l[i][1];
+        if (r < 0 || r > 6 || c < 0 || c > 5) return;
+        var k = r + ',' + c;
+        if (vis[k]) return;
+        vis[k] = true;
+        if (i > 0 && (Math.abs(r - l[i - 1][0]) + Math.abs(c - l[i - 1][1]) !== 1)) return;
+      }
+      var sg = _routeSig([l]);
+      if (!sSeen[sg]) { sSeen[sg] = true; singles.push(l); }
+    };
+    addS(CH1_LANES[0]);
+    addS(MIRROR_S_LANES[0]);
+    addS(_joinSegs(_segH(0, 0, 5), [[1, 5], [2, 5], [3, 5], [4, 5]], _segH(4, 5, 0), [[5, 0], [6, 0]]));
+    addS(_joinSegs(_segH(0, 5, 0), [[1, 0], [2, 0], [3, 0], [4, 0]], _segH(4, 0, 5), [[5, 5], [6, 5]]));
+    addS(Z_SHARP_LANES[0]);
+    addS(_joinSegs([[0, 1]], _segH(0, 1, 4), [[1, 4], [2, 4], [3, 4], [4, 4], [5, 4]], _segH(5, 4, 1), [[6, 1]]));
+    addS(_joinSegs([[0, 0], [1, 0]], _segH(1, 0, 5), [[2, 5], [3, 5]], _segH(3, 5, 2), [[4, 2], [5, 2], [6, 2]]));
+    addS(_joinSegs([[0, 5], [1, 5]], _segH(1, 5, 0), [[2, 0], [3, 0]], _segH(3, 0, 3), [[4, 3], [5, 3], [6, 3]]));
+    addS(_joinSegs([[0, 3], [1, 3]], _segH(1, 3, 0), [[2, 0], [3, 0], [4, 0], [5, 0]], _segH(5, 0, 4), [[6, 4]]));
+    addS(_joinSegs([[0, 2], [1, 2]], _segH(1, 2, 5), [[2, 5], [3, 5], [4, 5], [5, 5]], _segH(5, 5, 1), [[6, 1]]));
+    var rPairs = [[0, 2], [0, 3], [0, 4], [1, 3], [1, 4], [1, 5], [2, 4], [2, 5]];
+    var cTriples = [[0, 4, 1], [0, 5, 2], [1, 5, 0], [2, 5, 1], [3, 0, 4], [4, 0, 3], [5, 1, 4], [5, 0, 3], [4, 1, 5], [1, 4, 2], [2, 0, 5], [3, 5, 0], [0, 3, 5], [5, 2, 0]];
+    for (var rp = 0; rp < rPairs.length; rp++) {
+      for (var ct = 0; ct < cTriples.length; ct++) {
+        var t3 = cTriples[ct];
+        if (Math.abs(t3[0] - t3[1]) >= 2 && Math.abs(t3[1] - t3[2]) >= 2) {
+          addS(_makeS(t3[0], t3[1], rPairs[rp][0], rPairs[rp][1], t3[2]));
+        }
+      }
+    }
+
+    var duals = [];
+    var dSeen = {};
+    var addD = function (ls) {
+      if (!ls || ls.length !== 2) return;
+      for (var li = 0; li < 2; li++) {
+        var l = ls[li];
+        if (!l || l.length < 7 || l[0][0] !== 0 || l[l.length - 1][0] !== 6) return;
+        var vis = {};
+        for (var i = 0; i < l.length; i++) {
+          var r = l[i][0], c = l[i][1];
+          if (r < 0 || r > 6 || c < 0 || c > 5) return;
+          var k = r + ',' + c;
+          if (vis[k]) return;
+          vis[k] = true;
+          if (i > 0 && (Math.abs(r - l[i - 1][0]) + Math.abs(c - l[i - 1][1]) !== 1)) return;
+        }
+      }
+      var sg = _routeSig(ls);
+      if (!dSeen[sg]) { dSeen[sg] = true; duals.push(ls); }
+    };
+    addD(CH2_LANES);
+    addD(CH5_LANES);
+    var dSpecs = [
+      [0, 2, 1, 5, 3, 1, 4, 2], [0, 1, 2, 5, 4, 2, 5, 3], [1, 0, 1, 4, 5, 1, 4, 2],
+      [0, 3, 2, 5, 2, 2, 5, 2], [1, 3, 1, 4, 2, 1, 3, 2], [0, 2, 2, 4, 4, 1, 4, 3],
+      [0, 1, 1, 4, 3, 2, 4, 2], [2, 0, 1, 5, 4, 2, 5, 2], [1, 4, 2, 5, 2, 1, 4, 3],
+      [0, 4, 1, 5, 1, 1, 3, 3], [0, 2, 3, 5, 4, 2, 5, 3], [1, 2, 2, 5, 3, 3, 5, 2],
+      [0, 1, 3, 5, 4, 3, 4, 2], [2, 0, 2, 3, 5, 2, 5, 3], [0, 3, 1, 4, 5, 2, 5, 3],
+      [1, 0, 2, 5, 2, 2, 5, 1], [0, 2, 1, 3, 5, 1, 5, 4], [0, 1, 1, 5, 4, 1, 3, 2],
+      [1, 3, 2, 4, 5, 1, 5, 4], [0, 2, 2, 5, 4, 1, 4, 1], [2, 4, 1, 5, 1, 2, 5, 3],
+      [0, 3, 1, 5, 2, 1, 4, 4], [1, 2, 1, 4, 5, 2, 4, 3], [0, 4, 2, 5, 2, 2, 4, 3],
+      [0, 1, 2, 3, 5, 2, 4, 4], [2, 1, 1, 5, 3, 2, 5, 2], [0, 2, 1, 4, 5, 2, 5, 3],
+      [1, 0, 1, 5, 3, 1, 5, 2], [0, 3, 2, 5, 4, 1, 5, 2], [1, 4, 1, 3, 0, 2, 5, 2]
+    ];
+    for (var di = 0; di < dSpecs.length; di++) {
+      var ds = dSpecs[di];
+      addD(_makeDual(ds[0], ds[1], ds[2], ds[3], ds[4], ds[5], ds[6], ds[7]));
+    }
+    return { singles: singles, duals: duals };
+  }
+
+  function _compileLevelRoute(lv, ch, lanesCoords) {
+    var pathMap = {};
+    var pathCells = [];
+    for (var li = 0; li < lanesCoords.length; li++) {
+      for (var pi = 0; pi < lanesCoords[li].length; pi++) {
+        var r = lanesCoords[li][pi][0], c = lanesCoords[li][pi][1];
+        var key = r + ',' + c;
+        if (!pathMap[key]) { pathMap[key] = true; pathCells.push([r, c]); }
+      }
+    }
+    var candidates = [];
+    for (var rr = 0; rr < GRID.ROWS; rr++) {
+      for (var cc = 0; cc < GRID.COLS; cc++) {
+        if (pathMap[rr + ',' + cc]) continue;
+        var adj = 0;
+        var dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+        for (var d = 0; d < 4; d++) {
+          if (pathMap[(rr + dirs[d][0]) + ',' + (cc + dirs[d][1])]) adj++;
+        }
+        candidates.push({ row: rr, col: cc, adj: adj, score: adj * 10 - Math.abs(rr - 3) - Math.abs(cc - 2.5) });
+      }
+    }
+    candidates.sort(function (a, b) { return b.score - a.score; });
+
+    var breakTarget = lv === 1 ? 0 : (ch <= 2 ? 2 : (ch <= 4 ? 3 : (ch <= 7 ? 4 : (lv === 80 ? 5 : 4))));
+    var slotTarget = Math.min(12, Math.max(10, candidates.length - breakTarget));
+    var buffTypes = ['atk', 'aspd', 'crit', 'range'];
+    var buffCount = Math.min(4, Math.max(2, ch <= 2 ? 2 : (ch <= 5 ? 3 : 4)));
+    var slots = [];
+    if (lv === 2 && VARIANT_TEMPLATES.mirror_s && VARIANT_TEMPLATES.mirror_s.slots) {
+      var usedS2 = {};
+      for (var ms = 0; ms < VARIANT_TEMPLATES.mirror_s.slots.length; ms++) {
+        var mSlot = VARIANT_TEMPLATES.mirror_s.slots[ms];
+        if (!pathMap[mSlot.row + ',' + mSlot.col]) {
+          slots.push({ row: mSlot.row, col: mSlot.col, buffType: mSlot.buffType || undefined });
+          usedS2[mSlot.row + ',' + mSlot.col] = true;
+        }
+      }
+      candidates = candidates.filter(function (c) { return !usedS2[c.row + ',' + c.col]; });
+      slotTarget = 0;
+    } else {
+      for (var si = 0; si < slotTarget && si < candidates.length; si++) {
+        var slotObj = { row: candidates[si].row, col: candidates[si].col };
+        if (si < buffCount) slotObj.buffType = buffTypes[(si + lv) % buffTypes.length];
+        slots.push(slotObj);
+      }
+    }
+
+    var obstacles = [];
+    var breakTypes = ['breakable_egg', 'breakable_ice_cube', 'breakable_spice_jar'];
+    var brkPlaced = 0;
+    for (var bi = slotTarget; bi < candidates.length && brkPlaced < breakTarget; bi++) {
+      var bc = candidates[bi];
+      var bType = brkPlaced === 0 ? 'breakable_egg' : breakTypes[(lv + brkPlaced) % breakTypes.length];
+      var bPt = gridPt(bc.row, bc.col);
+      obstacles.push({
+        type: bType,
+        breakable: true,
+        hp: 100 + ch * 15,
+        maxHp: 100 + ch * 15,
+        bountyGold: 80,
+        row: bc.row,
+        col: bc.col,
+        buffType: buffTypes[(lv + brkPlaced) % buffTypes.length],
+        x: bPt.x,
+        y: bPt.y,
+        w: 72,
+        h: 72
+      });
+      brkPlaced++;
+    }
+    var decoTypes = ch === 1 ? ['milk', 'egg_tray'] : (ch === 2 ? ['pot', 'bowl'] : (ch === 3 ? ['cheese_block', 'cake_box'] : (ch === 4 ? ['locker_post'] : (ch === 5 ? ['barrel'] : (ch === 6 ? ['bbq_grill', 'beer_crate'] : (ch === 7 ? ['ice_cooler', 'lantern_post'] : ['hotpot_cauldron', 'spice_rack']))))));
+    var decAdded = 0;
+    for (var oi = slotTarget + brkPlaced; oi < candidates.length && decAdded < 2; oi++) {
+      var oc = candidates[oi];
+      var oPt = gridPt(oc.row, oc.col);
+      obstacles.push({ type: decoTypes[(lv + decAdded) % decoTypes.length], x: oPt.x, y: oPt.y, w: 72, h: 72 });
+      decAdded++;
+    }
+
+    var tunnel = null;
+    if (ch === 4 || (ch === 8 && lv % 2 === 0)) {
+      var tLane = lanesCoords[0];
+      var midIdx = Math.max(2, Math.min(tLane.length - 4, Math.floor(tLane.length * 0.42)));
+      var tCells = tLane.slice(midIdx, midIdx + 3);
+      var minX = 9999, maxX = -9999, minY = 9999, maxY = -9999;
+      for (var tc = 0; tc < tCells.length; tc++) {
+        var tp = gridPt(tCells[tc][0], tCells[tc][1]);
+        if (tp.x - 42 < minX) minX = tp.x - 42;
+        if (tp.x + 42 > maxX) maxX = tp.x + 42;
+        if (tp.y - 38 < minY) minY = tp.y - 38;
+        if (tp.y + 38 > maxY) maxY = tp.y + 38;
+      }
+      tunnel = { cells: tCells, minX: minX, maxX: maxX, minY: minY, maxY: maxY, cx: (minX + maxX) * 0.5, cy: (minY + maxY) * 0.5 };
+    }
+
+    var specialTiles = [];
+    var l0 = lanesCoords[0];
+    if (lv === 2) {
+      var fPt2 = gridPt(l0[Math.floor(l0.length * 0.45)][0], l0[Math.floor(l0.length * 0.45)][1]);
+      specialTiles.push({ type: 'tile_frost_pad', x: fPt2.x, y: fPt2.y, w: 74, h: 66 });
+    }
+    if (lv === 4) {
+      var sPt4 = gridPt(l0[Math.floor(l0.length * 0.5)][0], l0[Math.floor(l0.length * 0.5)][1]);
+      specialTiles.push({ type: 'tile_spice_pad', x: sPt4.x, y: sPt4.y, w: 74, h: 66 });
+    }
+    if (ch === 5 || ch === 7 || (ch === 8 && lv >= 74)) {
+      var a1 = l0[Math.min(l0.length - 5, 3)];
+      var b1 = l0[Math.min(l0.length - 2, Math.max(6, l0.length - 5))];
+      var pa1 = gridPt(a1[0], a1[1]), pb1 = gridPt(b1[0], b1[1]);
+      specialTiles.push({ type: 'tile_teleport_a', pairId: 0, x: pa1.x, y: pa1.y, w: 72, h: 64 });
+      specialTiles.push({ type: 'tile_teleport_b', pairId: 0, x: pb1.x, y: pb1.y, w: 72, h: 64 });
+      if (ch === 5 && lv % 2 === 0 && l0.length >= 14) {
+        var a2 = l0[6], b2 = l0[l0.length - 3];
+        var pa2 = gridPt(a2[0], a2[1]), pb2 = gridPt(b2[0], b2[1]);
+        specialTiles.push({ type: 'tile_teleport_a', pairId: 1, x: pa2.x, y: pa2.y, w: 72, h: 64 });
+        specialTiles.push({ type: 'tile_teleport_b', pairId: 1, x: pb2.x, y: pb2.y, w: 72, h: 64 });
+      }
+    }
+    if (ch === 6 || ch === 8) {
+      var elemList = ['tile_oil_slick', 'tile_spice_pad', 'tile_frost_pad'];
+      var eIdxA = Math.min(l0.length - 3, 4);
+      var eIdxB = Math.min(l0.length - 2, Math.max(eIdxA + 2, Math.floor(l0.length * 0.68)));
+      var epA = gridPt(l0[eIdxA][0], l0[eIdxA][1]);
+      var epB = gridPt(l0[eIdxB][0], l0[eIdxB][1]);
+      specialTiles.push({ type: elemList[lv % 3], x: epA.x, y: epA.y, w: 74, h: 66 });
+      specialTiles.push({ type: elemList[(lv + 1) % 3], x: epB.x, y: epB.y, w: 74, h: 66 });
+    }
+    if (ch === 7 || ch === 8) {
+      var cIdxA = Math.min(l0.length - 4, 2);
+      var cIdxB = Math.min(l0.length - 2, Math.max(cIdxA + 2, Math.floor(l0.length * 0.55)));
+      var cpA = gridPt(l0[cIdxA][0], l0[cIdxA][1]);
+      var cpB = gridPt(l0[cIdxB][0], l0[cIdxB][1]);
+      specialTiles.push({ type: 'tile_conveyor', x: cpA.x, y: cpA.y, w: 74, h: 66 });
+      specialTiles.push({ type: 'tile_conveyor', x: cpB.x, y: cpB.y, w: 74, h: 66 });
+    }
+
+    var builtLanes = [];
+    for (var bl = 0; bl < lanesCoords.length; bl++) builtLanes.push(buildLane(lanesCoords[bl]));
+    var chNames = ['冰箱长弯', '双路夹击', '环岛火力', '暗道突袭', '传送折跃', '冰火油滑', '夜市快攻', '终极复合'];
+    return {
+      levelId: lv,
+      chapter: ch,
+      name: lv === 80 ? '御膳金殿双核回环' : ('第' + lv + '关·' + chNames[ch - 1]),
+      signature: _routeSig(lanesCoords),
+      pathStyle: (CHAPTER_TERRAIN[ch] && CHAPTER_TERRAIN[ch].pathStyle) || 'fridge',
+      pathSpeedScale: ch === 1 ? 1.35 : (ch === 7 ? 1.15 : 1.05),
+      pathCells: pathCells,
+      lanesCoords: lanesCoords,
+      lanes: builtLanes,
+      tunnel: tunnel,
+      slots: slots,
+      obstacles: obstacles,
+      specialTiles: specialTiles
+    };
+  }
+
+  var LEVEL_ROUTE_LIBRARY = {};
+  (function initLevelRouteLibrary() {
+    var pools = _buildUniquePools();
+    var sIdx = 0, dIdx = 0;
+    for (var lv = 1; lv <= 80; lv++) {
+      var ch = Math.ceil(lv / 10);
+      if (lv === 1) {
+        var base1 = CHAPTER_TERRAIN[1];
+        LEVEL_ROUTE_LIBRARY[1] = {
+          levelId: 1, chapter: 1, name: base1.name, signature: _routeSig(CH1_LANES),
+          pathStyle: base1.pathStyle, pathSpeedScale: 1.95,
+          pathCells: base1.pathCells, lanesCoords: CH1_LANES, lanes: base1.lanes,
+          tunnel: null, slots: base1.slots, obstacles: base1.obstacles, specialTiles: base1.specialTiles || []
+        };
+        sIdx++;
+      } else if (ch === 2 || ch === 5 || ch === 8) {
+        LEVEL_ROUTE_LIBRARY[lv] = _compileLevelRoute(lv, ch, pools.duals[dIdx % pools.duals.length]);
+        dIdx++;
+      } else {
+        LEVEL_ROUTE_LIBRARY[lv] = _compileLevelRoute(lv, ch, [pools.singles[sIdx % pools.singles.length]]);
+        sIdx++;
+      }
+    }
+  })();
+
   function getLevelTerrainVariant(levelId, mode, endlessRot) {
     var lv = Math.max(1, levelId || 1);
     var ch = mode === 'endless' ? ((endlessRot || 0) % 8) + 1 : Math.min(8, Math.ceil(lv / 10));
     var base = CHAPTER_TERRAIN[ch] || CHAPTER_TERRAIN[1];
     var chCfg = CHAPTERS[ch - 1] || CHAPTERS[0];
+    var lvPad = lv < 10 ? ('0' + lv) : String(lv);
+    var levelBgKey = mode === 'endless' ? null : ('bg_lv' + lvPad);
 
-    // Keep Level 1 100% identical to Chapter 1 baseline for tutorial & balance tests
     if (mode !== 'endless' && lv === 1) {
       return {
+        levelId: 1,
+        levelBgKey: levelBgKey,
         name: base.name,
         bgKey: 'ch1_fridge',
         ambientTint: null,
@@ -1439,7 +1762,7 @@
     }
 
     var sub = ((lv - 1) % 10) + 1;
-    var stageIdx = Math.ceil(sub / 2); // 1..5: changes every 2 levels
+    var stageIdx = Math.ceil(sub / 2);
     var stageList = CHAPTER_STAGE_VISUALS[ch] || CHAPTER_STAGE_VISUALS[1];
     var vis = stageList[Math.max(0, Math.min(stageList.length - 1, stageIdx - 1))] || { bgKey: chCfg.bgKey, ambientTint: null, weather: null, stageLabel: '' };
     var bgKey = vis.bgKey || chCfg.bgKey;
@@ -1455,18 +1778,14 @@
       bgKey = endlessBgs[(endlessRot || 0) % endlessBgs.length];
       ambientTint = null;
       weather = ((endlessRot || 0) % 2 === 1) ? 'gold' : 'sparks';
-    }
-
-    var orderCh1 = ['s_curve', 'mirror_s', 'ring_island', 'z_sharp', 'dual_merge'];
-    var orderOther = [null, 'mirror_s', 'z_sharp', 'ring_island', 'conveyor_warp'];
-    var tplKey = sub === 10 ? null : (ch === 1 ? orderCh1[(sub - 1) % orderCh1.length] : orderOther[(sub - 1) % orderOther.length]);
-    if (mode === 'endless') {
-      tplKey = orderCh1.concat(['conveyor_warp'])[(endlessRot || 0) % 6];
-    }
-
-    if (!tplKey || !VARIANT_TEMPLATES[tplKey]) {
+      var orderEndless = ['s_curve', 'mirror_s', 'ring_island', 'z_sharp', 'dual_merge', 'conveyor_warp'];
+      var eTpl = VARIANT_TEMPLATES[orderEndless[(endlessRot || 0) % 6]];
+      var eLanes = [];
+      for (var eli = 0; eli < eTpl.lanesCoords.length; eli++) eLanes.push(buildLane(eTpl.lanesCoords[eli]));
       return {
-        name: base.name,
+        levelId: lv,
+        levelBgKey: null,
+        name: eTpl.name,
         bgKey: bgKey,
         ambientTint: ambientTint,
         weather: weather,
@@ -1474,35 +1793,54 @@
         visualStage: stageIdx,
         pathStyle: base.pathStyle,
         pathSpeedScale: ch === 1 ? 1.35 : base.pathSpeedScale,
-        pathCells: base.pathCells,
-        lanes: base.lanes,
-        tunnel: base.tunnel || null,
-        slots: base.slots,
-        obstacles: base.obstacles,
-        specialTiles: base.specialTiles || []
+        pathCells: collectPathCells(eTpl.lanesCoords),
+        lanes: eLanes,
+        tunnel: null,
+        slots: eTpl.slots,
+        obstacles: eTpl.obstacles,
+        specialTiles: eTpl.specialTiles || []
       };
     }
 
-    var tpl = VARIANT_TEMPLATES[tplKey];
-    var builtLanes = [];
-    for (var li = 0; li < tpl.lanesCoords.length; li++) {
-      builtLanes.push(buildLane(tpl.lanesCoords[li]));
+    var route = LEVEL_ROUTE_LIBRARY[Math.min(80, lv)];
+    if (route) {
+      return {
+        levelId: lv,
+        levelBgKey: levelBgKey,
+        name: route.name,
+        bgKey: bgKey,
+        ambientTint: ambientTint,
+        weather: weather,
+        stageLabel: stageLabel,
+        visualStage: stageIdx,
+        pathStyle: route.pathStyle,
+        pathSpeedScale: route.pathSpeedScale,
+        pathCells: route.pathCells,
+        lanes: route.lanes,
+        tunnel: route.tunnel,
+        slots: route.slots,
+        obstacles: route.obstacles,
+        specialTiles: route.specialTiles
+      };
     }
+
     return {
-      name: tpl.name,
+      levelId: lv,
+      levelBgKey: levelBgKey,
+      name: base.name,
       bgKey: bgKey,
       ambientTint: ambientTint,
       weather: weather,
       stageLabel: stageLabel,
       visualStage: stageIdx,
       pathStyle: base.pathStyle,
-      pathSpeedScale: ch === 1 ? 1.35 : base.pathSpeedScale,
-      pathCells: collectPathCells(tpl.lanesCoords),
-      lanes: builtLanes,
-      tunnel: null,
-      slots: tpl.slots,
-      obstacles: tpl.obstacles,
-      specialTiles: tpl.specialTiles || []
+      pathSpeedScale: base.pathSpeedScale,
+      pathCells: base.pathCells,
+      lanes: base.lanes,
+      tunnel: base.tunnel || null,
+      slots: base.slots,
+      obstacles: base.obstacles,
+      specialTiles: base.specialTiles || []
     };
   }
 
@@ -2118,7 +2456,8 @@
     common: { label: '普通', color: '#E5E7EB', border: '#9CA3AF', text: '#374151' },
     rare: { label: '稀有', color: '#DBEAFE', border: '#3B82F6', text: '#1E40AF' },
     epic: { label: '史诗', color: '#F3E8FF', border: '#A855F7', text: '#6B21A8' },
-    legendary: { label: '传说', color: '#FEF3C7', border: '#F59E0B', text: '#B45309' }
+    legendary: { label: '传说', color: '#FEF3C7', border: '#F59E0B', text: '#B45309' },
+    prismatic: { label: '暴走进化', color: '#FDF4FF', border: '#E879F9', text: '#86198F' }
   };
 
   var CATEGORY_META = {
@@ -2149,7 +2488,12 @@
     { id: 'rg_flame_nova', category: 'spicy', archetype: 'flame', name: '烈焰爆燃', desc: '灼烧叠满3层触发范围爆燃伤害', rarity: 'legendary', isAttackBuff: true, requiresBurn: true, effect: { flameNova: true } },
     { id: 'rg_frost_shatter', category: 'freeze', archetype: 'frost', name: '碎冰暴击', desc: '对冰冻目标暴击伤害 +100%', rarity: 'epic', isAttackBuff: true, effect: { frostShatterBonus: 1.0 } },
     { id: 'rg_swarm_boom', category: 'general', archetype: 'swarm', name: '连环自爆', desc: '小笼包血量移速 +50%，阵亡强力击退并眩晕', rarity: 'epic', isAttackBuff: false, requiresFood: 'food_04', iconKey: 'icon_cat_spicy', effect: { minionBoostPct: 0.5, minionStunBonus: 0.6 } },
-    { id: 'rg_crit_execute', category: 'crit', archetype: 'crit', name: '处决一击', desc: '暴击附带目标已损生命 6% 额外伤害', rarity: 'legendary', isAttackBuff: true, effect: { critExecutePct: 0.06 } }
+    { id: 'rg_crit_execute', category: 'crit', archetype: 'crit', name: '处决一击', desc: '暴击附带目标已损生命 6% 额外伤害', rarity: 'legendary', isAttackBuff: true, effect: { critExecutePct: 0.06 } },
+    { id: 'rg_evo_fries_rain', category: 'crit', archetype: 'crit', name: '薯条分裂箭雨', desc: 'Lv.3+薯条额外齐射2发分裂薯条弹雨', rarity: 'prismatic', isEvoCard: true, isAttackBuff: true, requiresFood: 'food_02', requiresMinLevel: 3, iconKey: 'icon_cat_crit', effect: { evoFriesRain: true } },
+    { id: 'rg_evo_milktea_nova', category: 'freeze', archetype: 'frost', name: '奶茶全屏冰爆', desc: 'Lv.3+奶茶每3击触发全屏霜冻冰爆', rarity: 'prismatic', isEvoCard: true, isAttackBuff: true, requiresFood: 'food_03', requiresMinLevel: 3, iconKey: 'icon_cat_frost', effect: { evoMilkteaNova: true } },
+    { id: 'rg_evo_burger_whirl', category: 'general', archetype: 'flame', name: '汉堡旋风重拳', desc: 'Lv.3+汉堡普攻范围扩大并强力击退', rarity: 'prismatic', isEvoCard: true, isAttackBuff: true, requiresFood: 'food_01', requiresMinLevel: 3, iconKey: 'icon_talent_atk', effect: { evoBurgerWhirl: true } },
+    { id: 'rg_evo_oyster_twin', category: 'crit', archetype: 'crit', name: '生蚝折射双光', desc: 'Lv.3+烤生蚝发射折射双激光+35%伤', rarity: 'prismatic', isEvoCard: true, isAttackBuff: true, requiresFood: 'food_18', requiresMinLevel: 3, iconKey: 'icon_cat_crit', effect: { evoOysterTwin: true } },
+    { id: 'rg_evo_chili_sea', category: 'spicy', archetype: 'flame', name: '辣椒红油火海', desc: 'Lv.3+辣椒喷火额外铺开2片4.5s火海', rarity: 'prismatic', isEvoCard: true, isAttackBuff: true, requiresFood: 'food_05', requiresMinLevel: 3, iconKey: 'icon_cat_spicy', effect: { evoChiliSea: true } }
   ];
 
   function getFoodAtk(foodId, level) {
@@ -2316,6 +2660,8 @@
     GUIDE_TIPS: GUIDE_TIPS,
     CHAPTER_TERRAIN: CHAPTER_TERRAIN,
     CHAPTER_STAGE_VISUALS: CHAPTER_STAGE_VISUALS,
+    LEVEL_ROUTE_LIBRARY: LEVEL_ROUTE_LIBRARY,
+    LevelBgManifest: LevelBgManifest,
     HOME_BG_THEMES: HOME_BG_THEMES,
     RANDOM_CHEF_NAMES: RANDOM_CHEF_NAMES,
     PRAISE_THEMES: PRAISE_THEMES,
@@ -3149,7 +3495,7 @@
     decor = decor || {};
     var chCfg = Config.CHAPTERS[(chapter || 1) - 1] || Config.CHAPTERS[0];
     var bgKey = (terrain && terrain.bgKey) ? terrain.bgKey : chCfg.bgKey;
-    var extBg = NS.Assets ? NS.Assets.getImage('bg', bgKey) : null;
+    var extBg = NS.Assets ? (NS.Assets.getLevelBg ? NS.Assets.getLevelBg(terrain && terrain.levelId, bgKey) : NS.Assets.getImage('bg', bgKey)) : null;
     if (extBg) {
       drawImageCover(ctx, extBg, vp.viewLeft - 16, vp.viewTop - 16, vp.viewW + 32, vp.viewH + 32);
       if (terrain && terrain.ambientTint) {
@@ -3431,7 +3777,7 @@
     var chCfg = Config.CHAPTERS[ch - 1] || Config.CHAPTERS[0];
     terrain = terrain || (Config.CHAPTER_TERRAIN && Config.CHAPTER_TERRAIN[ch]);
     var bgKey = (terrain && terrain.bgKey) ? terrain.bgKey : chCfg.bgKey;
-    var hasBg = Boolean(NS.Assets && NS.Assets.getImage('bg', bgKey));
+    var hasBg = Boolean(NS.Assets && (NS.Assets.getLevelBg ? NS.Assets.getLevelBg(terrain && terrain.levelId, bgKey) : NS.Assets.getImage('bg', bgKey)));
     var hasRoadTex = Boolean(NS.Assets && NS.Assets.getImage('props', getRoadTexKey(ch)));
     var hasGate = Boolean(NS.Assets && NS.Assets.getImage('props', 'road_start_gate'));
     var propMask = 0;
@@ -3482,6 +3828,23 @@
 
   function getStageCacheStats() {
     return { builds: _stageCacheStats.builds, hits: _stageCacheStats.hits, key: _stageCache.key };
+  }
+
+  function drawTerrainStageLayer(ctx, chapter, time, quality, decor, levelId, terrain, extraKey) {
+    var cached = getOrBuildStageCache(chapter, quality, decor, levelId, terrain, extraKey);
+    if (cached) {
+      ctx.drawImage(cached, 0, 140);
+    }
+    if (quality === 'high') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+      for (var dm = 0; dm < 8; dm++) {
+        var dx = (dm * 97 + Math.sin(time * 0.8 + dm) * 28) % Config.CANVAS.WIDTH;
+        var dy = 200 + ((dm * 73 + time * 14) % 480);
+        ctx.beginPath(); ctx.arc(dx, dy, 2.2 + (dm % 2), 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 
   function drawChapterBackground(ctx, chapter, time, quality, decor, levelId, terrain, extraKey, worldOffsetY) {
@@ -3546,22 +3909,35 @@
     ctx.restore();
   }
 
-  function drawSnackPlatter(ctx, snacks, time, chapter, dockTopY) {
+  function drawSnackPlatter(ctx, snacks, time, chapter, dockTopY, vp) {
     var endTrayImg = NS.Assets ? NS.Assets.getImage('props', 'road_end_tray') : null;
     var snackLineY = (Config.LAYOUT && Config.LAYOUT.SNACK_LINE_Y) || 1052;
     var trayY = snackLineY - 18;
     var trayH = 108;
     ctx.save();
-    if (typeof dockTopY === 'number' && dockTopY > trayY + trayH - 18) {
+    if (typeof dockTopY === 'number' && dockTopY > trayY + trayH - 22) {
       var apronY = trayY + trayH - 22;
-      var apronH = Math.max(0, dockTopY - apronY + 8);
+      var apronH = Math.max(0, dockTopY - apronY + 28);
       if (apronH > 0) {
+        var apronX = -180;
+        var apronW = 1110;
+        if (vp && typeof vp.viewLeft === 'number' && typeof vp.viewW === 'number') {
+          apronX = Math.min(apronX, vp.viewLeft - 60);
+          apronW = Math.max(apronW, vp.viewW + 120);
+        }
         var apG = getCachedLinearGradient(ctx, 'platter_apron_' + Math.round(apronY) + '_' + Math.round(apronH), 0, apronY, 0, apronY + apronH, [
-          [0, 'rgba(68, 36, 18, 0.92)'],
-          [1, 'rgba(42, 20, 9, 0.98)']
+          [0, '#5C3118'],
+          [0.35, '#4A2611'],
+          [1, '#32180A']
         ]);
         ctx.fillStyle = apG;
-        ctx.fillRect(0, apronY, Config.CANVAS.WIDTH, apronH);
+        ctx.fillRect(apronX, apronY, apronW, apronH);
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.32)';
+        ctx.fillRect(apronX, apronY, apronW, 4);
+        ctx.fillStyle = 'rgba(255, 251, 235, 0.06)';
+        for (var wy = apronY + 18; wy < apronY + apronH - 8; wy += 24) {
+          ctx.fillRect(apronX, wy, apronW, 2);
+        }
       }
     }
     if (endTrayImg) {
@@ -4833,6 +5209,47 @@
         ctx.restore();
       }
     }
+    // Paired teleport dashed arrows (tile_teleport_a -> tile_teleport_b)
+    if (terrain.specialTiles && terrain.specialTiles.length >= 2) {
+      var tpsA = [];
+      var tpsB = [];
+      for (var sti = 0; sti < terrain.specialTiles.length; sti++) {
+        var st = terrain.specialTiles[sti];
+        if (st.type === 'tile_teleport_a') tpsA.push(st);
+        else if (st.type === 'tile_teleport_b') tpsB.push(st);
+      }
+      for (var tai = 0; tai < tpsA.length; tai++) {
+        var ta = tpsA[tai];
+        var tb = null;
+        for (var tbi = 0; tbi < tpsB.length; tbi++) {
+          if (ta.pairId !== undefined && tpsB[tbi].pairId === ta.pairId) { tb = tpsB[tbi]; break; }
+        }
+        if (!tb && tpsB[tai]) tb = tpsB[tai];
+        if (!tb && tpsB[0]) tb = tpsB[0];
+        if (!tb) continue;
+        var mxTp = (ta.x + tb.x) * 0.5 + (tb.y - ta.y) * 0.16;
+        var myTp = (ta.y + tb.y) * 0.5 - (tb.x - ta.x) * 0.12 - 28;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.85)';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([10, 8]);
+        ctx.lineDashOffset = -(time || 0) * 38;
+        ctx.beginPath();
+        ctx.moveTo(ta.x, ta.y);
+        ctx.quadraticCurveTo(mxTp, myTp, tb.x, tb.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        var angTp = Math.atan2(tb.y - myTp, tb.x - mxTp);
+        ctx.translate(tb.x, tb.y);
+        ctx.rotate(angTp);
+        ctx.fillStyle = '#38BDF8';
+        ctx.beginPath();
+        ctx.moveTo(-14, -8); ctx.lineTo(2, 0); ctx.lineTo(-14, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
     ctx.restore();
   }
 
@@ -4950,20 +5367,43 @@
     ctx.restore();
   }
 
-  function drawBreakableProp(ctx, prop, time) {
+  function drawBreakableProp(ctx, prop, time, isFocused) {
     if (!prop || prop.broken) return;
     var t = time || 0;
     var shakeX = prop.shakeTimer > 0 ? Math.sin(t * 60) * 4 : 0;
     var cx = prop.x + shakeX;
     var cy = prop.y;
-    var eggImg = NS.Assets ? NS.Assets.getImage('props', 'prop_breakable_egg') : null;
+    var pType = prop.type || 'breakable_egg';
+    var badgeLabel = '敲碎+' + (prop.bountyGold || 80) + '币';
+    var badgeBg = '#78350F';
+    var badgeBorder = '#FACC15';
+    var barColor = '#FACC15';
     ctx.save();
     ctx.fillStyle = 'rgba(74, 44, 29, 0.24)';
     ctx.beginPath(); ctx.ellipse(cx, cy + 28, 30, 10, 0, 0, Math.PI * 2); ctx.fill();
-    if (eggImg) {
-      drawImageContain(ctx, eggImg, cx, cy - 2, 74, 74);
+    if (pType === 'breakable_ice_cube') {
+      badgeLabel = '解冻Lv.2';
+      badgeBg = '#0C4A6E';
+      badgeBorder = '#7DD3FC';
+      barColor = '#38BDF8';
+      fillRoundRect(ctx, cx - 28, cy - 28, 56, 56, 14, 'rgba(186, 230, 253, 0.88)', '#0284C7', 3.5);
+      fillRoundRect(ctx, cx - 20, cy - 20, 18, 18, 6, 'rgba(255, 255, 255, 0.72)', null, 0);
+      drawStrokedText(ctx, '🧊', cx, cy + 2, 'bold 30px sans-serif', '#FFFFFF', '#0369A1', 2);
+    } else if (pType === 'breakable_spice_jar') {
+      badgeLabel = '爆辣炸裂';
+      badgeBg = '#7F1D1D';
+      badgeBorder = '#FB923C';
+      barColor = '#EF4444';
+      fillRoundRect(ctx, cx - 24, cy - 22, 48, 48, 16, '#DC2626', '#450A0A', 3.5);
+      fillRoundRect(ctx, cx - 16, cy - 30, 32, 12, 5, '#F59E0B', '#450A0A', 2.5);
+      drawStrokedText(ctx, '🌶️', cx, cy + 4, 'bold 26px sans-serif', '#FEF08A', '#7F1D1D', 2);
     } else {
-      drawGlossyCircle(ctx, cx, cy, 26, '#FEF3C7', '#D97706', 3.5);
+      var eggImg = NS.Assets ? NS.Assets.getImage('props', 'prop_breakable_egg') : null;
+      if (eggImg) {
+        drawImageContain(ctx, eggImg, cx, cy - 2, 74, 74);
+      } else {
+        drawGlossyCircle(ctx, cx, cy, 26, '#FEF3C7', '#D97706', 3.5);
+      }
     }
     if (prop.hitFlash > 0) {
       ctx.globalAlpha = 0.6;
@@ -4971,14 +5411,31 @@
       ctx.beginPath(); ctx.arc(cx, cy, 28, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 1;
     }
+    if (isFocused) {
+      var fScale = 1 + Math.sin(t * 9) * 0.14;
+      ctx.save();
+      ctx.translate(cx, cy - 58);
+      ctx.scale(fScale, fScale);
+      ctx.strokeStyle = '#EF4444';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-24, 0); ctx.lineTo(-10, 0);
+      ctx.moveTo(10, 0); ctx.lineTo(24, 0);
+      ctx.moveTo(0, -24); ctx.lineTo(0, -10);
+      ctx.moveTo(0, 10); ctx.lineTo(0, 24);
+      ctx.stroke();
+      drawStrokedText(ctx, '🎯', 0, 1, 'bold 22px sans-serif', '#FEF08A', '#7F1D1D', 2);
+      ctx.restore();
+    }
     var hpPct = Math.max(0, Math.min(1, prop.hp / Math.max(1, prop.maxHp)));
     fillRoundRect(ctx, cx - 28, cy - 42, 56, 8, 4, '#29150A', OUTLINE, 2);
-    fillRoundRect(ctx, cx - 26, cy - 40, Math.max(4, 52 * hpPct), 4, 2, '#FACC15', null, 0);
+    fillRoundRect(ctx, cx - 26, cy - 40, Math.max(4, 52 * hpPct), 4, 2, barColor, null, 0);
     var pulse = 1 + Math.sin(t * 5.5) * 0.06;
     ctx.translate(cx, cy + 32);
     ctx.scale(pulse, pulse);
-    fillRoundRect(ctx, -40, -10, 80, 20, 8, '#78350F', '#FACC15', 2);
-    drawStrokedText(ctx, '敲碎+' + (prop.bountyGold || 80) + '币', 0, 0, 'bold 11px sans-serif', '#FEF08A', null, 0);
+    fillRoundRect(ctx, -40, -10, 80, 20, 8, badgeBg, badgeBorder, 2);
+    drawStrokedText(ctx, badgeLabel, 0, 0, 'bold 11px sans-serif', '#FEF08A', null, 0);
     ctx.restore();
   }
 
@@ -5921,6 +6378,8 @@
     drawModelViewerStage: drawModelViewerStage,
     drawDebrisShards: drawDebrisShards,
     drawChapterBackground: drawChapterBackground,
+    drawChapterBackgroundStatic: drawChapterBackgroundStatic,
+    drawTerrainStageLayer: drawTerrainStageLayer,
     traceSmoothRoadPath: traceSmoothRoadPath,
     drawSnackPlatter: drawSnackPlatter,
     drawMiniSnackIcon: drawMiniSnackIcon,

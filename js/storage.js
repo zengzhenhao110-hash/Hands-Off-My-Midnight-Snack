@@ -49,6 +49,7 @@
       updatedAt: Date.now(),
       unlockedLevel: 1,
       levelStars: {},
+      levelAllClear: {},
       claimedStarChests: {},
       totalCoins: 0,
       totalIngredients: 0,
@@ -148,6 +149,7 @@
     merged.saveId = p.saveId || def.saveId;
     merged.updatedAt = p.updatedAt || Date.now();
     merged.levelStars = p.levelStars || {};
+    merged.levelAllClear = p.levelAllClear || {};
     merged.claimedStarChests = p.claimedStarChests || {};
     merged.unlockedFoods = Array.isArray(p.unlockedFoods) ? p.unlockedFoods.slice() : def.unlockedFoods;
     merged.foodLevels = Object.assign({}, def.foodLevels, p.foodLevels || {});
@@ -502,10 +504,14 @@
     return coins;
   }
 
-  function recordLevelWin(levelId, stars, coins, ingredients) {
+  function recordLevelWin(levelId, stars, coins, ingredients, allPropsCleared) {
     var d = get();
     var prevStars = d.levelStars[levelId] || 0;
     if (stars > prevStars) d.levelStars[levelId] = stars;
+    if (allPropsCleared) {
+      d.levelAllClear = d.levelAllClear || {};
+      d.levelAllClear[levelId] = true;
+    }
     if (levelId >= d.unlockedLevel && levelId < 80) d.unlockedLevel = levelId + 1;
     d.totalCoins += coins || 0;
     d.totalIngredients += ingredients || 0;

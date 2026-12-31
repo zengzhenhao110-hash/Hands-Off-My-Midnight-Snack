@@ -111,7 +111,11 @@ var DEVICE_PROFILES = [
   var eng = new EngineMod.BattleEngine(10);
 
   function overlapsCapsule(r, insets) {
-    return r.x + r.w > insets.capsuleLeft && r.x < 750 && r.y < insets.capsuleBottom && r.y + r.h > 0;
+    var capLeft = (typeof insets.capsuleLeftX === 'number') ? insets.capsuleLeftX : insets.capsuleLeft;
+    var capTop = (typeof insets.screenTopY === 'number') ? insets.screenTopY : 0;
+    var capBot = (typeof insets.capsuleBottomY === 'number') ? insets.capsuleBottomY : insets.capsuleBottom;
+    if (capBot <= capTop) return false;
+    return r.x + r.w > capLeft && r.x < 750 && r.y < capBot && r.y + r.h > capTop;
   }
 
   DEVICE_PROFILES.forEach(function (prof) {

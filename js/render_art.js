@@ -790,7 +790,7 @@
     decor = decor || {};
     var chCfg = Config.CHAPTERS[(chapter || 1) - 1] || Config.CHAPTERS[0];
     var bgKey = (terrain && terrain.bgKey) ? terrain.bgKey : chCfg.bgKey;
-    var extBg = NS.Assets ? NS.Assets.getImage('bg', bgKey) : null;
+    var extBg = NS.Assets ? (NS.Assets.getLevelBg ? NS.Assets.getLevelBg(terrain && terrain.levelId, bgKey) : NS.Assets.getImage('bg', bgKey)) : null;
     if (extBg) {
       drawImageCover(ctx, extBg, vp.viewLeft - 16, vp.viewTop - 16, vp.viewW + 32, vp.viewH + 32);
       if (terrain && terrain.ambientTint) {
@@ -1072,7 +1072,7 @@
     var chCfg = Config.CHAPTERS[ch - 1] || Config.CHAPTERS[0];
     terrain = terrain || (Config.CHAPTER_TERRAIN && Config.CHAPTER_TERRAIN[ch]);
     var bgKey = (terrain && terrain.bgKey) ? terrain.bgKey : chCfg.bgKey;
-    var hasBg = Boolean(NS.Assets && NS.Assets.getImage('bg', bgKey));
+    var hasBg = Boolean(NS.Assets && (NS.Assets.getLevelBg ? NS.Assets.getLevelBg(terrain && terrain.levelId, bgKey) : NS.Assets.getImage('bg', bgKey)));
     var hasRoadTex = Boolean(NS.Assets && NS.Assets.getImage('props', getRoadTexKey(ch)));
     var hasGate = Boolean(NS.Assets && NS.Assets.getImage('props', 'road_start_gate'));
     var propMask = 0;
@@ -1123,6 +1123,23 @@
 
   function getStageCacheStats() {
     return { builds: _stageCacheStats.builds, hits: _stageCacheStats.hits, key: _stageCache.key };
+  }
+
+  function drawTerrainStageLayer(ctx, chapter, time, quality, decor, levelId, terrain, extraKey) {
+    var cached = getOrBuildStageCache(chapter, quality, decor, levelId, terrain, extraKey);
+    if (cached) {
+      ctx.drawImage(cached, 0, 140);
+    }
+    if (quality === 'high') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+      for (var dm = 0; dm < 8; dm++) {
+        var dx = (dm * 97 + Math.sin(time * 0.8 + dm) * 28) % Config.CANVAS.WIDTH;
+        var dy = 200 + ((dm * 73 + time * 14) % 480);
+        ctx.beginPath(); ctx.arc(dx, dy, 2.2 + (dm % 2), 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 
   function drawChapterBackground(ctx, chapter, time, quality, decor, levelId, terrain, extraKey, worldOffsetY) {
@@ -1187,22 +1204,35 @@
     ctx.restore();
   }
 
-  function drawSnackPlatter(ctx, snacks, time, chapter, dockTopY) {
+  function drawSnackPlatter(ctx, snacks, time, chapter, dockTopY, vp) {
     var endTrayImg = NS.Assets ? NS.Assets.getImage('props', 'road_end_tray') : null;
     var snackLineY = (Config.LAYOUT && Config.LAYOUT.SNACK_LINE_Y) || 1052;
     var trayY = snackLineY - 18;
     var trayH = 108;
     ctx.save();
-    if (typeof dockTopY === 'number' && dockTopY > trayY + trayH - 18) {
+    if (typeof dockTopY === 'number' && dockTopY > trayY + trayH - 22) {
       var apronY = trayY + trayH - 22;
-      var apronH = Math.max(0, dockTopY - apronY + 8);
+      var apronH = Math.max(0, dockTopY - apronY + 28);
       if (apronH > 0) {
+        var apronX = -180;
+        var apronW = 1110;
+        if (vp && typeof vp.viewLeft === 'number' && typeof vp.viewW === 'number') {
+          apronX = Math.min(apronX, vp.viewLeft - 60);
+          apronW = Math.max(apronW, vp.viewW + 120);
+        }
         var apG = getCachedLinearGradient(ctx, 'platter_apron_' + Math.round(apronY) + '_' + Math.round(apronH), 0, apronY, 0, apronY + apronH, [
-          [0, 'rgba(68, 36, 18, 0.92)'],
-          [1, 'rgba(42, 20, 9, 0.98)']
+          [0, '#5C3118'],
+          [0.35, '#4A2611'],
+          [1, '#32180A']
         ]);
         ctx.fillStyle = apG;
-        ctx.fillRect(0, apronY, Config.CANVAS.WIDTH, apronH);
+        ctx.fillRect(apronX, apronY, apronW, apronH);
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.32)';
+        ctx.fillRect(apronX, apronY, apronW, 4);
+        ctx.fillStyle = 'rgba(255, 251, 235, 0.06)';
+        for (var wy = apronY + 18; wy < apronY + apronH - 8; wy += 24) {
+          ctx.fillRect(apronX, wy, apronW, 2);
+        }
       }
     }
     if (endTrayImg) {
@@ -2474,6 +2504,47 @@
         ctx.restore();
       }
     }
+    // Paired teleport dashed arrows (tile_teleport_a -> tile_teleport_b)
+    if (terrain.specialTiles && terrain.specialTiles.length >= 2) {
+      var tpsA = [];
+      var tpsB = [];
+      for (var sti = 0; sti < terrain.specialTiles.length; sti++) {
+        var st = terrain.specialTiles[sti];
+        if (st.type === 'tile_teleport_a') tpsA.push(st);
+        else if (st.type === 'tile_teleport_b') tpsB.push(st);
+      }
+      for (var tai = 0; tai < tpsA.length; tai++) {
+        var ta = tpsA[tai];
+        var tb = null;
+        for (var tbi = 0; tbi < tpsB.length; tbi++) {
+          if (ta.pairId !== undefined && tpsB[tbi].pairId === ta.pairId) { tb = tpsB[tbi]; break; }
+        }
+        if (!tb && tpsB[tai]) tb = tpsB[tai];
+        if (!tb && tpsB[0]) tb = tpsB[0];
+        if (!tb) continue;
+        var mxTp = (ta.x + tb.x) * 0.5 + (tb.y - ta.y) * 0.16;
+        var myTp = (ta.y + tb.y) * 0.5 - (tb.x - ta.x) * 0.12 - 28;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.85)';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([10, 8]);
+        ctx.lineDashOffset = -(time || 0) * 38;
+        ctx.beginPath();
+        ctx.moveTo(ta.x, ta.y);
+        ctx.quadraticCurveTo(mxTp, myTp, tb.x, tb.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        var angTp = Math.atan2(tb.y - myTp, tb.x - mxTp);
+        ctx.translate(tb.x, tb.y);
+        ctx.rotate(angTp);
+        ctx.fillStyle = '#38BDF8';
+        ctx.beginPath();
+        ctx.moveTo(-14, -8); ctx.lineTo(2, 0); ctx.lineTo(-14, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
     ctx.restore();
   }
 
@@ -2591,20 +2662,43 @@
     ctx.restore();
   }
 
-  function drawBreakableProp(ctx, prop, time) {
+  function drawBreakableProp(ctx, prop, time, isFocused) {
     if (!prop || prop.broken) return;
     var t = time || 0;
     var shakeX = prop.shakeTimer > 0 ? Math.sin(t * 60) * 4 : 0;
     var cx = prop.x + shakeX;
     var cy = prop.y;
-    var eggImg = NS.Assets ? NS.Assets.getImage('props', 'prop_breakable_egg') : null;
+    var pType = prop.type || 'breakable_egg';
+    var badgeLabel = '敲碎+' + (prop.bountyGold || 80) + '币';
+    var badgeBg = '#78350F';
+    var badgeBorder = '#FACC15';
+    var barColor = '#FACC15';
     ctx.save();
     ctx.fillStyle = 'rgba(74, 44, 29, 0.24)';
     ctx.beginPath(); ctx.ellipse(cx, cy + 28, 30, 10, 0, 0, Math.PI * 2); ctx.fill();
-    if (eggImg) {
-      drawImageContain(ctx, eggImg, cx, cy - 2, 74, 74);
+    if (pType === 'breakable_ice_cube') {
+      badgeLabel = '解冻Lv.2';
+      badgeBg = '#0C4A6E';
+      badgeBorder = '#7DD3FC';
+      barColor = '#38BDF8';
+      fillRoundRect(ctx, cx - 28, cy - 28, 56, 56, 14, 'rgba(186, 230, 253, 0.88)', '#0284C7', 3.5);
+      fillRoundRect(ctx, cx - 20, cy - 20, 18, 18, 6, 'rgba(255, 255, 255, 0.72)', null, 0);
+      drawStrokedText(ctx, '🧊', cx, cy + 2, 'bold 30px sans-serif', '#FFFFFF', '#0369A1', 2);
+    } else if (pType === 'breakable_spice_jar') {
+      badgeLabel = '爆辣炸裂';
+      badgeBg = '#7F1D1D';
+      badgeBorder = '#FB923C';
+      barColor = '#EF4444';
+      fillRoundRect(ctx, cx - 24, cy - 22, 48, 48, 16, '#DC2626', '#450A0A', 3.5);
+      fillRoundRect(ctx, cx - 16, cy - 30, 32, 12, 5, '#F59E0B', '#450A0A', 2.5);
+      drawStrokedText(ctx, '🌶️', cx, cy + 4, 'bold 26px sans-serif', '#FEF08A', '#7F1D1D', 2);
     } else {
-      drawGlossyCircle(ctx, cx, cy, 26, '#FEF3C7', '#D97706', 3.5);
+      var eggImg = NS.Assets ? NS.Assets.getImage('props', 'prop_breakable_egg') : null;
+      if (eggImg) {
+        drawImageContain(ctx, eggImg, cx, cy - 2, 74, 74);
+      } else {
+        drawGlossyCircle(ctx, cx, cy, 26, '#FEF3C7', '#D97706', 3.5);
+      }
     }
     if (prop.hitFlash > 0) {
       ctx.globalAlpha = 0.6;
@@ -2612,14 +2706,31 @@
       ctx.beginPath(); ctx.arc(cx, cy, 28, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 1;
     }
+    if (isFocused) {
+      var fScale = 1 + Math.sin(t * 9) * 0.14;
+      ctx.save();
+      ctx.translate(cx, cy - 58);
+      ctx.scale(fScale, fScale);
+      ctx.strokeStyle = '#EF4444';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-24, 0); ctx.lineTo(-10, 0);
+      ctx.moveTo(10, 0); ctx.lineTo(24, 0);
+      ctx.moveTo(0, -24); ctx.lineTo(0, -10);
+      ctx.moveTo(0, 10); ctx.lineTo(0, 24);
+      ctx.stroke();
+      drawStrokedText(ctx, '🎯', 0, 1, 'bold 22px sans-serif', '#FEF08A', '#7F1D1D', 2);
+      ctx.restore();
+    }
     var hpPct = Math.max(0, Math.min(1, prop.hp / Math.max(1, prop.maxHp)));
     fillRoundRect(ctx, cx - 28, cy - 42, 56, 8, 4, '#29150A', OUTLINE, 2);
-    fillRoundRect(ctx, cx - 26, cy - 40, Math.max(4, 52 * hpPct), 4, 2, '#FACC15', null, 0);
+    fillRoundRect(ctx, cx - 26, cy - 40, Math.max(4, 52 * hpPct), 4, 2, barColor, null, 0);
     var pulse = 1 + Math.sin(t * 5.5) * 0.06;
     ctx.translate(cx, cy + 32);
     ctx.scale(pulse, pulse);
-    fillRoundRect(ctx, -40, -10, 80, 20, 8, '#78350F', '#FACC15', 2);
-    drawStrokedText(ctx, '敲碎+' + (prop.bountyGold || 80) + '币', 0, 0, 'bold 11px sans-serif', '#FEF08A', null, 0);
+    fillRoundRect(ctx, -40, -10, 80, 20, 8, badgeBg, badgeBorder, 2);
+    drawStrokedText(ctx, badgeLabel, 0, 0, 'bold 11px sans-serif', '#FEF08A', null, 0);
     ctx.restore();
   }
 
@@ -3562,6 +3673,8 @@
     drawModelViewerStage: drawModelViewerStage,
     drawDebrisShards: drawDebrisShards,
     drawChapterBackground: drawChapterBackground,
+    drawChapterBackgroundStatic: drawChapterBackgroundStatic,
+    drawTerrainStageLayer: drawTerrainStageLayer,
     traceSmoothRoadPath: traceSmoothRoadPath,
     drawSnackPlatter: drawSnackPlatter,
     drawMiniSnackIcon: drawMiniSnackIcon,

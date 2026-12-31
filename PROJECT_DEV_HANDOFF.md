@@ -1,4 +1,4 @@
-# 《别动我的夜宵》（Hands Off My Midnight Snack）开发交接与架构总览（v1.4.0）
+# 《别动我的夜宵》（Hands Off My Midnight Snack）开发交接与架构总览（v1.6.0）
 
 > 本文档专为协作者与 **Antigravity AI 开发助手** 编写：读取本文件即可完整掌握当前项目的玩法设计、交互操作、代码架构、资源管线、合规红线与验证流程。
 
@@ -11,14 +11,16 @@
 - **技术架构**：
   - **纯原生 JavaScript（UMD + `globalThis.NightSnack` 命名空间）**，零重型引擎依赖，无 ESM `import`/`export`。
   - **HTML5 Canvas 2D** 高清贴图渲染 + 仿 Spine 弹性物理动效 + 6 层无缝圆角公路 + 离屏静态舞台缓存。
-  - **Web Audio API + 100 轨立体声 MP3**（Web 端 `fetch + decodeAudioData` 单次锁缓存，小游戏端 `createInnerAudioContext` 6 实例池 + 节流防爆音）。
-- **当前版本规模（`APP_VERSION = 'v1.4.0'`）**：
-  - **388 张** 高清商业图片（`assets/{bg,foods,enemies,ui,props,snacks,vfx,skins}/`）
-  - **100 轨** 立体声 MP3（`assets/audio/`）
-  - **8 章 80 关 40 景** + 无尽守夜模式 + 每日菜单挑战
+  - **Web Audio API + 100 轨立体声 MP3**（Web 端 `fetch + decodeAudioData` 单次锁缓存，小游戏端 `createInnerAudioContext` 6 实例池 + 节流防爆音；全部 20 首 BGM 均为 `44.1kHz / 96kbps / 40~58s` 立体声）。
+- **当前版本规模（`APP_VERSION = 'v1.6.0'`）**：
+  - **388 张** 高清商业图片（`assets/{bg,foods,enemies,ui,props,snacks,vfx,skins}/`）+ 预置 `bg_lv01..80` 独立关卡背景与 `bg_ch1..8` 分包规则
+  - **100 轨** 立体声 MP3（`assets/audio/`，20 首 BGM 全部升级为 44.1kHz / 96kbps / 40~58s 无缝长循环）
+  - **8 章 80 关 80 条独立路线（`LEVEL_ROUTE_LIBRARY` 80/80 唯一签名）** + 无尽守夜模式 + 每日菜单挑战
+  - **全机型自适应排版**：`battleScale` 短屏等比微缩 + `logicalToBattleWorld` 触控逆变换 + 首页弹性布局 + 子页面 `84px` 紧凑木头栏，全面适配 7 大主流屏幕（`375×667`、`393×852`、`402×874`、`440×956`、`412×915`、`360×840`、`768×1024`）
+  - **3 种可击碎障碍物 + 点击集火准星 `🎯` + 道具全清金勋章 + 2.5s 开波预警气泡 + 5 张暴走进化彩卡**
   - **18 种美食**（Lv1~Lv5 阶梯进化 + 4 大职阶被动）+ **32 种坏蛋**（含 8 大章节首领）+ **全角色 5 套皮肤**
-  - **22 套** 自动化测试脚本（`tests/verify_*.js`）
-  - 双端首包体积（三路分包后）：`dist/wechat` **`2307.7 KB`（2.25 MB）**、`dist/douyin` **`2307.6 KB`（2.25 MB）**
+  - **23 套** 自动化测试脚本（`tests/verify_*.js`，含 `verify_v16_80routes_allphones.js`）
+  - 双端首包体积严格控制在 **`<= 2.30 MB (2356 KB)`**
 
 ---
 

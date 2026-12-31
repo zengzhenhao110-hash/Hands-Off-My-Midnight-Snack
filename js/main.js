@@ -694,7 +694,7 @@
             d.skinShards += sum.rewardShards;
             Storage.save();
           } else if (sum.mode === 'campaign') {
-            Storage.recordLevelWin(sum.levelId, sum.stars, sum.rewardCoins, sum.rewardIngredients);
+            Storage.recordLevelWin(sum.levelId, sum.stars, sum.rewardCoins, sum.rewardIngredients, sum.allPropsCleared);
           }
           Storage.recordStats({ merges: sum.mergeCount, kills: sum.kills, wins: 1, wokHeis: sum.wokHeiCount, bossKills: sum.bossKills });
           if (Storage.recordBattleStats) Storage.recordBattleStats(sum);
@@ -940,29 +940,44 @@
       ? Platform.getViewportMetrics()
       : { viewLeft: 0, viewTop: 0, viewRight: Config.CANVAS.WIDTH, viewBottom: Config.CANVAS.HEIGHT, viewW: Config.CANVAS.WIDTH, viewH: Config.CANVAS.HEIGHT };
     var insets = (Platform && Platform.getSafeInsets) ? Platform.getSafeInsets() : {};
-    var layout = this.renderer.getBattleLayout(vp, insets);
+    var layout = this.renderer.getBattleLayout(vp, insets, this.engine);
     return (layout && typeof layout.battleOffsetY === 'number') ? layout.battleOffsetY : 0;
+  };
+
+  NightSnackApp.prototype.logicalToBattleWorld = function (x, y) {
+    if (!this.renderer || typeof this.renderer.getBattleLayout !== 'function') {
+      return { x: x, y: y };
+    }
+    var vp = (Platform && Platform.getViewportMetrics)
+      ? Platform.getViewportMetrics()
+      : { viewLeft: 0, viewTop: 0, viewRight: Config.CANVAS.WIDTH, viewBottom: Config.CANVAS.HEIGHT, viewW: Config.CANVAS.WIDTH, viewH: Config.CANVAS.HEIGHT };
+    var insets = (Platform && Platform.getSafeInsets) ? Platform.getSafeInsets() : {};
+    var layout = this.renderer.getBattleLayout(vp, insets, this.engine);
+    if (typeof this.renderer.logicalToBattleWorld === 'function') {
+      return this.renderer.logicalToBattleWorld(x, y, layout);
+    }
+    return { x: x, y: y - ((layout && layout.battleOffsetY) || 0) };
   };
 
   NightSnackApp.prototype._findCellAt = function (x, y) {
     if (!this.engine) return -1;
-    var wy = y - this._getBattleWorldOffsetY();
+    var wp = this.logicalToBattleWorld(x, y);
     for (var i = 0; i < this.engine.cells.length; i++) {
       var c = this.engine.cells[i];
       var r = EngineMod.getCellRect(c.row, c.col);
-      if (x >= r.x && x <= r.x + r.w && wy >= r.y && wy <= r.y + r.h) return i;
+      if (wp.x >= r.x && wp.x <= r.x + r.w && wp.y >= r.y && wp.y <= r.y + r.h) return i;
     }
     return -1;
   };
 
   NightSnackApp.prototype._findCellWithMagnet = function (x, y, fromIdx) {
-    var wy = y - this._getBattleWorldOffsetY();
+    var wp = this.logicalToBattleWorld(x, y);
     var exact = this._findCellAt(x, y);
     if (exact >= 0 && this.engine && this.engine.cells[exact] && this.engine.cells[exact].unlocked) {
       var ep = EngineMod.getCellCenter(this.engine.cells[exact].row, this.engine.cells[exact].col);
       return { idx: exact, snapped: false, snapX: ep.x, snapY: ep.y };
     }
-    if (!this.engine) return { idx: -1, snapped: false, snapX: x, snapY: wy };
+    if (!this.engine) return { idx: -1, snapped: false, snapX: wp.x, snapY: wp.y };
     var fromUnit = (fromIdx >= 0 && this.engine.cells[fromIdx]) ? this.engine.cells[fromIdx].unit : null;
     var bestIdx = -1;
     var bestScore = 1e9;
@@ -971,9 +986,9 @@
       var c = this.engine.cells[i];
       if (!c.unlocked) continue;
       var r = EngineMod.getCellRect(c.row, c.col);
-      var nearX = Math.max(r.x, Math.min(x, r.x + r.w));
-      var nearY = Math.max(r.y, Math.min(wy, r.y + r.h));
-      var edgeDist = Math.hypot(x - nearX, wy - nearY);
+      var nearX = Math.max(r.x, Math.min(wp.x, r.x + r.w));
+      var nearY = Math.max(r.y, Math.min(wp.y, r.y + r.h));
+      var edgeDist = Math.hypot(wp.x - nearX, wp.y - nearY);
       if (edgeDist <= 45) {
         var isMergeTarget = Boolean(fromUnit && c.unit && i !== fromIdx && c.unit.id === fromUnit.id && c.unit.level === fromUnit.level && c.unit.level < 5);
         var score = edgeDist - (isMergeTarget ? 28 : 0);
@@ -987,7 +1002,7 @@
     if (bestIdx >= 0 && bestPos) {
       return { idx: bestIdx, snapped: bestIdx !== fromIdx, snapX: bestPos.x, snapY: bestPos.y };
     }
-    return { idx: exact, snapped: false, snapX: x, snapY: wy };
+    return { idx: exact, snapped: false, snapX: wp.x, snapY: wp.y };
   };
 
   NightSnackApp.prototype._resetDrag = function () {
@@ -1037,15 +1052,15 @@
     if (!this._hasActiveModal() && this.screen === 'BATTLE' && this.engine && this.engine.phase === 'PLAYING') {
       var cellIdx = this._findCellAt(x, y);
       if (cellIdx >= 0 && this.engine.cells[cellIdx].unit) {
-        var wy = y - this._getBattleWorldOffsetY();
+        var wpDown = this.logicalToBattleWorld(x, y);
         this.drag.pending = true;
         this.drag.active = false;
         this.drag.fromIdx = cellIdx;
         this.drag.hoverIdx = cellIdx;
         this.drag.startX = x;
         this.drag.startY = y;
-        this.drag.x = x;
-        this.drag.y = wy;
+        this.drag.x = wpDown.x;
+        this.drag.y = wpDown.y;
       }
     }
   };
@@ -1064,8 +1079,9 @@
       return;
     }
     if (!this.drag.pending && !this.drag.active) return;
-    this.drag.x = x;
-    this.drag.y = y - this._getBattleWorldOffsetY();
+    var wpMove = this.logicalToBattleWorld(x, y);
+    this.drag.x = wpMove.x;
+    this.drag.y = wpMove.y;
     if (!this.drag.active && Math.hypot(x - this.drag.startX, y - this.drag.startY) >= 12) {
       this.drag.active = true;
       this.selectedCellIdx = -1;
@@ -1123,7 +1139,8 @@
     if (!hit || hit.id === 'modal_backdrop') {
       if (!this._hasActiveModal() && this.screen === 'BATTLE' && this.engine && this.engine.phase === 'PLAYING') {
         if (this.engine.tapBreakableProp) {
-          var propHit = this.engine.tapBreakableProp(x, y - this._getBattleWorldOffsetY());
+          var wpTap = this.logicalToBattleWorld(x, y);
+          var propHit = this.engine.tapBreakableProp(wpTap.x, wpTap.y);
           if (propHit && propHit.hit) {
             Audio.playButton();
             return;

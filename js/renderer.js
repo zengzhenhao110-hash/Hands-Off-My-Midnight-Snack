@@ -53,30 +53,47 @@
       : { viewLeft: 0, viewTop: 0, viewRight: Config.CANVAS.WIDTH, viewBottom: Config.CANVAS.HEIGHT, viewW: Config.CANVAS.WIDTH, viewH: Config.CANVAS.HEIGHT, deviceClass: 'standard' };
   }
 
-  Renderer.prototype.getBattleLayout = function (vp, insets) {
+  Renderer.prototype.getSubpageHeaderRect = function (vp, insets) {
+    vp = vp || getViewport();
+    insets = insets || (NS.Platform ? NS.Platform.getSafeInsets() : {});
+    var hasCap = Boolean(insets && (insets.hasCapsule || insets.capsuleBottom > 0));
+    var safeTopY = (insets && typeof insets.safeTopY === 'number') ? insets.safeTopY : vp.viewTop;
+    var capsuleBottomY = (insets && typeof insets.capsuleBottomY === 'number') ? insets.capsuleBottomY : ((insets && insets.capsuleBottom) || 0);
+    var hdrTopY = hasCap
+      ? Math.max(Math.round(safeTopY) + 4, Math.round(capsuleBottomY) - 50)
+      : Math.max(Math.round(vp.viewTop) + 10, Math.round(safeTopY) + 6);
+    var hdrH = 84;
+    return { topY: hdrTopY, height: hdrH, bottomY: hdrTopY + hdrH, hasCap: hasCap, safeTopY: safeTopY, capsuleBottomY: capsuleBottomY };
+  };
+
+  Renderer.prototype.getBattleLayout = function (vp, insets, eng) {
     vp = vp || getViewport();
     insets = insets || (NS.Platform ? NS.Platform.getSafeInsets() : {});
     var hasCap = Boolean(insets && (insets.hasCapsule || insets.capsuleBottom > 0));
     var safeTopY = (insets && typeof insets.safeTopY === 'number') ? insets.safeTopY : vp.viewTop;
     var capsuleBottomY = (insets && typeof insets.capsuleBottomY === 'number') ? insets.capsuleBottomY : ((insets && insets.capsuleBottom) || 0);
     var safeBottomY = (insets && typeof insets.safeBottomY === 'number') ? insets.safeBottomY : vp.viewBottom;
-    var hudTopY = hasCap ? Math.max(12, capsuleBottomY + 8) : Math.max(Math.round(vp.viewTop) + 10, safeTopY + 8);
+    var hudTopY = hasCap
+      ? Math.max(safeTopY + 6, capsuleBottomY + 8)
+      : Math.max(Math.round(vp.viewTop) + 10, safeTopY + 8);
     var hudHeight = 100;
     var hudBottomY = hudTopY + hudHeight;
     var dockBtnH = 128;
     var dockBtnY = Math.round(safeBottomY - dockBtnH - 14);
     var dockTopY = dockBtnY - 18;
-    var arenaTop = Config.GRID.START_Y;
-    var arenaBottom = Config.LAYOUT.SNACK_LINE_Y + 90;
-    var availTop = hudBottomY + 12;
+    var isTutOrBoss = Boolean(eng && ((eng.tutorialV14 && eng.tutorialV14.active && eng.phase === 'PLAYING') || (eng.getBossEnemy && eng.getBossEnemy())));
+    var availTop = hudBottomY + (isTutOrBoss ? 52 : 12);
     var availBottom = dockTopY - 12;
-    var battleOffsetY = 0;
-    if (availBottom - availTop > arenaBottom - arenaTop) {
-      battleOffsetY = Math.round(((availTop + availBottom) - (arenaTop + arenaBottom)) * 0.5);
-    } else if (availTop > arenaTop) {
-      battleOffsetY = Math.round(availTop - arenaTop);
-    }
-    battleOffsetY = Math.max(-16, Math.min(120, battleOffsetY));
+    var availH = Math.max(520, availBottom - availTop);
+    var arenaTop = Config.GRID.START_Y - 18;
+    var arenaBottom = Config.LAYOUT.SNACK_LINE_Y + 76;
+    var arenaH = arenaBottom - arenaTop;
+    var battleScale = Math.min(1.0, Math.max(0.82, availH / arenaH));
+    var worldCenterY = (arenaTop + arenaBottom) * 0.5;
+    var surplus = Math.max(0, availH - arenaH * battleScale);
+    var screenCenterY = availTop + surplus * 0.35 + (arenaH * battleScale) * 0.5;
+    var battleOffsetY = Math.round(screenCenterY - worldCenterY);
+    var dockTopWorldY = worldCenterY + (dockTopY - screenCenterY) / battleScale;
     return {
       hasCap: hasCap,
       safeTopY: safeTopY,
@@ -87,7 +104,27 @@
       dockTopY: dockTopY,
       dockBtnY: dockBtnY,
       dockBtnH: dockBtnH,
-      battleOffsetY: battleOffsetY
+      availTop: availTop,
+      availBottom: availBottom,
+      availH: availH,
+      arenaTop: arenaTop,
+      arenaBottom: arenaBottom,
+      arenaH: arenaH,
+      battleScale: battleScale,
+      worldCenterY: worldCenterY,
+      screenCenterY: screenCenterY,
+      battleOffsetY: battleOffsetY,
+      dockTopWorldY: dockTopWorldY
+    };
+  };
+
+  Renderer.prototype.logicalToBattleWorld = function (x, y, layout) {
+    var sc = (layout && layout.battleScale) || 1;
+    var wcY = (layout && typeof layout.worldCenterY === 'number') ? layout.worldCenterY : 651;
+    var scY = (layout && typeof layout.screenCenterY === 'number') ? layout.screenCenterY : 651;
+    return {
+      x: 375 + (x - 375) / sc,
+      y: wcY + (y - scY) / sc
     };
   };
 
@@ -217,9 +254,30 @@
     var save = state.save;
     var quality = (save && save.settings && save.settings.quality) || 'high';
     var insets = NS.Platform ? NS.Platform.getSafeInsets() : { top: 0, bottom: 0, capsuleBottom: 0, capsuleLeft: 750 };
-    var hasCap = insets.capsuleBottom > 0;
-    var topY = Math.max(24, (insets.top || 0) + 6);
-    var safeBottomLift = Math.min(28, Math.round((insets.bottom || 0) * 0.55));
+    var hasCap = Boolean(insets && (insets.hasCapsule || insets.capsuleBottom > 0));
+    var safeTopY = (insets && typeof insets.safeTopY === 'number') ? insets.safeTopY : vp.viewTop;
+    var capsuleBottomY = (insets && typeof insets.capsuleBottomY === 'number') ? insets.capsuleBottomY : ((insets && insets.capsuleBottom) || 0);
+    var safeBottomY = (insets && typeof insets.safeBottomY === 'number') ? insets.safeBottomY : vp.viewBottom;
+    var isTallOrWide = (vp.viewBottom > 1340 || vp.viewTop < -10 || vp.deviceClass === 'wide');
+    var topY, dockY, midScale, midOffsetY;
+    if (isTallOrWide) {
+      topY = hasCap
+        ? Math.max(Math.round(safeTopY) + 6, Math.round(capsuleBottomY) - 46)
+        : Math.max(Math.round(vp.viewTop) + 14, Math.round(safeTopY) + 8);
+      dockY = Math.round(safeBottomY - 122);
+      var midTop = topY + 64;
+      var midBot = dockY - 18;
+      var availMidH = Math.max(760, midBot - midTop);
+      midScale = Math.min(1.0, Math.max(0.84, availMidH / 948));
+      midOffsetY = availMidH >= 948
+        ? Math.round((midTop - 88) + (availMidH - 948) * 0.45)
+        : Math.round(midTop - 88 * midScale);
+    } else {
+      topY = Math.max(24, (insets.top || 0) + 6);
+      dockY = 1094 - Math.min(28, Math.round((insets.bottom || 0) * 0.55));
+      midScale = 1.0;
+      midOffsetY = 0;
+    }
     var dots = NS.Storage ? (NS.Storage.getHomeRedDots ? NS.Storage.getHomeRedDots() : NS.Storage.getRedDots()) : {};
     var t = this.time;
 
@@ -272,8 +330,8 @@
       ctx.restore();
     }
 
-    // Top bar (y=24..78, strictly left of capsuleLeft=550 -> 0 capsule overlap!)
-    var barMaxR = hasCap ? Math.min(542, insets.capsuleLeft - 8) : 730;
+    // Top bar (strictly left of capsuleLeft - 10 -> 0 capsule overlap on all devices!)
+    var barMaxR = hasCap ? Math.min(542, Math.floor(insets.capsuleLeft) - 10) : 730;
     var resW = hasCap ? Math.min(286, barMaxR - 238) : Math.min(350, barMaxR - 224);
     Art.fillRoundRect(ctx, 18, topY, resW, 54, 20, 'rgba(45, 22, 11, 0.86)', '#FBBF24', 3);
     var icCoin = NS.Assets ? NS.Assets.getImage('ui', 'icon_top_coin') : null;
@@ -341,8 +399,20 @@
     });
     this.addHit('btn_settings', setX, topY, setW, 54);
 
+    // Elastic mid-section container (Logo -> Plaque -> Diorama -> Stage -> Ribbon -> Play)
+    var midCenterX = 375;
+    var addMidHit = function (self, id, hx, hy, hw, hh, data) {
+      var sx = midCenterX + (hx - midCenterX) * midScale;
+      var sy = midOffsetY + hy * midScale;
+      self.addHit(id, sx, sy, hw * midScale, hh * midScale, data);
+    };
+    ctx.save();
+    ctx.translate(midCenterX, midOffsetY);
+    ctx.scale(midScale, midScale);
+    ctx.translate(-midCenterX, 0);
+
     // Title zone (y=88..218) + Glowing Chef Name Plaque (y=222..270)
-    var titleY = Math.max(88, topY + 62);
+    var titleY = 88;
     if (!Art.drawLogoTitle || !Art.drawLogoTitle(ctx, 375, titleY + 62, 460, 128, t)) {
       Art.fillRoundRect(ctx, 145, titleY, 460, 124, 28, '#FEF08A', OUTLINE, 6);
       Art.drawStrokedText(ctx, '别动我的夜宵', 375, titleY + 50, 'bold 48px sans-serif', '#F97316', TEXT_STROKE, 8);
@@ -392,7 +462,7 @@
     var pName = (save.playerName && save.playerName.trim()) ? save.playerName.trim() : '';
     var plaqueText = pName ? ('👑 ' + eqTitle + ' · ' + pName) : '✨ 点击刻下你的厨神大名 ✨';
     Art.drawStrokedText(ctx, plaqueText, 375, plaqueY + plaqueH * 0.5, 'bold 17px sans-serif', '#FEF08A', '#2A1205', 3.5);
-    this.addHit('btn_home_name_plaque', plaqueX, plaqueY, plaqueW, plaqueH);
+    addMidHit(this, 'btn_home_name_plaque', plaqueX, plaqueY, plaqueW, plaqueH);
 
     // Dynamic 8-Chapter Circular Diorama Window behind Center Stage
     var winCx = 375, winCy = 402, winR = 128;
@@ -462,17 +532,17 @@
         if (crownIcon) Art.drawImageContain(ctx, crownIcon, hm.x, hm.y - 100 + crownBob, 56, 46);
         else Art.drawStrokedText(ctx, '👑', hm.x, hm.y - 100 + crownBob, 'bold 34px sans-serif', '#FACC15', TEXT_STROKE, 4);
       }
-      this.addHit('btn_home_hero', hm.hx, hm.hy, hm.hw, hm.hh, hm.id);
+      addMidHit(this, 'btn_home_hero', hm.hx, hm.hy, hm.hw, hm.hh, hm.id);
     }
 
-    // Upper-right Slim Chef Girl (clickable btn_home_chef; speech bubble drawn last at top Z-index)
+    // Upper-right Slim Chef Girl
     var chefMood = (state.chefSpeech && state.chefSpeech.timer > 0) ? (state.chefMood || 'happy') : ((state.homeHeroSpeech && state.homeHeroSpeech.timer > 0) ? 'cheer' : '');
     var chefHomeKey = chefMood === 'cheer' ? 'chef_girl_cheer' : (chefMood === 'happy' ? 'chef_girl_happy' : 'chef_girl');
     var chefHomeImg = NS.Assets ? (NS.Assets.getImage('ui', chefHomeKey) || NS.Assets.getImage('ui', 'chef_girl')) : null;
     if (chefHomeImg) Art.drawImageContain(ctx, chefHomeImg, 675, 382, 102, 166);
-    this.addHit('btn_home_chef', 622, 298, 106, 166);
+    addMidHit(this, 'btn_home_chef', 622, 298, 106, 166);
 
-    // DPS King Nine-Slice Banner directly below podium (darkened inner pill for crisp readability)
+    // DPS King Nine-Slice Banner directly below podium
     var lvHist = (NS.Storage && NS.Storage.getLevelDpsHistory) ? NS.Storage.getLevelDpsHistory() : [];
     var latestRun = lvHist[0] || null;
     var mvpId = latestRun ? latestRun.mvpId : (top3[0] || 'food_01');
@@ -486,9 +556,9 @@
       ? ('🔥 ' + latestRun.title + ' 输出王:' + mvpName + '(' + Art.formatCompactNum(latestRun.mvpDmg) + ') [榜单▶]')
       : (mvpTotalDmg > 0 ? ('🔥 输出王：' + mvpName + ' · ' + Art.formatCompactNum(mvpTotalDmg) + ' [榜单▶]') : ('🔥 输出王：' + mvpName + ' · 出战累计 [输出榜▶]'));
     Art.drawStrokedText(ctx, dpsText, 375, 737, 'bold 16px sans-serif', '#FEF08A', '#2A1205', 4);
-    this.addHit('btn_dps_board', 152, 712, 446, 50);
+    addMidHit(this, 'btn_dps_board', 152, 712, 446, 50);
 
-    // Left 3 symmetrical floating icons: Supply (338), Levels/Chests (454), Guide (570)
+    // Left 4 symmetrical floating icons
     var boxLeft = NS.Ad.getLimit('AD_07') - NS.Ad.getUsedCount('AD_07');
     var extSupplyImg = NS.Assets ? NS.Assets.getImage('ui', 'supply_box') : null;
     Art.drawGuochaoButton(ctx, 20, 338, 104, 100, {
@@ -499,7 +569,7 @@
       bounceScale: this.getBtnScale('btn_supply_box')
     });
     if (extSupplyImg) ctx.drawImage(extSupplyImg, 44, 344, 56, 56);
-    this.addHit('btn_supply_box', 20, 338, 104, 100);
+    addMidHit(this, 'btn_supply_box', 20, 338, 104, 100);
     if (dots.supplyBox) Art.drawRedDot(ctx, 114, 344, t);
 
     var extStarChest = NS.Assets ? NS.Assets.getImage('ui', 'star_chest') : null;
@@ -510,7 +580,7 @@
       bounceScale: this.getBtnScale('btn_level_select')
     });
     if (extStarChest) ctx.drawImage(extStarChest, 44, 460, 56, 56);
-    this.addHit('btn_level_select', 20, 454, 104, 100);
+    addMidHit(this, 'btn_level_select', 20, 454, 104, 100);
     if (dots.starChest) Art.drawRedDot(ctx, 114, 460, t);
 
     var guideNavImg = NS.Assets ? NS.Assets.getImage('ui', 'icon_nav_guide') : null;
@@ -521,7 +591,7 @@
       bounceScale: this.getBtnScale('btn_home_guide')
     });
     if (guideNavImg) Art.drawImageContain(ctx, guideNavImg, 72, 602, 54, 50);
-    this.addHit('btn_home_guide', 20, 570, 104, 100);
+    addMidHit(this, 'btn_home_guide', 20, 570, 104, 100);
 
     var themeNavImg = NS.Assets ? NS.Assets.getImage('ui', 'icon_home_theme') : null;
     Art.drawGuochaoButton(ctx, 20, 682, 104, 90, {
@@ -531,23 +601,23 @@
       bounceScale: this.getBtnScale('btn_home_theme')
     });
     if (themeNavImg) Art.drawImageContain(ctx, themeNavImg, 72, 712, 48, 46);
-    this.addHit('btn_home_theme', 20, 682, 104, 90);
+    addMidHit(this, 'btn_home_theme', 20, 682, 104, 90);
 
-    // Right floating quick badges below Chef: Endless (476) & Rank (578, no subLabel -> clean wood_sq!)
+    // Right floating quick badges below Chef
     Art.drawGuochaoButton(ctx, 622, 476, 106, 80, {
       theme: 'wood_sq', label: '🌙 无尽', subLabel: '第' + (save.endlessBestWave || 0) + '波',
       font: 'bold 18px sans-serif', subFont: 'bold 14px sans-serif',
       pressed: this.isPressed('btn_start_endless'),
       bounceScale: this.getBtnScale('btn_start_endless')
     });
-    this.addHit('btn_start_endless', 622, 476, 106, 80);
+    addMidHit(this, 'btn_start_endless', 622, 476, 106, 80);
 
     Art.drawGuochaoButton(ctx, 622, 578, 106, 72, {
       theme: 'wood_sq', label: '🏆 排行', font: 'bold 18px sans-serif',
       pressed: this.isPressed('btn_rank'),
       bounceScale: this.getBtnScale('btn_rank')
     });
-    this.addHit('btn_rank', 622, 578, 106, 72);
+    addMidHit(this, 'btn_rank', 622, 578, 106, 72);
 
     var gachaNavImg = NS.Assets ? NS.Assets.getImage('ui', 'icon_nav_gacha') : null;
     Art.drawGuochaoButton(ctx, 622, 668, 106, 94, {
@@ -557,7 +627,7 @@
       bounceScale: this.getBtnScale('btn_gacha')
     });
     if (gachaNavImg) Art.drawImageContain(ctx, gachaNavImg, 675, 698, 52, 50);
-    this.addHit('btn_gacha', 622, 668, 106, 94);
+    addMidHit(this, 'btn_gacha', 622, 668, 106, 94);
     if (dots.gacha) Art.drawRedDot(ctx, 718, 674, t);
 
     // Chapter Ribbon (y=784..874) with 68x68 high-contrast < > arrows
@@ -569,12 +639,12 @@
     }
     Art.drawStrokedText(ctx, chCfg.name + ' · 装修+' + Math.round(NS.Storage.getGlobalDecorAtkBonus() * 100) + '%攻', 375, 810, 'bold 20px sans-serif', '#FFFBEB', TEXT_STROKE, 4);
     Art.drawProgressBar25D(ctx, { x: 225, y: 840, w: 300, h: 18, ratio: Math.min(1, NS.Storage.getTotalStars() / 30), theme: 'star', time: t, label: '★ ' + NS.Storage.getTotalStars() + ' / 30', font: 'bold 13px sans-serif' });
-    this.addHit('btn_level_select', 156, 786, 438, 84);
+    addMidHit(this, 'btn_level_select', 156, 786, 438, 84);
 
     Art.drawGuochaoButton(ctx, 66, 794, 68, 68, { theme: 'arrow_l', pressed: this.isPressed('btn_home_ch_prev') });
-    this.addHit('btn_home_ch_prev', 66, 794, 68, 68);
+    addMidHit(this, 'btn_home_ch_prev', 66, 794, 68, 68);
     Art.drawGuochaoButton(ctx, 616, 794, 68, 68, { theme: 'arrow_r', pressed: this.isPressed('btn_home_ch_next') });
-    this.addHit('btn_home_ch_next', 616, 794, 68, 68);
+    addMidHit(this, 'btn_home_ch_next', 616, 794, 68, 68);
 
     // Smart Play Button
     var chStartLv = (chIdx - 1) * 10 + 1;
@@ -600,15 +670,15 @@
       });
     }
     ctx.restore();
-    this.addHit('btn_start_current', 165, 908, 420, 128);
+    addMidHit(this, 'btn_start_current', 165, 908, 420, 128);
+    ctx.restore();
 
-    // Bottom Dock Bar (raised to dockY = 1094 - safeBottomLift, clean bottom margin)
-    var dockY = 1094 - safeBottomLift;
+    // Bottom Dock Bar anchored to safeBottomY - 122 (0 dead space on tall phones, 0 clip on short screens!)
     var dockImg = NS.Assets ? NS.Assets.getImage('ui', 'home_dock_bar') : null;
     if (dockImg) {
-      ctx.drawImage(dockImg, 10, dockY + 12, W - 20, 146);
+      ctx.drawImage(dockImg, 10, dockY + 8, W - 20, 114);
     } else {
-      Art.fillRoundRect(ctx, 14, dockY + 18, W - 28, 136, 26, '#4A2C1D', '#F59E0B', 4);
+      Art.fillRoundRect(ctx, 14, dockY + 12, W - 28, 108, 24, '#4A2C1D', '#F59E0B', 4);
     }
     var navs = [
       { id: 'btn_codex', label: '图鉴', icon: '📖', imgKey: 'icon_nav_codex', dot: dots.codex },
@@ -624,58 +694,76 @@
       var navImg = NS.Assets ? NS.Assets.getImage('ui', n.imgKey) : null;
       var nDy = this.isPressed(n.id) ? 4 : 0;
       if (navImg) {
-        ctx.drawImage(navImg, nx + 11, dockY + 2 + nDy, 78, 78);
-        Art.drawStrokedText(ctx, n.label, nx + 50, dockY + 94 + nDy, 'bold 19px sans-serif', '#FFFBEB', TEXT_STROKE, 4.2);
+        ctx.drawImage(navImg, nx + 14, dockY + 2 + nDy, 72, 72);
+        Art.drawStrokedText(ctx, n.label, nx + 50, dockY + 88 + nDy, 'bold 18px sans-serif', '#FFFBEB', TEXT_STROKE, 4);
       } else {
-        Art.drawCandyButton(ctx, nx, dockY + 4, 101, 108, {
-          label: n.icon, subLabel: n.label, font: 'bold 28px sans-serif', subFont: 'bold 17px sans-serif',
+        Art.drawCandyButton(ctx, nx, dockY + 4, 101, 104, {
+          label: n.icon, subLabel: n.label, font: 'bold 26px sans-serif', subFont: 'bold 16px sans-serif',
           topColor: '#F59E0B', botColor: '#D97706', bevelColor: '#78350F', radius: 20, pressed: this.isPressed(n.id)
         });
       }
-      this.addHit(n.id, nx, dockY - 2, 101, 120);
-      if (n.dot) Art.drawRedDot(ctx, nx + 76, dockY + 8, t);
+      this.addHit(n.id, nx, dockY, 101, 114);
+      if (n.dot) Art.drawRedDot(ctx, nx + 76, dockY + 6, t);
     }
 
-    Art.drawStrokedText(ctx, Config.APP_VERSION || 'v1.1.0', 24, dockY + 150, 'bold 14px sans-serif', 'rgba(255, 251, 235, 0.72)', TEXT_STROKE, 2.5, 'left');
+    Art.drawStrokedText(ctx, Config.APP_VERSION || 'v1.6.0', 22, dockY + 114, 'bold 13px sans-serif', 'rgba(255, 251, 235, 0.72)', TEXT_STROKE, 2.5, 'left');
 
-    // Top-most Z-index speech bubbles (anchored strictly in upper-right pure whitespace, never overlapping subtitle or diorama)
+    // Top-most Z-index speech bubbles (btn_chef_open_guide strictly drawn LAST)
     if (Art.drawSpeechBubble) {
       var hasChefTip = Boolean(state.chefSpeech && state.chefSpeech.timer > 0);
       var spText = hasChefTip
         ? ('💡 ' + state.chefSpeech.text)
         : ((state.homeHeroSpeech && state.homeHeroSpeech.timer > 0) ? state.homeHeroSpeech.text : '“点我查看厨房攻略~”');
+      ctx.save();
+      ctx.translate(midCenterX, midOffsetY);
+      ctx.scale(midScale, midScale);
+      ctx.translate(-midCenterX, 0);
       if (hasChefTip) {
         Art.drawSpeechBubble(ctx, 630, 322, spText, 1, { maxWidth: 204, minTop: 240 });
         Art.fillRoundRect(ctx, 506, 330, 112, 34, 10, '#78350F', '#FACC15', 2);
         Art.drawStrokedText(ctx, '完整攻略 ▶', 562, 347, 'bold 13px sans-serif', '#FEF08A', null, 0);
-        this.addHit('btn_chef_open_guide', 506, 330, 112, 44);
+        addMidHit(this, 'btn_chef_open_guide', 506, 330, 112, 44);
       } else {
         Art.drawSpeechBubble(ctx, 630, 290, spText, 1, { maxWidth: 204, minTop: 240 });
       }
+      ctx.restore();
     }
   };
 
   Renderer.prototype._drawSubpageBackdrop = function (ctx, title, fallbackHeaderColor) {
     var vp = getViewport();
-    var insets = NS.Platform ? NS.Platform.getSafeInsets() : { capsuleBottom: 0 };
-    var hasCap = insets.capsuleBottom > 0;
+    var insets = NS.Platform ? NS.Platform.getSafeInsets() : { capsuleBottom: 0, capsuleLeft: 750 };
+    var hdr = this.getSubpageHeaderRect(vp, insets);
+    var hasCap = hdr.hasCap;
     var tavernBg = NS.Assets ? NS.Assets.getImage('bg', 'bg_subpage_tavern') : null;
     var woodHdr = NS.Assets ? NS.Assets.getImage('ui', 'ui_header_wood') : null;
     ctx.fillStyle = '#3B2214';
     ctx.fillRect(vp.viewLeft, vp.viewTop, vp.viewW, vp.viewH);
     if (tavernBg) {
-      ctx.drawImage(tavernBg, 0, Math.min(0, vp.viewTop), Config.CANVAS.WIDTH, Math.max(Config.CANVAS.HEIGHT, vp.viewH));
+      if (Art.drawImageCover) Art.drawImageCover(ctx, tavernBg, vp.viewLeft, vp.viewTop, vp.viewW, vp.viewH);
+      else ctx.drawImage(tavernBg, vp.viewLeft, vp.viewTop, vp.viewW, vp.viewH);
       ctx.fillStyle = 'rgba(28, 14, 6, 0.24)';
       ctx.fillRect(vp.viewLeft, vp.viewTop, vp.viewW, vp.viewH);
     }
-    if (woodHdr) {
-      ctx.drawImage(woodHdr, vp.viewLeft, vp.viewTop, vp.viewW, 114 - vp.viewTop);
-    } else {
-      Art.fillRoundRect(ctx, vp.viewLeft, vp.viewTop, vp.viewW, 112 - vp.viewTop, 0, fallbackHeaderColor || '#92400E', OUTLINE, 4);
+    if (vp.viewTop < hdr.topY) {
+      var topWoodG = Art.getCachedLinearGradient
+        ? Art.getCachedLinearGradient(ctx, 'subpage_topwood_' + Math.round(vp.viewTop) + '_' + hdr.topY, 0, vp.viewTop, 0, hdr.topY + 4, [
+            [0, '#2A1409'],
+            [1, '#4A2511']
+          ])
+        : '#2A1409';
+      ctx.fillStyle = topWoodG;
+      ctx.fillRect(vp.viewLeft, vp.viewTop, vp.viewW, hdr.topY - vp.viewTop + 4);
     }
-    Art.drawStrokedText(ctx, title, hasCap ? 335 : 400, 54, hasCap ? 'bold 28px sans-serif' : 'bold 33px sans-serif', '#FEF3C7', TEXT_STROKE, 5);
-    Art.drawCandyButton(ctx, 20, 26, 116, 58, { label: '← 返回', font: 'bold 22px sans-serif', topColor: '#FEF3C7', botColor: '#FDE68A', bevelColor: '#78350F', textColor: '#4A2C1D', lightStyle: true, pressed: this.isPressed('btn_back_home') });
-    this.addHit('btn_back_home', 20, 26, 116, 58);
+    if (woodHdr) {
+      ctx.drawImage(woodHdr, vp.viewLeft, hdr.topY, vp.viewW, hdr.height);
+    } else {
+      Art.fillRoundRect(ctx, vp.viewLeft, hdr.topY, vp.viewW, hdr.height, 0, fallbackHeaderColor || '#92400E', OUTLINE, 4);
+    }
+    var titleX = hasCap ? Math.min(335, Math.round((140 + ((insets.capsuleLeft || 550) - 10)) * 0.5)) : 375;
+    Art.drawStrokedText(ctx, title, titleX, hdr.topY + 42, hasCap ? 'bold 28px sans-serif' : 'bold 33px sans-serif', '#FEF3C7', TEXT_STROKE, 5);
+    Art.drawCandyButton(ctx, 20, hdr.topY + 15, 116, 54, { label: '← 返回', font: 'bold 22px sans-serif', topColor: '#FEF3C7', botColor: '#FDE68A', bevelColor: '#78350F', textColor: '#4A2C1D', lightStyle: true, pressed: this.isPressed('btn_back_home') });
+    this.addHit('btn_back_home', 20, hdr.topY + 15, 116, 54);
   };
 
   Renderer.prototype._drawScrollPanel = function (ctx, x, y, w, h, fallbackBg) {
@@ -702,12 +790,15 @@
     var save = state.save;
     this._drawSubpageBackdrop(ctx, Config.CHAPTERS[ch - 1].name, Config.CHAPTERS[ch - 1].themeColor);
 
+    var vpLs = getViewport();
+    var hdrLs = this.getSubpageHeaderRect(vpLs, NS.Platform ? NS.Platform.getSafeInsets() : {});
+    var tabBaseY = Math.max(126, hdrLs.bottomY + 8);
     // 8 chapter tabs (2 rows x 4 cols)
     for (var t = 0; t < Config.CHAPTERS.length; t++) {
       var chItem = Config.CHAPTERS[t];
       var colT = t % 4, rowT = Math.floor(t / 4);
       var tx = 20 + colT * 180;
-      var ty = 120 + rowT * 48;
+      var ty = tabBaseY + rowT * 48;
       var active = chItem.id === ch;
       Art.drawGuochaoButton(ctx, tx, ty, 170, 44, {
         theme: active ? 'gold' : 'wood_pill',
@@ -724,9 +815,10 @@
     var totalStars = NS.Storage ? NS.Storage.getTotalStars() : 0;
     var chests = Config.STAR_CHESTS || [];
     var chestImgKeys = ['ui_chest_bronze', 'ui_chest_silver', 'ui_chest_gold'];
-    Art.fillRoundRect(ctx, 28, 218, 694, 74, 18, 'rgba(68, 36, 18, 0.88)', '#D97706', 3.5);
-    Art.drawProgressBar25D(ctx, { x: 138, y: 272, w: 562, h: 12, ratio: Math.min(1, totalStars / 30), theme: 'star', time: this.time });
-    Art.drawStrokedText(ctx, '★ ' + totalStars, 78, 254, 'bold 24px sans-serif', '#FACC15', TEXT_STROKE, 3);
+    var chestBarY = tabBaseY + 98;
+    Art.fillRoundRect(ctx, 28, chestBarY, 694, 74, 18, 'rgba(68, 36, 18, 0.88)', '#D97706', 3.5);
+    Art.drawProgressBar25D(ctx, { x: 138, y: chestBarY + 54, w: 562, h: 12, ratio: Math.min(1, totalStars / 30), theme: 'star', time: this.time });
+    Art.drawStrokedText(ctx, '★ ' + totalStars, 78, chestBarY + 36, 'bold 24px sans-serif', '#FACC15', TEXT_STROKE, 3);
     for (var ci = 0; ci < chests.length; ci++) {
       var chest = chests[ci];
       var cx = 148 + ci * 192;
@@ -738,10 +830,10 @@
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.fillStyle = 'rgba(250, 204, 21, ' + (0.28 + 0.14 * Math.sin(this.time * 2.6)) + ')';
-        ctx.beginPath(); ctx.ellipse(scx + 87, 245, 84, 24, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(scx + 87, chestBarY + 27, 84, 24, 0, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
-      Art.drawCandyButton(ctx, scx, 224, 174, 44, {
+      Art.drawCandyButton(ctx, scx, chestBarY + 6, 174, 44, {
         label: claimed ? ('✅ ' + chest.label) : (ready ? ((chestSprite ? '    领' : '🎁 领') + chest.label) : ('🔒 ' + chest.label)),
         font: 'bold 16px sans-serif',
         topColor: claimed ? '#6B7280' : (ready ? '#FACC15' : '#FEF3C7'),
@@ -750,14 +842,14 @@
         textColor: claimed || ready ? '#FFFFFF' : '#4A2C1D',
         radius: 14
       });
-      if (chestSprite && !claimed) Art.drawImageContain(ctx, chestSprite, scx + 22, 246, 30, 30);
-      if (!claimed) this.addHit('btn_star_chest', cx, 224, 174, 44, chest.id);
+      if (chestSprite && !claimed) Art.drawImageContain(ctx, chestSprite, scx + 22, chestBarY + 28, 30, 30);
+      if (!claimed) this.addHit('btn_star_chest', cx, chestBarY + 6, 174, 44, chest.id);
     }
 
     var cardOpenImg = NS.Assets ? NS.Assets.getImage('ui', 'ui_card_level_open') : null;
     var cardBossImg = NS.Assets ? NS.Assets.getImage('ui', 'ui_card_level_boss') : null;
     var cardLockImg = NS.Assets ? NS.Assets.getImage('ui', 'ui_card_level_lock') : null;
-    var cardW = 324, cardH = 150, startX = 36, startY = 304, gapX = 30, gapY = 14;
+    var cardW = 324, cardH = 150, startX = 36, startY = tabBaseY + 184, gapX = 30, gapY = 14;
     for (var i = 0; i < 10; i++) {
       var lv = Config.getLevelConfig(startLv + i);
       var col = i % 2, row = Math.floor(i / 2);
@@ -779,6 +871,10 @@
       var starStr = '';
       for (var s = 0; s < 3; s++) starStr += s < stars ? '★' : '☆';
       Art.drawStrokedText(ctx, unlocked ? starStr : '🔒 未解锁', x + cardW * 0.5, y + 122, 'bold 22px sans-serif', unlocked ? '#FACC15' : '#FEF3C7', '#1C1917', 3.4);
+      if (unlocked && save.levelAllClear && save.levelAllClear[lv.id]) {
+        Art.fillRoundRect(ctx, x + cardW - 64, y + 104, 52, 26, 8, '#78350F', '#FACC15', 2);
+        Art.drawStrokedText(ctx, '🏆全清', x + cardW - 38, y + 117, 'bold 11px sans-serif', '#FEF08A', null, 0);
+      }
       if (unlocked) this.addHit('btn_pick_level', x, y, cardW, cardH, lv.id);
     }
 
@@ -799,7 +895,8 @@
 
     var vp = getViewport();
     var insets = NS.Platform ? NS.Platform.getSafeInsets() : { capsuleBottom: 0, capsuleLeft: 750 };
-    var hasCap = Boolean(insets.hasCapsule || insets.capsuleBottom > 0);
+    var hdr = this.getSubpageHeaderRect(vp, insets);
+    var hasCap = hdr.hasCap;
     var codexDots = NS.Storage ? NS.Storage.getRedDots().codex : false;
 
     var tavernBg = NS.Assets ? NS.Assets.getImage('bg', 'bg_subpage_tavern') : null;
@@ -812,43 +909,43 @@
       ctx.fillStyle = 'rgba(24, 12, 6, 0.28)';
       ctx.fillRect(vp.viewLeft, vp.viewTop, vp.viewW, vp.viewH);
     }
-    if (vp.viewTop < 0 && typeof ctx.createLinearGradient === 'function') {
-      var cTopFade = Art.getCachedLinearGradient
-        ? Art.getCachedLinearGradient(ctx, 'codex_top_fade_' + Math.round(vp.viewTop), 0, vp.viewTop, 0, 120, [
-            [0, 'rgba(24, 12, 6, 0.78)'],
-            [0.65, 'rgba(24, 12, 6, 0.42)'],
-            [1, 'rgba(24, 12, 6, 0)']
+    if (vp.viewTop < hdr.topY) {
+      var cTopWoodG = Art.getCachedLinearGradient
+        ? Art.getCachedLinearGradient(ctx, 'codex_topwood_' + Math.round(vp.viewTop) + '_' + hdr.topY, 0, vp.viewTop, 0, hdr.topY + 4, [
+            [0, '#2A1409'],
+            [1, '#4A2511']
           ])
-        : ctx.createLinearGradient(0, vp.viewTop, 0, 120);
-      ctx.fillStyle = cTopFade;
-      ctx.fillRect(vp.viewLeft, vp.viewTop, vp.viewW, 120 - vp.viewTop);
+        : '#2A1409';
+      ctx.fillStyle = cTopWoodG;
+      ctx.fillRect(vp.viewLeft, vp.viewTop, vp.viewW, hdr.topY - vp.viewTop + 4);
     }
     if (woodHdr) {
-      ctx.drawImage(woodHdr, vp.viewLeft, 0, vp.viewW, 108);
+      ctx.drawImage(woodHdr, vp.viewLeft, hdr.topY, vp.viewW, hdr.height);
     } else {
-      Art.fillRoundRect(ctx, vp.viewLeft, 0, vp.viewW, 108, 0, '#78350F', OUTLINE, 4);
+      Art.fillRoundRect(ctx, vp.viewLeft, hdr.topY, vp.viewW, hdr.height, 0, '#78350F', OUTLINE, 4);
     }
-    Art.drawCandyButton(ctx, 20, 24, 110, 56, { label: '← 返回', font: 'bold 22px sans-serif', topColor: '#FFFFFF', botColor: '#E2E8F0', bevelColor: '#94A3B8', textColor: '#4A2C1D', lightStyle: true });
-    this.addHit('btn_back_home', 20, 24, 110, 56);
+    Art.drawCandyButton(ctx, 20, hdr.topY + 15, 110, 54, { label: '← 返回', font: 'bold 22px sans-serif', topColor: '#FFFFFF', botColor: '#E2E8F0', bevelColor: '#94A3B8', textColor: '#4A2C1D', lightStyle: true });
+    this.addHit('btn_back_home', 20, hdr.topY + 15, 110, 54);
     var titleX = hasCap ? (codexDots ? 258 : 330) : (codexDots ? 345 : 395);
     var titleFont = hasCap ? 'bold 26px sans-serif' : 'bold 34px sans-serif';
-    Art.drawStrokedText(ctx, '深夜美食养成架', titleX, 54, titleFont, '#FFFFFF', TEXT_STROKE, 4.5);
+    Art.drawStrokedText(ctx, '深夜美食养成架', titleX, hdr.topY + 42, titleFont, '#FFFFFF', TEXT_STROKE, 4.5);
     if (codexDots) {
       var claimW = 148;
       var claimX = hasCap ? Math.min(560, insets.capsuleLeft - claimW - 14) : 574;
-      Art.drawGuochaoButton(ctx, claimX, 24, claimW, 56, { theme: 'jade', label: '一键领取', font: 'bold 20px sans-serif', btnKey: 'btn_codex_claim_all' });
-      this.addHit('btn_codex_claim_all', claimX, 24, claimW, 56);
+      Art.drawGuochaoButton(ctx, claimX, hdr.topY + 15, claimW, 54, { theme: 'jade', label: '一键领取', font: 'bold 20px sans-serif', btnKey: 'btn_codex_claim_all' });
+      this.addHit('btn_codex_claim_all', claimX, hdr.topY + 15, claimW, 54);
     }
 
+    var codexTabY = Math.max(126, hdr.bottomY + 8);
     var tabs = [{ k: 'foods', l: '美食军团 & 5皮肤 (18)' }, { k: 'enemies', l: '坏蛋赏金 & 5皮肤 (32)' }];
     for (var i = 0; i < tabs.length; i++) {
       var act = tab === tabs[i].k || (tabs[i].k === 'enemies' && tab === 'bosses');
-      Art.drawCandyButton(ctx, 30 + i * 355, 118, 335, 52, {
+      Art.drawCandyButton(ctx, 30 + i * 355, codexTabY, 335, 52, {
         label: tabs[i].l, font: 'bold 21px sans-serif',
         topColor: act ? '#F97316' : '#FFFFFF', botColor: act ? '#EA580C' : '#E2E8F0', bevelColor: '#7C2D12',
         textColor: act ? '#FFFFFF' : '#4A2C1D', lightStyle: !act
       });
-      this.addHit('btn_codex_tab', 30 + i * 355, 118, 335, 52, tabs[i].k);
+      this.addHit('btn_codex_tab', 30 + i * 355, codexTabY, 335, 52, tabs[i].k);
     }
 
     var enemyRoster = (NS.Storage && NS.Storage.getEnemyRosterKeys) ? NS.Storage.getEnemyRosterKeys() : Config.ENEMY_CODEX_KEYS.concat(Config.BOSS_CODEX_KEYS);
@@ -1317,17 +1414,25 @@
 
     var battleVp = getViewport();
     var battleInsets = NS.Platform ? NS.Platform.getSafeInsets() : {};
-    var bLayout = this.getBattleLayout(battleVp, battleInsets);
+    var bLayout = this.getBattleLayout(battleVp, battleInsets, eng);
 
-    // Layer 0: full-bleed cover background (unshifted) + cached terrain layer (aligned with battleOffsetY)
+    // Layer 0: full-bleed cover background (unshifted & unscaled)
+    Art.drawChapterBackgroundStatic(ctx, eng.chapter, quality, state.save ? state.save.decor : {}, eng.terrain);
+
+    // Centered battleScale transform (all-device 16:9 / 3:4 / 19.5:9 / 20:9 / 21:9 adaptation)
+    ctx.translate(375, bLayout.screenCenterY);
+    ctx.scale(bLayout.battleScale, bLayout.battleScale);
+    ctx.translate(-375, -bLayout.worldCenterY);
+
     var brokenEggMask = 0;
     if (eng.breakableProps && eng.breakableProps.length > 0) {
       for (var bmk = 0; bmk < eng.breakableProps.length; bmk++) {
         if (eng.breakableProps[bmk].broken) brokenEggMask |= (1 << bmk);
       }
     }
-    Art.drawChapterBackground(ctx, eng.chapter, this.time, quality, state.save ? state.save.decor : {}, eng.levelId, eng.terrain, 'w' + (eng.waveIndex || 0) + '_e' + brokenEggMask, bLayout.battleOffsetY);
-    ctx.translate(0, bLayout.battleOffsetY);
+    if (Art.drawTerrainStageLayer) {
+      Art.drawTerrainStageLayer(ctx, eng.chapter, this.time, quality, state.save ? state.save.decor : {}, eng.levelId, eng.terrain, 'w' + (eng.waveIndex || 0) + '_e' + brokenEggMask);
+    }
     if (Art.drawWeatherParticles && eng.terrain && eng.terrain.weather) {
       Art.drawWeatherParticles(ctx, eng.terrain.weather, this.time, quality);
     }
@@ -1338,9 +1443,33 @@
     if (Art.drawRoadsideHerbs) {
       Art.drawRoadsideHerbs(ctx, eng.terrain, eng.enemies, this.time, quality, eng.chapter);
     }
+    if (eng.burnZones && eng.burnZones.length > 0) {
+      ctx.save();
+      for (var bz = 0; bz < eng.burnZones.length; bz++) {
+        var bzn = eng.burnZones[bz];
+        var bzAlpha = Math.min(0.75, bzn.timer / Math.max(0.1, Math.min(1.5, bzn.maxTimer)));
+        ctx.globalAlpha = bzAlpha;
+        var bzG = Art.getCachedRadialGradient
+          ? Art.getCachedRadialGradient(ctx, 'burn_zone_' + Math.round(bzn.radius), 0, 0, 8, 0, 0, bzn.radius, [
+              [0, 'rgba(254, 240, 138, 0.78)'],
+              [0.5, 'rgba(249, 115, 22, 0.58)'],
+              [1, 'rgba(220, 38, 38, 0)']
+            ])
+          : 'rgba(239, 68, 68, 0.45)';
+        ctx.save();
+        ctx.translate(bzn.x, bzn.y);
+        ctx.scale(1, 0.72);
+        ctx.fillStyle = bzG;
+        ctx.beginPath(); ctx.arc(0, 0, bzn.radius, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
     if (eng.breakableProps && eng.breakableProps.length > 0 && Art.drawBreakableProp) {
       for (var bp = 0; bp < eng.breakableProps.length; bp++) {
-        if (!eng.breakableProps[bp].broken) Art.drawBreakableProp(ctx, eng.breakableProps[bp], this.time);
+        if (!eng.breakableProps[bp].broken) {
+          Art.drawBreakableProp(ctx, eng.breakableProps[bp], this.time, eng.focusedPropUid === eng.breakableProps[bp].uid);
+        }
       }
     }
     if (Art.drawSpriteEffects) Art.drawSpriteEffects(ctx, eng.effects, 'ground');
@@ -1419,7 +1548,7 @@
     }
 
     // Layer 2: Wooden Platter + 5 Mini Snack Icons + Foods + Enemies
-    Art.drawSnackPlatter(ctx, eng.snacks, this.time, eng.chapter, bLayout.dockTopY - bLayout.battleOffsetY);
+    Art.drawSnackPlatter(ctx, eng.snacks, this.time, eng.chapter, bLayout.dockTopWorldY, battleVp);
 
     for (var uIdx = 0; uIdx < eng.cells.length; uIdx++) {
       var uCell = eng.cells[uIdx];
@@ -1578,28 +1707,19 @@
       ctx.restore();
     }
 
-    if (eng.wokHeiTimer > 0) {
-      var wokSideAura = NS.Assets ? NS.Assets.getImage('vfx', 'vfx_wokhei_aura') : null;
+    if (eng.waveWarningBubble && eng.waveWarningBubble.timer > 0 && eng.waveWarningBubble.gates) {
+      var wwb = eng.waveWarningBubble;
+      var wbAlpha = Math.min(1, wwb.timer / 0.5);
+      var wbBob = Math.sin(this.time * 7) * 4;
       ctx.save();
-      var pulse = 0.35 + 0.22 * Math.sin(this.time * 8);
-      if (wokSideAura && quality !== 'low') {
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.34 + 0.14 * Math.sin(this.time * 6);
-        ctx.drawImage(wokSideAura, -70, 380, 180, 360);
-        ctx.drawImage(wokSideAura, W - 110, 380, 180, 360);
-      }
-      ctx.globalCompositeOperation = 'source-over';
-      if (quality === 'low') {
-        ctx.strokeStyle = 'rgba(239, 68, 68, ' + pulse.toFixed(2) + ')';
-        ctx.lineWidth = 18;
-        ctx.strokeRect(9, 9, W - 18, H - 18);
-      } else {
-        var vig = ctx.createRadialGradient(W * 0.5, H * 0.5, 220, W * 0.5, H * 0.5, 760);
-        vig.addColorStop(0, 'rgba(249, 115, 22, 0)');
-        vig.addColorStop(0.7, 'rgba(249, 115, 22, ' + (pulse * 0.45) + ')');
-        vig.addColorStop(1, 'rgba(220, 38, 38, ' + pulse + ')');
-        ctx.fillStyle = vig;
-        ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = wbAlpha;
+      for (var wgi = 0; wgi < wwb.gates.length; wgi++) {
+        var gate = wwb.gates[wgi];
+        var gPt = EngineMod.getCellCenter(gate[0], gate[1]);
+        var bx = Math.max(82, Math.min(668, gPt.x));
+        var by = Math.max(176, gPt.y - 34 + wbBob);
+        Art.fillRoundRect(ctx, bx - 78, by - 18, 156, 34, 12, 'rgba(30, 14, 6, 0.94)', wwb.color || '#FACC15', 2.8);
+        Art.drawStrokedText(ctx, wwb.label || '⚠️ 来袭预警', bx, by - 1, 'bold 14px sans-serif', '#FEF08A', '#2A1205', 2.5);
       }
       ctx.restore();
     }
@@ -1710,6 +1830,31 @@
 
     // Layer 4: Unshaken HUD & Modals (restore shake transform BEFORE HUD/modals!)
     ctx.restore();
+    if (eng.wokHeiTimer > 0) {
+      var wokSideAura = NS.Assets ? NS.Assets.getImage('vfx', 'vfx_wokhei_aura') : null;
+      ctx.save();
+      var pulseW = 0.35 + 0.22 * Math.sin(this.time * 8);
+      if (wokSideAura && quality !== 'low') {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.34 + 0.14 * Math.sin(this.time * 6);
+        ctx.drawImage(wokSideAura, battleVp.viewLeft - 70, 380, 180, 360);
+        ctx.drawImage(wokSideAura, battleVp.viewRight - 110, 380, 180, 360);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      if (quality === 'low') {
+        ctx.strokeStyle = 'rgba(239, 68, 68, ' + pulseW.toFixed(2) + ')';
+        ctx.lineWidth = 18;
+        ctx.strokeRect(battleVp.viewLeft + 9, battleVp.viewTop + 9, battleVp.viewW - 18, battleVp.viewH - 18);
+      } else {
+        var vigW = ctx.createRadialGradient(W * 0.5, (battleVp.viewTop + battleVp.viewBottom) * 0.5, 220, W * 0.5, (battleVp.viewTop + battleVp.viewBottom) * 0.5, Math.max(battleVp.viewW, battleVp.viewH) * 0.62);
+        vigW.addColorStop(0, 'rgba(249, 115, 22, 0)');
+        vigW.addColorStop(0.7, 'rgba(249, 115, 22, ' + (pulseW * 0.45) + ')');
+        vigW.addColorStop(1, 'rgba(220, 38, 38, ' + pulseW + ')');
+        ctx.fillStyle = vigW;
+        ctx.fillRect(battleVp.viewLeft, battleVp.viewTop, battleVp.viewW, battleVp.viewH);
+      }
+      ctx.restore();
+    }
     if (eng.spatulaFlashTimer > 0) {
       ctx.save();
       ctx.fillStyle = 'rgba(255, 255, 255, ' + Math.min(0.62, (eng.spatulaFlashTimer / 0.08) * 0.62).toFixed(3) + ')';
@@ -1725,7 +1870,7 @@
     var H = Config.CANVAS.HEIGHT;
     var vp = getViewport();
     var insets = NS.Platform ? NS.Platform.getSafeInsets() : { top: 0, bottom: 0, capsuleBottom: 0, capsuleLeft: 750 };
-    var layout = this.getBattleLayout(vp, insets);
+    var layout = this.getBattleLayout(vp, insets, eng);
     var hudTopY = layout.hudTopY;
     var hudH = layout.hudBottomY;
     var dockTopY = layout.dockTopY;
@@ -1885,12 +2030,12 @@
       ctx.restore();
     }
 
-    // 1.2s Boss Warning Hazard Banner + Red Border Pulse
+    // 1.2s Boss Warning Hazard Banner + Red Border Pulse (full viewport!)
     if (eng.bossWarning && eng.bossWarning.active) {
       ctx.save();
       ctx.strokeStyle = 'rgba(239, 68, 68, ' + (0.45 + 0.4 * Math.sin(this.time * 18)) + ')';
       ctx.lineWidth = 26;
-      ctx.strokeRect(13, 13, W - 26, H - 26);
+      ctx.strokeRect(vp.viewLeft + 13, vp.viewTop + 13, vp.viewW - 26, vp.viewH - 26);
       var alertFrame = NS.Assets ? NS.Assets.getImage('ui', 'ui_boss_alert_frame') : null;
       if (alertFrame) {
         ctx.drawImage(alertFrame, 14, 400, W - 28, 136);
@@ -2099,7 +2244,16 @@
       ctx.translate(x + cardW * 0.5, y + cardH * 0.5);
       ctx.scale(breathe, breathe);
       ctx.translate(-(x + cardW * 0.5), -(y + cardH * 0.5));
-      if (card.rarity === 'epic' || card.rarity === 'legendary' || card.rarity === 'rare') {
+      if (card.rarity === 'prismatic') {
+        var rHue = Math.round((this.time * 120 + i * 60) % 360);
+        var pBorder = 'hsl(' + rHue + ', 92%, 68%)';
+        ctx.save();
+        ctx.strokeStyle = pBorder;
+        ctx.lineWidth = 9;
+        ctx.globalAlpha = 0.72 + 0.25 * Math.sin(this.time * 5.2);
+        Art.fillRoundRect(ctx, x - 5, y - 5, cardW + 10, cardH + 10, 25, null, pBorder, 8);
+        ctx.restore();
+      } else if (card.rarity === 'epic' || card.rarity === 'legendary' || card.rarity === 'rare') {
         var glowAlpha = card.rarity === 'legendary' ? (0.45 + 0.30 * Math.sin(this.time * 4.2)) : (card.rarity === 'epic' ? 0.38 : 0.25);
         ctx.save();
         ctx.strokeStyle = rar.border;
@@ -2111,7 +2265,11 @@
       if (frameImg) {
         ctx.drawImage(frameImg, x, y, cardW, cardH);
       } else {
-        Art.fillRoundRect(ctx, x, y, cardW, cardH, 24, '#FFFDF7', rar.border, 6);
+        Art.fillRoundRect(ctx, x, y, cardW, cardH, 24, card.rarity === 'prismatic' ? '#FDF4FF' : '#FFFDF7', rar.border, 6);
+      }
+      if (card.rarity === 'prismatic') {
+        Art.fillRoundRect(ctx, x + 18, y - 20, cardW - 36, 30, 12, '#A21CAF', '#FEF08A', 2.5);
+        Art.drawStrokedText(ctx, '🌈 暴走进化彩卡', x + cardW * 0.5, y - 5, 'bold 14px sans-serif', '#FEF08A', '#4A044E', 2.5);
       }
       if (quality !== 'low') {
         ctx.save();

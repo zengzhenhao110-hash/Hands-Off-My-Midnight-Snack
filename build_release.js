@@ -46,6 +46,10 @@ function scanAndSyncAssets() {
         if (size > 500 * 1024) {
           console.warn('[assets] WARNING: ' + rel + ' is ' + (size / 1024).toFixed(1) + ' KB (>500 KB), consider compressing.');
         }
+      } else if (group === 'bg' && /^bg_lv\d{2}$/.test(base) && cfg.LevelBgManifest && Object.prototype.hasOwnProperty.call(cfg.LevelBgManifest, base)) {
+        cfg.LevelBgManifest[base] = rel;
+        avail['bg:' + base] = rel;
+        foundFiles.push({ group: 'bg', key: base, rel: rel, size: size });
       } else if (group === 'foods' && manifest.foodEvolutions && Object.prototype.hasOwnProperty.call(manifest.foodEvolutions, base)) {
         manifest.foodEvolutions[base] = rel;
         avail['foodEvolutions:' + base] = rel;
@@ -153,16 +157,33 @@ function splitDualSubpackages(outDir) {
   });
 
   // 2. subpackages/assets_bg: all non-ch1_fridge background JPGs (incl. V14 ch3~8 & home themes)
+  //    subpackages/bg_ch1..bg_ch8: V16 per-level backgrounds bg_lv01..bg_lv80
+  var bgSubpkgsUsed = {};
   var bgDir = path.join(outDir, 'assets/bg');
   if (fs.existsSync(bgDir)) {
     fs.readdirSync(bgDir).forEach(function (f) {
-      if (!/^(ch1_fridge)\./i.test(f)) moveFile('assets/bg/' + f, 'assets_bg');
+      var lvMatch = /^bg_lv(\d{2})\./i.exec(f);
+      if (lvMatch) {
+        var lvNum = parseInt(lvMatch[1], 10);
+        var chNum = Math.max(1, Math.min(8, Math.ceil(lvNum / 10)));
+        var subName = 'bg_ch' + chNum;
+        moveFile('assets/bg/' + f, subName);
+        bgSubpkgsUsed[subName] = true;
+      } else if (!/^(ch1_fridge)\./i.test(f)) {
+        moveFile('assets/bg/' + f, 'assets_bg');
+      }
     });
   }
+  Object.keys(bgSubpkgsUsed).forEach(function (sn) {
+    var sDir = path.join(outDir, 'subpackages', sn);
+    ensureDir(sDir);
+    fs.writeFileSync(path.join(sDir, 'game.js'), "'use strict';\n", 'utf8');
+  });
 
   // 3. subpackages/chapter_expand: expanded enemies/props/ui/audio
 
   var expEnemies = [
+    'boss_rat.png',
     'cat.png', 'snail.png', 'spider.png', 'mosquito.png', 'beetle.png', 'bat.png', 'hedgehog.png', 'crow.png',
     'gecko.png', 'pigeon.png', 'stray_dog.png', 'moth.png', 'frog.png', 'crab_thief.png',
     'squirrel.png', 'weasel.png', 'slime_oil.png', 'seagull.png', 'centipede.png', 'hamster_roll.png',
@@ -172,6 +193,7 @@ function splitDualSubpackages(outDir) {
   expEnemies.forEach(function (f) { moveFile('assets/enemies/' + f, 'chapter_expand'); });
 
   var expProps = [
+    'prop_milk.png', 'prop_egg.png',
     'prop_pot.png', 'prop_bowl.png', 'road_tex_stove.png',
     'prop_cake_box.png', 'prop_cheese_block.png', 'prop_cutting_board.png', 'prop_ramen_pot.png',
     'prop_soda_pack.png', 'prop_soy_jug.png', 'tile_frost_pad.png', 'tile_spice_pad.png',
@@ -261,6 +283,9 @@ function splitDualSubpackages(outDir) {
     { name: 'chapter_expand', root: 'subpackages/chapter_expand/' },
     { name: 'assets_bg', root: 'subpackages/assets_bg/' }
   ];
+  Object.keys(bgSubpkgsUsed).sort().forEach(function (sn) {
+    gj.subpackages.push({ name: sn, root: 'subpackages/' + sn + '/' });
+  });
   fs.writeFileSync(gjPath, JSON.stringify(gj, null, 2) + '\n', 'utf8');
 }
 
